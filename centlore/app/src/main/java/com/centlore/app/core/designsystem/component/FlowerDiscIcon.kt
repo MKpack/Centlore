@@ -70,9 +70,13 @@ fun FlowerDiscIcon(
     overrideContentColor: Color? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val resolved = resolveFlowerTone(tone = tone, selectedActive = selected)
+    val resolved = resolveFlowerTone(
+        tone = tone,
+        selectedActive = selected,
+    )
     val containerColor = overrideContainerColor ?: resolved.container
     val iconColor = overrideContentColor ?: resolved.content
+    val actualIconSize = if (glyph.isOfficialBrandLogo) iconSize + 1.5.dp else iconSize
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -130,7 +134,7 @@ fun FlowerDiscIcon(
         CentloreGlyph(
             glyph = glyph,
             tint = iconColor,
-            size = iconSize,
+            size = actualIconSize,
         )
     }
 }

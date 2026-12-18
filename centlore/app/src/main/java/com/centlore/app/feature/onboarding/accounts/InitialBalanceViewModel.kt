@@ -31,7 +31,7 @@ data class InitialBalanceUiState(
     val totalBalanceCents: Long = 0L,
     val currencyCode: String = "CNY",
     val currencySymbol: String = "¥",
-    val activeAccountId: String? = "cmb",
+    val activeAccountId: String? = null,
     val editingAccountId: String? = null,
     val isAddDialogVisible: Boolean = false,
     val draftAccountName: String = "",
@@ -42,7 +42,7 @@ class InitialBalanceViewModel(
     private val repository: LedgerRepository = LedgerRepository,
 ) : ViewModel() {
 
-    private val activeId = MutableStateFlow<String?>("cmb")
+    private val activeId = MutableStateFlow<String?>(null)
     private val editingId = MutableStateFlow<String?>(null)
     private val addDialogVisible = MutableStateFlow(false)
     private val draftName = MutableStateFlow("")
@@ -73,6 +73,12 @@ class InitialBalanceViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = InitialBalanceUiState(),
     )
+
+    fun deleteAccount(accountId: String) {
+        if (activeId.value == accountId) activeId.value = null
+        if (editingId.value == accountId) editingId.value = null
+        repository.deleteAccount(accountId)
+    }
 
     fun selectCurrency(code: String) {
         repository.setCurrencyCode(code)

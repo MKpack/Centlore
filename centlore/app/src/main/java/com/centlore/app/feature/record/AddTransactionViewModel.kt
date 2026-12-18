@@ -1,5 +1,8 @@
 package com.centlore.app.feature.record
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.data.LedgerRepository
@@ -64,6 +67,10 @@ class AddTransactionViewModel(
     private val selectedAccount = MutableStateFlow("微信支付")
     private val selectedEventId = MutableStateFlow("ev_default")
 
+    // 同步备注输入状态，避免经由 Flow.combine 异步回流导致光标回跳
+    var noteInput by mutableStateOf("牛肉面加煎蛋")
+        private set
+
     val uiState: StateFlow<AddTransactionUiState> = combine(
         repository.snapshot,
         kind,
@@ -107,7 +114,9 @@ class AddTransactionViewModel(
     }
 
     fun onNoteChanged(value: String) {
-        note.value = value.take(30)
+        val limited = value.take(30)
+        noteInput = limited
+        note.value = limited
     }
 
     fun onSelectAccount(accountName: String) {
@@ -119,9 +128,11 @@ class AddTransactionViewModel(
     }
 
     fun onApplyQuickTemplate(amountText: String, categoryIndex: Int, remark: String) {
+        val limited = remark.take(30)
         expression.value = amountText
         categoryIdx.value = categoryIndex
-        note.value = remark
+        noteInput = limited
+        note.value = limited
     }
 
     fun onKeyToken(token: String) {

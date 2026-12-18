@@ -1,10 +1,5 @@
 package com.centlore.app.core.designsystem.component.dialog
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,79 +49,127 @@ import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 
-private data class AccountTypePreset(
-    val id: String,
+private enum class AccountCategoryKind(
     val label: String,
-    val defaultName: String,
     val defaultSubtitle: String,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
-    val supportsBankPicker: Boolean = false,
-)
+) {
+    DEBIT_CARD("银行卡", "储蓄卡", GlyphKind.DEBIT_CARD, FlowerSemanticTone.TRANSIT),
+    CREDIT_CARD("信用卡", "信用卡", GlyphKind.CREDIT_CARD, FlowerSemanticTone.DINING),
+    OTHER_PAYMENT("其他支付方式", "支付账户", GlyphKind.WALLET_OTHER, FlowerSemanticTone.SALAD_WECHAT),
+}
 
-private data class BankBrandPreset(
+private data class InstitutionOption(
     val shortName: String,
-    val fullName: String,
+    val defaultAccountName: String,
+    val defaultSubtitle: String,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
-    val isCustomOther: Boolean = false,
+    val isCustom: Boolean = false,
 )
 
-private val AccountTypePresets = listOf(
-    AccountTypePreset("wechat", "微信", "微信零钱", "零钱支付", GlyphKind.WECHAT_BUBBLE, FlowerSemanticTone.SALAD_WECHAT),
-    AccountTypePreset("alipay", "支付宝", "支付宝", "余额宝", GlyphKind.ALIPAY_CARD, FlowerSemanticTone.TRANSIT),
-    AccountTypePreset("bank", "银行卡", "招商银行", "储蓄卡", GlyphKind.BANK_CMB, FlowerSemanticTone.FITNESS_BANK, supportsBankPicker = true),
-    AccountTypePreset("credit", "信用卡", "招商银行信用卡", "信用账户", GlyphKind.BANK_CMB, FlowerSemanticTone.DINING, supportsBankPicker = true),
-    AccountTypePreset("cash", "现金", "现金钱包", "随身备用", GlyphKind.CASH_WALLET, FlowerSemanticTone.SHOPPING_AMBER),
-    AccountTypePreset("custom", "自定义", "", "自定义账户", GlyphKind.SPARKLE_STAR, FlowerSemanticTone.NEUTRAL),
+// 8 家主流银行官方矢量 Logo + 其他银行自定义
+private val BankInstitutionOptions = listOf(
+    InstitutionOption("招商银行", "招商银行", "储蓄卡", GlyphKind.BANK_CMB, FlowerSemanticTone.FITNESS_BANK),
+    InstitutionOption("工商银行", "中国工商银行", "储蓄卡", GlyphKind.BANK_ICBC, FlowerSemanticTone.DINING),
+    InstitutionOption("建设银行", "中国建设银行", "储蓄卡", GlyphKind.BANK_CCB, FlowerSemanticTone.TRANSIT),
+    InstitutionOption("农业银行", "中国农业银行", "储蓄卡", GlyphKind.BANK_ABC, FlowerSemanticTone.SALAD_WECHAT),
+    InstitutionOption("中国银行", "中国银行", "储蓄卡", GlyphKind.BANK_BOC, FlowerSemanticTone.FITNESS_BANK),
+    InstitutionOption("交通银行", "交通银行", "储蓄卡", GlyphKind.BANK_BOCOM, FlowerSemanticTone.TRANSIT),
+    InstitutionOption("邮储银行", "邮储银行", "储蓄卡", GlyphKind.BANK_PSBC, FlowerSemanticTone.SALAD_WECHAT),
+    InstitutionOption("平安银行", "平安银行", "储蓄卡", GlyphKind.BANK_PINGAN, FlowerSemanticTone.SHOPPING_AMBER),
+    InstitutionOption("其他银行", "", "银行账户", GlyphKind.BANK_HALL, FlowerSemanticTone.NEUTRAL, isCustom = true),
 )
 
-private val CommonBankPresets = listOf(
-    BankBrandPreset("招商银行", "招商银行", GlyphKind.BANK_CMB, FlowerSemanticTone.FITNESS_BANK),
-    BankBrandPreset("工商银行", "中国工商银行", GlyphKind.BANK_ICBC, FlowerSemanticTone.DINING),
-    BankBrandPreset("建设银行", "中国建设银行", GlyphKind.BANK_CCB, FlowerSemanticTone.TRANSIT),
-    BankBrandPreset("农业银行", "中国农业银行", GlyphKind.BANK_ABC, FlowerSemanticTone.SALAD_WECHAT),
-    BankBrandPreset("中国银行", "中国银行", GlyphKind.BANK_BOC, FlowerSemanticTone.FITNESS_BANK),
-    BankBrandPreset("交通银行", "交通银行", GlyphKind.BANK_BOCOM, FlowerSemanticTone.TRANSIT),
-    BankBrandPreset("邮储银行", "邮储银行", GlyphKind.BANK_PSBC, FlowerSemanticTone.SALAD_WECHAT),
-    BankBrandPreset("平安银行", "平安银行", GlyphKind.BANK_PINGAN, FlowerSemanticTone.SHOPPING_AMBER),
-    BankBrandPreset("其他银行", "", GlyphKind.BANK_HALL, FlowerSemanticTone.NEUTRAL, isCustomOther = true),
+// 其他支付方式（微信支付、支付宝、现金钱包 + 自定义其他支付方式，与银行厂商保持完全统一的展示位）
+private val OtherPaymentOptions = listOf(
+    InstitutionOption("微信支付", "微信支付", "零钱支付", GlyphKind.WECHAT_BUBBLE, FlowerSemanticTone.SALAD_WECHAT),
+    InstitutionOption("支付宝", "支付宝", "余额宝", GlyphKind.ALIPAY_CARD, FlowerSemanticTone.TRANSIT),
+    InstitutionOption("现金钱包", "现金钱包", "随身备用", GlyphKind.CASH_WALLET, FlowerSemanticTone.SHOPPING_AMBER),
+    InstitutionOption("其他方式", "", "自定义账户", GlyphKind.SPARKLE_STAR, FlowerSemanticTone.NEUTRAL, isCustom = true),
 )
 
-// D02_添加账户底部面板（M3 Expressive ModalBottomSheet）：
-// - 舒展底部抽屉形态，替代局促居中弹窗
-// - 选择「银行卡 / 信用卡」时展开常见银行选择器（每家银行配专属矢量 Logo，支持「其他银行」手填）
-// - 新增「备注 / 卡号尾号」字段，便于区分同一家银行的多张卡
+// D02_添加/编辑账户底部抽屉（M3 Expressive ModalBottomSheet）：
+// - 顶部保留 statusBarsPadding + 32dp 暗幕呼吸区，彻底杜绝顶入状态栏 Bug
+// - 支持「新增」与「编辑已有账户」双模式
+// - 第一层：银行卡 / 信用卡 / 其他支付方式；第二层：统一展示高清官方原色矢量 Logo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddAccountDialog(
     currencySymbol: String = "¥",
+    editingAccount: Account? = null,
     onDismiss: () -> Unit,
     onConfirm: (name: String, rawBalance: String, subtitle: String, glyph: GlyphKind, tone: FlowerSemanticTone) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isEditing = editingAccount != null
 
-    var selectedTypeIdx by remember { mutableIntStateOf(2) } // 默认「银行卡」
-    var selectedBankIdx by remember { mutableIntStateOf(0) } // 默认「招商银行」
-    var name by remember { mutableStateOf(CommonBankPresets[0].shortName) }
-    var remark by remember { mutableStateOf("") }
-    var rawBalance by remember { mutableStateOf("") }
+    val initialCategory = remember(editingAccount) {
+        when {
+            editingAccount == null -> AccountCategoryKind.DEBIT_CARD
+            OtherPaymentOptions.any { it.glyph == editingAccount.glyph } -> AccountCategoryKind.OTHER_PAYMENT
+            editingAccount.onboardingName.contains("信用") || editingAccount.subtitle.contains("信用") -> AccountCategoryKind.CREDIT_CARD
+            else -> AccountCategoryKind.DEBIT_CARD
+        }
+    }
+    val initialBankIdx = remember(editingAccount) {
+        if (editingAccount == null) 0
+        else BankInstitutionOptions.indexOfFirst { it.glyph == editingAccount.glyph }.takeIf { it >= 0 } ?: 0
+    }
+    val initialOtherIdx = remember(editingAccount) {
+        if (editingAccount == null) 0
+        else OtherPaymentOptions.indexOfFirst { it.glyph == editingAccount.glyph }.takeIf { it >= 0 } ?: 0
+    }
 
-    val activeType = AccountTypePresets[selectedTypeIdx]
-    val activeBank = CommonBankPresets[selectedBankIdx]
+    var selectedCategory by remember(editingAccount) { mutableStateOf(initialCategory) }
+    var selectedBankIdx by remember(editingAccount) { mutableIntStateOf(initialBankIdx) }
+    var selectedOtherIdx by remember(editingAccount) { mutableIntStateOf(initialOtherIdx) }
 
-    val resolvedGlyph = if (activeType.supportsBankPicker) activeBank.glyph else activeType.glyph
-    val resolvedTone = if (activeType.supportsBankPicker) activeBank.tone else activeType.tone
+    var name by remember(editingAccount) {
+        mutableStateOf(editingAccount?.onboardingName ?: BankInstitutionOptions[0].shortName)
+    }
+    var remark by remember(editingAccount) {
+        val rawSub = editingAccount?.subtitle.orEmpty()
+        mutableStateOf(if (rawSub == "不计入总资产" || rawSub == "储蓄卡" || rawSub == "信用卡") "" else rawSub)
+    }
+    var rawBalance by remember(editingAccount) {
+        mutableStateOf(editingAccount?.onboardingRawInput.orEmpty())
+    }
+
+    val activeOptions = if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) {
+        OtherPaymentOptions
+    } else {
+        BankInstitutionOptions
+    }
+    val activeOptionIdx = if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) {
+        selectedOtherIdx
+    } else {
+        selectedBankIdx
+    }
+    val activeOption = activeOptions[activeOptionIdx]
+
+    fun applyDefaultName(category: AccountCategoryKind, option: InstitutionOption) {
+        name = when {
+            option.isCustom -> ""
+            category == AccountCategoryKind.CREDIT_CARD -> "${option.shortName}信用卡"
+            else -> option.shortName
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = cs.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        modifier = Modifier
+            .statusBarsPadding()
+            .padding(top = 32.dp),
     ) {
         Column(
             modifier = Modifier
@@ -134,167 +178,196 @@ fun AddAccountDialog(
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 22.dp),
+                .padding(bottom = 18.dp),
         ) {
             Text(
-                text = "添加账户",
+                text = if (isEditing) "编辑账户" else "添加账户",
                 style = TextStyle(
-                    fontSize = 22.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = (-0.5).sp,
                     color = cs.onSurface,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
-                text = "选择支付方式与所属银行，可填备注区分同银行多张卡",
+                text = "选择账户类型与所属机构，支持备注区分同银行多张卡",
                 style = TextStyle(
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     color = cs.onSurfaceVariant,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // 1. 账户类型（3x2 紧凑卡片）
+            // 1. 账户大类（3 列宽幅横向卡片：银行卡 / 信用卡 / 其他支付方式）
             SectionLabel("账户类型")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccountTypePresets.chunked(3).forEachIndexed { rowIdx, rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AccountCategoryKind.entries.forEach { category ->
+                    val isSelected = category == selectedCategory
+                    val cardShape = RoundedCornerShape(16.dp)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(cardShape)
+                            .background(if (isSelected) cs.primaryContainer else cs.surfaceContainerLow)
+                            .border(
+                                width = if (isSelected) 1.8.dp else 0.dp,
+                                color = if (isSelected) cs.primary else Color.Transparent,
+                                shape = cardShape,
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    selectedCategory = category
+                                    val opt = if (category == AccountCategoryKind.OTHER_PAYMENT) {
+                                        OtherPaymentOptions[selectedOtherIdx]
+                                    } else {
+                                        BankInstitutionOptions[selectedBankIdx]
+                                    }
+                                    applyDefaultName(category, opt)
+                                },
+                            )
+                            .padding(vertical = 9.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        rowItems.forEachIndexed { colIdx, preset ->
-                            val idx = rowIdx * 3 + colIdx
-                            val isSelected = idx == selectedTypeIdx
-                            val cardShape = RoundedCornerShape(18.dp)
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(cardShape)
-                                    .background(if (isSelected) cs.primaryContainer else cs.surfaceContainerLow)
-                                    .border(
-                                        width = if (isSelected) 1.8.dp else 0.dp,
-                                        color = if (isSelected) cs.primary else Color.Transparent,
-                                        shape = cardShape,
-                                    )
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.RadioButton,
-                                        onClick = {
-                                            selectedTypeIdx = idx
-                                            if (preset.supportsBankPicker) {
-                                                val b = CommonBankPresets[selectedBankIdx]
-                                                name = if (b.isCustomOther) {
-                                                    ""
-                                                } else if (preset.id == "credit") {
-                                                    "${b.shortName}信用卡"
-                                                } else {
-                                                    b.shortName
-                                                }
-                                            } else {
-                                                name = preset.defaultName
-                                            }
-                                        },
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            ) {
-                                FlowerDiscIcon(
-                                    glyph = preset.glyph,
-                                    tone = preset.tone,
-                                    size = 30.dp,
-                                    iconSize = 14.dp,
-                                    selected = isSelected,
-                                )
-                                Text(
-                                    text = preset.label,
-                                    maxLines = 1,
-                                    style = TextStyle(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
+                        FlowerDiscIcon(
+                            glyph = category.glyph,
+                            tone = category.tone,
+                            size = 32.dp,
+                            iconSize = 16.dp,
+                            selected = isSelected,
+                        )
+                        Text(
+                            text = category.label,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
                     }
                 }
             }
 
-            // 2. 银行品牌选择器（仅银行卡/信用卡时展开，附每家银行专属 Logo）
-            AnimatedVisibility(
-                visible = activeType.supportsBankPicker,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column(modifier = Modifier.padding(top = 16.dp)) {
-                    SectionLabel("选择银行（未列出可选「其他银行」自填）")
-                    Spacer(Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CommonBankPresets.chunked(3).forEachIndexed { rowIdx, rowBanks ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                rowBanks.forEachIndexed { colIdx, bank ->
-                                    val idx = rowIdx * 3 + colIdx
-                                    val isSelected = idx == selectedBankIdx
-                                    val shape = RoundedCornerShape(16.dp)
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(shape)
-                                            .background(if (isSelected) cs.primaryContainer else cs.surfaceContainerLow)
-                                            .border(
-                                                width = if (isSelected) 1.6.dp else 0.dp,
-                                                color = if (isSelected) cs.primary else Color.Transparent,
-                                                shape = shape,
-                                            )
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                role = Role.RadioButton,
-                                                onClick = {
-                                                    selectedBankIdx = idx
-                                                    name = if (bank.isCustomOther) {
-                                                        ""
-                                                    } else if (activeType.id == "credit") {
-                                                        "${bank.shortName}信用卡"
-                                                    } else {
-                                                        bank.shortName
-                                                    }
-                                                },
-                                            )
-                                            .padding(vertical = 9.dp, horizontal = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        FlowerDiscIcon(
-                                            glyph = bank.glyph,
-                                            tone = bank.tone,
-                                            size = 34.dp,
-                                            iconSize = 16.dp,
-                                            selected = isSelected,
+            Spacer(Modifier.height(12.dp))
+
+            // 2. 统一机构 / 渠道选择区
+            SectionLabel(
+                if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) {
+                    "选择支付方式（可自选或自定义）"
+                } else {
+                    "选择所属银行（未列出可选「其他银行」自填）"
+                },
+            )
+            Spacer(Modifier.height(6.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                val columns = if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) 2 else 3
+                activeOptions.chunked(columns).forEachIndexed { rowIdx, rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        rowItems.forEachIndexed { colIdx, option ->
+                            val idx = rowIdx * columns + colIdx
+                            val isSelected = idx == activeOptionIdx
+                            val shape = RoundedCornerShape(16.dp)
+                            if (columns == 2) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(shape)
+                                        .background(if (isSelected) cs.primaryContainer else cs.surfaceContainerLow)
+                                        .border(
+                                            width = if (isSelected) 1.8.dp else 0.dp,
+                                            color = if (isSelected) cs.primary else Color.Transparent,
+                                            shape = shape,
                                         )
-                                        Text(
-                                            text = bank.shortName,
-                                            maxLines = 1,
-                                            style = TextStyle(
-                                                fontSize = 11.5.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
-                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                            ),
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.RadioButton,
+                                            onClick = {
+                                                selectedOtherIdx = idx
+                                                applyDefaultName(selectedCategory, option)
+                                            },
                                         )
-                                    }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    FlowerDiscIcon(
+                                        glyph = option.glyph,
+                                        tone = option.tone,
+                                        size = 34.dp,
+                                        iconSize = 17.dp,
+                                        selected = isSelected,
+                                    )
+                                    Text(
+                                        text = option.shortName,
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(shape)
+                                        .background(if (isSelected) cs.primaryContainer else cs.surfaceContainerLow)
+                                        .border(
+                                            width = if (isSelected) 1.8.dp else 0.dp,
+                                            color = if (isSelected) cs.primary else Color.Transparent,
+                                            shape = shape,
+                                        )
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.RadioButton,
+                                            onClick = {
+                                                selectedBankIdx = idx
+                                                applyDefaultName(selectedCategory, option)
+                                            },
+                                        )
+                                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    FlowerDiscIcon(
+                                        glyph = option.glyph,
+                                        tone = option.tone,
+                                        size = 34.dp,
+                                        iconSize = 17.dp,
+                                        selected = isSelected,
+                                    )
+                                    Text(
+                                        text = option.shortName,
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
                                 }
                             }
                         }
@@ -302,23 +375,25 @@ fun AddAccountDialog(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
             // 3. 连续分组输入卡片（名称 / 备注 / 余额）
             SectionLabel("账户信息")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // 账户名称
                 SheetInputRow(
                     label = "账户名称",
                     value = name,
-                    placeholder = if (activeType.supportsBankPicker && activeBank.isCustomOther) "输入自定义银行名称" else "输入账户名称",
+                    placeholder = when {
+                        activeOption.isCustom && selectedCategory == AccountCategoryKind.OTHER_PAYMENT -> "如：Apple Pay / 校园卡"
+                        activeOption.isCustom -> "输入银行名称"
+                        else -> "输入账户名称"
+                    },
                     shape = contiguousGroupItemShape(0, 3),
                     onValueChange = { name = it.take(16) },
                 )
 
-                // 备注 / 卡号尾号（区分同一银行多张卡）
                 SheetInputRow(
                     label = "备注 / 尾号",
                     value = remark,
@@ -327,11 +402,10 @@ fun AddAccountDialog(
                     onValueChange = { remark = it.take(20) },
                 )
 
-                // 当前余额（按用户填写展示，支持大额 12 位整数）
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(48.dp)
                         .clip(contiguousGroupItemShape(2, 3))
                         .background(cs.surfaceContainerLow)
                         .padding(horizontal = 16.dp),
@@ -339,8 +413,8 @@ fun AddAccountDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "当前余额",
-                        style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
+                        text = if (selectedCategory == AccountCategoryKind.CREDIT_CARD) "可用额度/余额" else "当前余额",
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
                     )
                     BasicTextField(
                         value = rawBalance,
@@ -354,7 +428,7 @@ fun AddAccountDialog(
                         cursorBrush = SolidColor(cs.primary),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         textStyle = TextStyle(
-                            fontSize = 15.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = cs.onSurface,
                             fontFeatureSettings = TABULAR_NUMS,
@@ -368,14 +442,14 @@ fun AddAccountDialog(
                                 if (rawBalance.isEmpty()) {
                                     Text(
                                         text = "留空则仅记流水",
-                                        style = TextStyle(fontSize = 13.5.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
+                                        style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
                                     )
                                 } else {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (currencySymbol.isNotEmpty()) {
                                             Text(
                                                 text = "$currencySymbol ",
-                                                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                                                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
                                             )
                                         }
                                         inner()
@@ -387,9 +461,8 @@ fun AddAccountDialog(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // 4. 底部舒展双按钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -398,7 +471,7 @@ fun AddAccountDialog(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
                         .background(cs.surfaceContainerLow)
                         .clickable(
@@ -411,7 +484,7 @@ fun AddAccountDialog(
                 ) {
                     Text(
                         text = "取消",
-                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                        style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
                     )
                 }
 
@@ -420,7 +493,7 @@ fun AddAccountDialog(
                 Box(
                     modifier = Modifier
                         .weight(1.6f)
-                        .height(52.dp)
+                        .height(48.dp)
                         .centlorePressScale(confirmInteraction)
                         .clip(CircleShape)
                         .background(if (canSubmit) cs.primary else cs.surfaceContainerHigh)
@@ -430,26 +503,31 @@ fun AddAccountDialog(
                             enabled = canSubmit,
                             role = Role.Button,
                             onClick = {
+                                val fallbackSubtitle = if (selectedCategory == AccountCategoryKind.CREDIT_CARD) {
+                                    "信用卡"
+                                } else {
+                                    activeOption.defaultSubtitle
+                                }
                                 val resolvedSubtitle = when {
                                     remark.isNotBlank() -> remark.trim()
                                     rawBalance.isBlank() -> "不计入总资产"
-                                    else -> activeType.defaultSubtitle
+                                    else -> fallbackSubtitle
                                 }
                                 onConfirm(
                                     name.trim(),
                                     rawBalance.trim(),
                                     resolvedSubtitle,
-                                    resolvedGlyph,
-                                    resolvedTone,
+                                    activeOption.glyph,
+                                    activeOption.tone,
                                 )
                             },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "确认添加",
+                        text = if (isEditing) "保存修改" else "确认添加",
                         style = TextStyle(
-                            fontSize = 15.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (canSubmit) cs.onPrimary else cs.onSurfaceVariant,
                         ),
@@ -487,7 +565,7 @@ private fun SheetInputRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(48.dp)
             .clip(shape)
             .background(cs.surfaceContainerLow)
             .padding(horizontal = 16.dp),
@@ -496,7 +574,7 @@ private fun SheetInputRow(
     ) {
         Text(
             text = label,
-            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
+            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
         )
         BasicTextField(
             value = value,
@@ -517,7 +595,7 @@ private fun SheetInputRow(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = TextStyle(fontSize = 13.5.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
+                            style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
                         )
                     }
                     inner()

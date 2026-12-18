@@ -1,5 +1,8 @@
 package com.centlore.app.feature.ledger
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.data.LedgerRepository
@@ -42,6 +45,10 @@ class LedgerViewModel(
     private val filter = MutableStateFlow(LedgerFilter.ALL)
     private val activeMonth = MutableStateFlow(11)
     private val searchQuery = MutableStateFlow("")
+
+    // 同步搜索输入状态，避免经过 Flow.combine 异步回流导致光标回跳
+    var searchQueryInput by mutableStateOf("")
+        private set
 
     val uiState: StateFlow<LedgerUiState> = combine(
         repository.snapshot,
@@ -101,6 +108,7 @@ class LedgerViewModel(
     }
 
     fun onSearchQueryChanged(q: String) {
+        searchQueryInput = q
         searchQuery.value = q
     }
 

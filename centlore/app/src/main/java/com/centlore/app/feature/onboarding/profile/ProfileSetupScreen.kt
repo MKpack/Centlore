@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,17 +71,18 @@ fun ProfileSetupStandaloneRoute(
             OnboardingStepTopBar(currentStep = null, onBack = onBack)
             ProfileSetupStepContent(
                 uiState = uiState,
+                nicknameValue = viewModel.nicknameInput,
                 onNicknameChanged = viewModel::onNicknameChanged,
                 onAvatarSelected = viewModel::onAvatarSelected,
                 onSubmit = {
                     focusManager.clearFocus()
-                    if (uiState.canContinue) onSaved()
+                    if (viewModel.nicknameInput.trim().isNotEmpty()) onSaved()
                 },
                 modifier = Modifier.weight(1f),
             )
             ExpressivePrimaryPillButton(
                 text = "保存修改",
-                enabled = uiState.canContinue,
+                enabled = viewModel.nicknameInput.trim().isNotEmpty(),
                 onClick = {
                     focusManager.clearFocus()
                     onSaved()
@@ -94,6 +97,7 @@ fun ProfileSetupStandaloneRoute(
 @Composable
 fun ProfileSetupStepContent(
     uiState: ProfileSetupUiState,
+    nicknameValue: String = uiState.nickname,
     onNicknameChanged: (String) -> Unit,
     onAvatarSelected: (String?) -> Unit,
     onSubmit: () -> Unit,
@@ -187,25 +191,38 @@ fun ProfileSetupStepContent(
 
         LabeledExpressiveInputField(
             label = "你的昵称",
-            value = uiState.nickname,
+            value = nicknameValue,
             onValueChange = onNicknameChanged,
-            placeholder = "请输入你的昵称",
-            showClearButton = uiState.nickname.isNotEmpty(),
+            placeholder = "请输入你的昵称（最多 50 字）",
+            showClearButton = nicknameValue.isNotEmpty(),
             onDone = {
                 focusManager.clearFocus()
                 onSubmit()
             },
         )
-        if (!uiState.canContinue) {
-            Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = "填写昵称后即可继续（不可跳过）",
+                text = if (nicknameValue.trim().isEmpty()) "填写昵称后即可继续（不可跳过）" else "支持中英文与符号",
                 style = TextStyle(
                     fontSize = 12.sp,
                     color = cs.onSurfaceVariant.copy(alpha = 0.8f),
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
-                modifier = Modifier.padding(start = 4.dp),
+            )
+            Text(
+                text = "${nicknameValue.length} / $MAX_NICKNAME_LENGTH",
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    color = if (nicknameValue.length >= MAX_NICKNAME_LENGTH) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.7f),
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
             )
         }
     }

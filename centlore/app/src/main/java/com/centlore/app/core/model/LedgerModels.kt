@@ -34,6 +34,9 @@ enum class GlyphKind {
     MORE_DOTS,
     WECHAT_BUBBLE,
     ALIPAY_CARD,
+    DEBIT_CARD,
+    CREDIT_CARD,
+    WALLET_OTHER,
     BANK_HALL,
     BANK_CMB,
     BANK_ICBC,
@@ -45,6 +48,19 @@ enum class GlyphKind {
     BANK_PINGAN,
     CASH_WALLET,
     SPARKLE_STAR,
+    ;
+
+    val isOfficialBrandLogo: Boolean
+        get() = this == WECHAT_BUBBLE ||
+            this == ALIPAY_CARD ||
+            this == BANK_CMB ||
+            this == BANK_ICBC ||
+            this == BANK_CCB ||
+            this == BANK_ABC ||
+            this == BANK_BOC ||
+            this == BANK_BOCOM ||
+            this == BANK_PSBC ||
+            this == BANK_PINGAN
 }
 
 data class UserProfile(

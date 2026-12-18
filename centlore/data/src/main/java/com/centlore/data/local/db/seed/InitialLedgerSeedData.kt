@@ -8,13 +8,8 @@ import com.centlore.data.local.db.entity.TransactionItemEntity
 import com.centlore.domain.model.DomainTransactionKind
 
 internal object InitialLedgerSeedData {
-    // 表 1：初始账户
-    fun accounts(now: Long = System.currentTimeMillis()): List<AccountEntity> = listOf(
-        AccountEntity("wechat", "微信支付", "微信零钱", "零钱 · 默认支付", "WECHAT_BUBBLE", "SALAD_WECHAT", 642_000L, 128_000L, true, 0, now),
-        AccountEntity("alipay", "支付宝", "支付宝", "余额宝", "ALIPAY_CARD", "TRANSIT", 823_000L, 356_050L, true, 1, now + 1),
-        AccountEntity("cmb", "招商银行储蓄卡", "招商银行", "尾号 4821", "BANK_CMB", "FITNESS_BANK", 1_450_000L, 802_000L, true, 2, now + 2),
-        AccountEntity("cash", "现金钱包", "现金钱包", "随身备用", "CASH_WALLET", "SHOPPING_AMBER", 50_000L, 50_000L, false, 3, now + 3),
-    )
+    // 表 1：初始账户（首次启动完全为空，由用户按需自行添加）
+    fun accounts(now: Long = System.currentTimeMillis()): List<AccountEntity> = emptyList()
 
     // 表 2：初始专属事件
     fun events(now: Long = System.currentTimeMillis()): List<LifeEventEntity> = listOf(
@@ -40,33 +35,33 @@ internal object InitialLedgerSeedData {
         CategoryEntity("cat_salary", "工资", DomainTransactionKind.INCOME.name, "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", true, 10, false, now + 10),
     )
 
-    // 表 4：主账单大表初始流水
+    // 表 4：主账单大表初始流水（accountId 置空以避免外键绑定未创建的初始账户）
     fun transactions(base: Long = System.currentTimeMillis()): List<TransactionEntity> = listOf(
-        TransactionEntity("tx_1", "瑞幸冰美式", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", "wechat", "微信支付", null, "ev_default", 1_650L, base - 1_000L, "09:18", "今天 · 11月18日", true, true, ""),
-        TransactionEntity("tx_2", "地铁通勤", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "TRANSIT", "TRANSIT", "alipay", "支付宝", null, "ev_default", 400L, base - 2_000L, "08:42", "今天 · 11月18日", true, true, ""),
-        TransactionEntity("tx_3", "轻食鸡肉沙拉", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", "wechat", "微信支付", null, "ev_default", 2_400L, base - 3_000L, "12:15", "今天 · 11月18日", true, true, ""),
-        TransactionEntity("tx_4", "月度薪资", DomainTransactionKind.INCOME.name, "cat_salary", "工资", "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", "cmb", "招商银行储蓄卡", null, "ev_default", 500_000L, base - 86_400_000L, "10:00", "昨天 · 11月17日", false, true, ""),
-        TransactionEntity("tx_5", "健身房月卡续费", DomainTransactionKind.EXPENSE.name, "cat_fitness", "运动", "居住生活", "FITNESS_DUMBBELL", "FITNESS_BANK", "cmb", "招商银行储蓄卡", null, "ev_fitness", 19_900L, base - 86_500_000L, "18:30", "昨天 · 11月17日", false, true, ""),
-        TransactionEntity("tx_6", "盒马日用品采买", DomainTransactionKind.EXPENSE.name, "cat_shopping", "购物", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", "wechat", "微信支付", null, "ev_default", 12_900L, base - 86_600_000L, "19:40", "昨天 · 11月17日", false, true, ""),
-        TransactionEntity("tx_7", "周末聚餐与日常三餐", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", "wechat", "微信支付", null, "ev_default", 139_950L, base - 5 * 86_400_000L, "19:10", "11月12日", false, true, ""),
-        TransactionEntity("tx_8", "秋冬衣物与日用添置", DomainTransactionKind.EXPENSE.name, "cat_shopping", "购物", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", "alipay", "支付宝", null, "ev_default", 69_380L, base - 7 * 86_400_000L, "15:25", "11月10日", false, true, ""),
-        TransactionEntity("tx_9", "城际高铁与打车出行", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "TRANSIT", "TRANSIT", "alipay", "支付宝", null, "ev_default", 61_320L, base - 11 * 86_400_000L, "09:05", "11月06日", false, true, ""),
-        TransactionEntity("tx_10", "水电燃气与宽带物业", DomainTransactionKind.EXPENSE.name, "cat_home", "居家", "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", "cmb", "招商银行储蓄卡", null, "ev_default", 34_950L, base - 14 * 86_400_000L, "11:20", "11月03日", false, true, ""),
+        TransactionEntity("tx_1", "瑞幸冰美式", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", null, "微信支付", null, "ev_default", 1_650L, base - 1_000L, "09:18", "今天 · 11月18日", true, true, ""),
+        TransactionEntity("tx_2", "地铁通勤", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "TRANSIT", "TRANSIT", null, "支付宝", null, "ev_default", 400L, base - 2_000L, "08:42", "今天 · 11月18日", true, true, ""),
+        TransactionEntity("tx_3", "轻食鸡肉沙拉", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", null, "微信支付", null, "ev_default", 2_400L, base - 3_000L, "12:15", "今天 · 11月18日", true, true, ""),
+        TransactionEntity("tx_4", "月度薪资", DomainTransactionKind.INCOME.name, "cat_salary", "工资", "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", null, "招商银行储蓄卡", null, "ev_default", 500_000L, base - 86_400_000L, "10:00", "昨天 · 11月17日", false, true, ""),
+        TransactionEntity("tx_5", "健身房月卡续费", DomainTransactionKind.EXPENSE.name, "cat_fitness", "运动", "居住生活", "FITNESS_DUMBBELL", "FITNESS_BANK", null, "招商银行储蓄卡", null, "ev_fitness", 19_900L, base - 86_500_000L, "18:30", "昨天 · 11月17日", false, true, ""),
+        TransactionEntity("tx_6", "盒马日用品采买", DomainTransactionKind.EXPENSE.name, "cat_shopping", "购物", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", null, "微信支付", null, "ev_default", 12_900L, base - 86_600_000L, "19:40", "昨天 · 11月17日", false, true, ""),
+        TransactionEntity("tx_7", "周末聚餐与日常三餐", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", null, "微信支付", null, "ev_default", 139_950L, base - 5 * 86_400_000L, "19:10", "11月12日", false, true, ""),
+        TransactionEntity("tx_8", "秋冬衣物与日用添置", DomainTransactionKind.EXPENSE.name, "cat_shopping", "购物", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", null, "支付宝", null, "ev_default", 69_380L, base - 7 * 86_400_000L, "15:25", "11月10日", false, true, ""),
+        TransactionEntity("tx_9", "城际高铁与打车出行", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "TRANSIT", "TRANSIT", null, "支付宝", null, "ev_default", 61_320L, base - 11 * 86_400_000L, "09:05", "11月06日", false, true, ""),
+        TransactionEntity("tx_10", "水电燃气与宽带物业", DomainTransactionKind.EXPENSE.name, "cat_home", "居家", "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", null, "招商银行储蓄卡", null, "ev_default", 34_950L, base - 14 * 86_400_000L, "11:20", "11月03日", false, true, ""),
         // 毕业旅行事件流水
-        TransactionEntity("ev_trip_1", "往返机票（含税）", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "PLANE", "TRANSIT", "alipay", "支付宝", null, "ev_grad_trip", 124_000L, base - 30 * 86_400_000L, "10月18日", "10月18日", false, false, ""),
-        TransactionEntity("ev_trip_2", "洱海边民宿 3 晚", DomainTransactionKind.EXPENSE.name, "cat_home", "住宿", "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", "wechat", "微信支付", null, "ev_grad_trip", 86_000L, base - 29 * 86_400_000L, "10月19日", "10月19日", false, false, ""),
-        TransactionEntity("ev_trip_3", "野生菌火锅聚餐", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", "wechat", "微信支付", null, "ev_grad_trip", 31_800L, base - 28 * 86_400_000L, "10月20日", "10月20日", false, false, ""),
-        TransactionEntity("ev_trip_4", "环海单车与玉龙雪山门票", DomainTransactionKind.EXPENSE.name, "cat_leisure", "玩乐", "日常购物", "CLOCK_LEISURE", "SALAD_WECHAT", "wechat", "微信支付", null, "ev_grad_trip", 26_200L, base - 26 * 86_400_000L, "10月22日", "10月22日", false, false, ""),
+        TransactionEntity("ev_trip_1", "往返机票（含税）", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "PLANE", "TRANSIT", null, "支付宝", null, "ev_grad_trip", 124_000L, base - 30 * 86_400_000L, "10月18日", "10月18日", false, false, ""),
+        TransactionEntity("ev_trip_2", "洱海边民宿 3 晚", DomainTransactionKind.EXPENSE.name, "cat_home", "住宿", "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", null, "微信支付", null, "ev_grad_trip", 86_000L, base - 29 * 86_400_000L, "10月19日", "10月19日", false, false, ""),
+        TransactionEntity("ev_trip_3", "野生菌火锅聚餐", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", null, "微信支付", null, "ev_grad_trip", 31_800L, base - 28 * 86_400_000L, "10月20日", "10月20日", false, false, ""),
+        TransactionEntity("ev_trip_4", "环海单车与玉龙雪山门票", DomainTransactionKind.EXPENSE.name, "cat_leisure", "玩乐", "日常购物", "CLOCK_LEISURE", "SALAD_WECHAT", null, "微信支付", null, "ev_grad_trip", 26_200L, base - 26 * 86_400_000L, "10月22日", "10月22日", false, false, ""),
         // 健身计划流水
-        TransactionEntity("ev_fit_2", "乳清蛋白粉与训练护腕", DomainTransactionKind.EXPENSE.name, "cat_fitness", "运动", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", "wechat", "微信支付", null, "ev_fitness", 69_100L, base - 20 * 86_400_000L, "10月29日", "10月29日", false, false, ""),
+        TransactionEntity("ev_fit_2", "乳清蛋白粉与训练护腕", DomainTransactionKind.EXPENSE.name, "cat_fitness", "运动", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", null, "微信支付", null, "ev_fitness", 69_100L, base - 20 * 86_400_000L, "10月29日", "10月29日", false, false, ""),
         // 组装电脑流水
-        TransactionEntity("ev_pc_1", "显卡与主板套装", DomainTransactionKind.EXPENSE.name, "cat_digital", "数码", "日常购物", "MONITOR_PC", "SHOPPING_AMBER", "cmb", "招商银行储蓄卡", null, "ev_pc", 468_000L, base - 42 * 86_400_000L, "10月05日", "10月05日", false, false, ""),
-        TransactionEntity("ev_pc_2", "机箱电源与固态硬盘", DomainTransactionKind.EXPENSE.name, "cat_digital", "数码", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", "cmb", "招商银行储蓄卡", null, "ev_pc", 174_000L, base - 35 * 86_400_000L, "10月12日", "10月12日", false, false, ""),
+        TransactionEntity("ev_pc_1", "显卡与主板套装", DomainTransactionKind.EXPENSE.name, "cat_digital", "数码", "日常购物", "MONITOR_PC", "SHOPPING_AMBER", null, "招商银行储蓄卡", null, "ev_pc", 468_000L, base - 42 * 86_400_000L, "10月05日", "10月05日", false, false, ""),
+        TransactionEntity("ev_pc_2", "机箱电源与固态硬盘", DomainTransactionKind.EXPENSE.name, "cat_digital", "数码", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", null, "招商银行储蓄卡", null, "ev_pc", 174_000L, base - 35 * 86_400_000L, "10月12日", "10月12日", false, false, ""),
         // 南京周末游流水（合计 ¥ 1,480.00）
-        TransactionEntity("ev_nj_1", "老门东盐水鸭与小吃", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", "wechat", "微信支付", null, "ev_nanjing", 16_800L, base - 2 * 86_400_000L, "11月16日", "11月16日", false, false, ""),
-        TransactionEntity("ev_nj_2", "夫子庙精品民宿 2 晚", DomainTransactionKind.EXPENSE.name, "cat_home", "住宿", "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", "alipay", "支付宝", null, "ev_nanjing", 78_000L, base - 3 * 86_400_000L, "11月15日", "11月15日", false, false, ""),
-        TransactionEntity("ev_nj_3", "往返高铁二等座", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "TRANSIT", "TRANSIT", "alipay", "支付宝", null, "ev_nanjing", 32_600L, base - 21 * 86_400_000L, "10月28日预付", "10月28日", false, false, ""),
-        TransactionEntity("ev_nj_4", "秦淮河画舫与咖啡", DomainTransactionKind.EXPENSE.name, "cat_leisure", "玩乐", "日常购物", "PLAY_CIRCLE", "SALAD_WECHAT", "wechat", "微信支付", null, "ev_nanjing", 20_600L, base - 2 * 86_400_000L - 3600_000L, "11月16日", "11月16日", false, false, ""),
+        TransactionEntity("ev_nj_1", "老门东盐水鸭与小吃", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", null, "微信支付", null, "ev_nanjing", 16_800L, base - 2 * 86_400_000L, "11月16日", "11月16日", false, false, ""),
+        TransactionEntity("ev_nj_2", "夫子庙精品民宿 2 晚", DomainTransactionKind.EXPENSE.name, "cat_home", "住宿", "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", null, "支付宝", null, "ev_nanjing", 78_000L, base - 3 * 86_400_000L, "11月15日", "11月15日", false, false, ""),
+        TransactionEntity("ev_nj_3", "往返高铁二等座", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "TRANSIT", "TRANSIT", null, "支付宝", null, "ev_nanjing", 32_600L, base - 21 * 86_400_000L, "10月28日预付", "10月28日", false, false, ""),
+        TransactionEntity("ev_nj_4", "秦淮河画舫与咖啡", DomainTransactionKind.EXPENSE.name, "cat_leisure", "玩乐", "日常购物", "PLAY_CIRCLE", "SALAD_WECHAT", null, "微信支付", null, "ev_nanjing", 20_600L, base - 2 * 86_400_000L - 3600_000L, "11月16日", "11月16日", false, false, ""),
     )
 
     // 表 5：点单/购物明细示例

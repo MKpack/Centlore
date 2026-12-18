@@ -11,10 +11,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -147,10 +149,9 @@ fun AvatarCropScreen(
         onCancel()
     }
 
-    val stageSizeDp = 326.dp
-    val cropSizeDp = 260.dp
-    val cropSizePx = with(density) { cropSizeDp.toPx() }
     val cookieShape = centloreCookie8Shape()
+    var latestCropSizePx by remember { mutableFloatStateOf(0f) }
+    var latestBaseScale by remember { mutableFloatStateOf(1f) }
 
     Column(
         modifier = Modifier
@@ -230,27 +231,70 @@ fun AvatarCropScreen(
             }
         }
 
-        // 中央裁剪舞台
-        Column(
+        // 中央全视口裁剪舞台（主流头像裁剪器体验）：
+        // - 初始 zoom = 1f 时完整展示整张原图居中（最小态），裁剪框贴合原图短边，零黑边且可见全图上下文
+        // - 用户可双指放大（1x–6x）、双击快捷放大/还原、单指拖动任意局部区域进入裁剪框
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .weight(1f)
+                .clip(RoundedCornerShape(0.dp))
+                .background(Color(0xFF0A0F0E)),
+            contentAlignment = Alignment.Center,
         ) {
+            val availWpx = with(density) { (maxWidth - 20.dp).coerceAtLeast(180.dp).toPx() }
+            val availHpx = with(density) { (maxHeight - 52.dp).coerceAtLeast(180.dp).toPx() }
+
+            val bmp = loadedBitmap
+            val bmpW = (bmp?.width ?: 1).toFloat().coerceAtLeast(1f)
+            val bmpH = (bmp?.height ?: 1).toFloat().coerceAtLeast(1f)
+
+            // 初始缩放：完整容纳整张图片在中间视口内（Fit Inside）
+            val fitScale = if (bmp != null) {
+                min(availWpx / bmpW, availHpx / bmpH)
+            } else {
+                1f
+            }
+            val fittedWpx = bmpW * fitScale
+            val fittedHpx = bmpH * fitScale
+
+            // 裁剪框边长 = 初始完整显示图片后的短边（保证初始态既能看全图，又无黑边；用户放大即可精裁局部）
+            val cropSizePx = if (bmp != null) {
+                min(fittedWpx, fittedHpx).coerceAtLeast(with(density) { 160.dp.toPx() })
+            } else {
+                min(availWpx, availHpx) * 0.72f
+            }
+            latestCropSizePx = cropSizePx
+            latestBaseScale = fitScale
+
             Box(
                 modifier = Modifier
-                    .size(stageSizeDp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFF0A0F0E))
-                    .pointerInput(loadedBitmap) {
-                        val bmp = loadedBitmap ?: return@pointerInput
-                        val bmpW = bmp.width.toFloat().coerceAtLeast(1f)
-                        val bmpH = bmp.height.toFloat().coerceAtLeast(1f)
-                        val baseScale = max(cropSizePx / bmpW, cropSizePx / bmpH)
+                    .fillMaxSize()
+                    .pointerInput(loadedBitmap, cropSizePx, fitScale) {
+                        if (bmp == null) return@pointerInput
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (zoom > 1.25f) {
+                                    zoom = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                } else {
+                                    val nextZoom = 2.5f
+                                    val effScale = fitScale * nextZoom
+                                    val maxX = ((bmpW * effScale) - cropSizePx).coerceAtLeast(0f) / 2f
+                                    val maxY = ((bmpH * effScale) - cropSizePx).coerceAtLeast(0f) / 2f
+                                    zoom = nextZoom
+                                    offsetX = offsetX.coerceIn(-maxX, maxX)
+                                    offsetY = offsetY.coerceIn(-maxY, maxY)
+                                }
+                            },
+                        )
+                    }
+                    .pointerInput(loadedBitmap, cropSizePx, fitScale) {
+                        if (bmp == null) return@pointerInput
                         detectTransformGestures { _, pan, gestureZoom, _ ->
-                            val nextZoom = (zoom * gestureZoom).coerceIn(1f, 4f)
-                            val effScale = baseScale * nextZoom
+                            val nextZoom = (zoom * gestureZoom).coerceIn(1f, 6f)
+                            val effScale = fitScale * nextZoom
                             val maxX = ((bmpW * effScale) - cropSizePx).coerceAtLeast(0f) / 2f
                             val maxY = ((bmpH * effScale) - cropSizePx).coerceAtLeast(0f) / 2f
                             zoom = nextZoom
@@ -260,7 +304,6 @@ fun AvatarCropScreen(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                val bmp = loadedBitmap
                 if (isLoading) {
                     CircularProgressIndicator(
                         color = darkPrimary,
@@ -268,11 +311,8 @@ fun AvatarCropScreen(
                         strokeWidth = 3.dp,
                     )
                 } else if (bmp != null) {
-                    val bmpW = bmp.width.toFloat().coerceAtLeast(1f)
-                    val bmpH = bmp.height.toFloat().coerceAtLeast(1f)
-                    val baseScale = max(cropSizePx / bmpW, cropSizePx / bmpH)
-                    val drawWidthDp = with(density) { (bmpW * baseScale).toDp() }
-                    val drawHeightDp = with(density) { (bmpH * baseScale).toDp() }
+                    val drawWidthDp = with(density) { fittedWpx.toDp() }
+                    val drawHeightDp = with(density) { fittedHpx.toDp() }
 
                     Image(
                         bitmap = bmp.asImageBitmap(),
@@ -294,18 +334,19 @@ fun AvatarCropScreen(
                     )
                 }
 
-                // 半透明暗幕 + Cookie8Sided 透明镂空 + 1:1 辅助线
+                // 全区域半透明暗幕 + 居中 Cookie8Sided 透明镂空 + 1:1 辅助线
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
                 ) {
-                    val cropInset = (size.width - cropSizePx) / 2f
-                    val cropTopLeft = Offset(cropInset, cropInset)
+                    val cropLeft = (size.width - cropSizePx) / 2f
+                    val cropTop = (size.height - cropSizePx) / 2f
+                    val cropTopLeft = Offset(cropLeft, cropTop)
                     val cropBoxSize = Size(cropSizePx, cropSizePx)
 
                     // 全图半透明遮罩
-                    drawRect(color = Color(0xFF101716).copy(alpha = 0.64f))
+                    drawRect(color = Color(0xFF101716).copy(alpha = 0.62f))
 
                     // 镂空 Cookie8Sided 预览区域
                     val outline = cookieShape.createOutline(cropBoxSize, layoutDirection, this)
@@ -330,14 +371,14 @@ fun AvatarCropScreen(
                     for (i in 1..2) {
                         drawLine(
                             color = Color.White.copy(alpha = 0.16f),
-                            start = Offset(cropInset + third * i, cropInset),
-                            end = Offset(cropInset + third * i, cropInset + cropSizePx),
+                            start = Offset(cropLeft + third * i, cropTop),
+                            end = Offset(cropLeft + third * i, cropTop + cropSizePx),
                             strokeWidth = 0.8.dp.toPx(),
                         )
                         drawLine(
                             color = Color.White.copy(alpha = 0.16f),
-                            start = Offset(cropInset, cropInset + third * i),
-                            end = Offset(cropInset + cropSizePx, cropInset + third * i),
+                            start = Offset(cropLeft, cropTop + third * i),
+                            end = Offset(cropLeft + cropSizePx, cropTop + third * i),
                             strokeWidth = 0.8.dp.toPx(),
                         )
                     }
@@ -349,18 +390,23 @@ fun AvatarCropScreen(
                         style = Stroke(width = 2.dp.toPx()),
                     )
                 }
+
+                Text(
+                    text = if (zoom > 1.02f) {
+                        String.format(java.util.Locale.US, "双指缩放或拖动 · %.1fx（双击还原）", zoom)
+                    } else {
+                        "双指放大或双击图片，拖动选取局部区域"
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp),
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        color = darkOnSurfaceVariant,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
             }
-
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                text = "双指缩放或拖动图片，调整头像显示范围",
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    color = darkOnSurfaceVariant,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
         }
 
         // 底部双按钮操作条
@@ -417,7 +463,8 @@ fun AvatarCropScreen(
                                     cropAndSaveAvatar(
                                         context = context,
                                         bitmap = bmp,
-                                        cropSizePx = cropSizePx,
+                                        cropSizePx = latestCropSizePx.coerceAtLeast(1f),
+                                        baseScale = latestBaseScale.coerceAtLeast(0.0001f),
                                         zoom = zoom,
                                         offsetX = offsetX,
                                         offsetY = offsetY,
@@ -499,13 +546,13 @@ private fun cropAndSaveAvatar(
     context: Context,
     bitmap: Bitmap,
     cropSizePx: Float,
+    baseScale: Float,
     zoom: Float,
     offsetX: Float,
     offsetY: Float,
 ): String? = runCatching {
     val bmpW = bitmap.width.toFloat().coerceAtLeast(1f)
     val bmpH = bitmap.height.toFloat().coerceAtLeast(1f)
-    val baseScale = max(cropSizePx / bmpW, cropSizePx / bmpH)
     val effectiveScale = (baseScale * zoom).coerceAtLeast(0.0001f)
 
     val srcCropSize = (cropSizePx / effectiveScale)

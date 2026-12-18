@@ -46,6 +46,7 @@ import com.centlore.app.core.model.GlyphKind
 @Composable
 fun NameFirstEventStepContent(
     uiState: NameFirstEventUiState,
+    eventNameValue: String = uiState.eventName,
     onEventNameChanged: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -109,12 +110,12 @@ fun NameFirstEventStepContent(
 
         LabeledExpressiveInputField(
             label = "默认事件名称",
-            value = uiState.eventName,
+            value = eventNameValue,
             onValueChange = onEventNameChanged,
             placeholder = "我的日常",
             onDone = {
                 focusManager.clearFocus()
-                if (uiState.canContinue) onSubmit()
+                if (eventNameValue.trim().isNotEmpty()) onSubmit()
             },
         )
 
@@ -125,7 +126,7 @@ fun NameFirstEventStepContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             uiState.suggestions.forEach { pill ->
-                val active = uiState.eventName.trim() == pill
+                val active = eventNameValue.trim() == pill
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)

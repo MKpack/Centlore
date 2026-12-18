@@ -9,9 +9,9 @@
 | 序号 | 页面 / 弹窗名称 | 交付图 | HTML 源码 | 核心形态与 PRD v1.0 对应点 |
 | :--- | :--- | :--- | :--- | :--- |
 | 01 | 欢迎页 | [01_欢迎页.png](./01_欢迎页.png) | [01_welcome.html](./src/01_welcome.html) | `OrganicBlobShape` + `cent` × `lore` + 竖排庄子引言 + 底部「从备份恢复」 |
-| 02 | 设置你的信息 | [02_个人资料.png](./02_个人资料.png) | [02_profile.html](./src/02_profile.html) | 去掉「第 1 步」标签、主标题「设置你的信息」+ **昵称默认为空且不可跳过** + `Cookie8Sided` 头像与精致相机角标 |
-| 02a | 头像裁剪 | [02a_头像裁剪.png](./02a_头像裁剪.png) | [02a_avatar_crop.html](./src/02a_avatar_crop.html) | 相册选图后进入独立暗房裁剪页：双指缩放/拖拽 + `Cookie8Sided` 轮廓参考框 + 底部「重新选择 / 确定」 |
-| 03 | 填写初始余额（步骤 2/3） | [03_初始余额.png](./03_初始余额.png) | [03_balance.html](./src/03_balance.html) | 弹性总资产光晕（大额自动缩字号 + 多币种/无符号切换）+ 下方按原样展示/上方汇总到分 + 账户备注 + `+ 添加账户` |
+| 02 | 设置你的信息 | [02_个人资料.png](./02_个人资料.png) | [02_profile.html](./src/02_profile.html) | 去掉「第 1 步」标签、主标题「设置你的信息」+ **昵称默认为空、最多 50 字且不可跳过（带字数计数）** + 精致相机角标 |
+| 02a | 头像裁剪 | [02a_头像裁剪.png](./02a_头像裁剪.png) | [02a_avatar_crop.html](./src/02a_avatar_crop.html) | 全视口暗房裁剪页：初始完整居中显示原图，支持双指放大（6x）/双击缩放/拖动 + `Cookie8Sided` 轮廓框 |
+| 03 | 填写初始余额（步骤 2/3） | [03_初始余额.png](./03_初始余额.png) | [03_balance.html](./src/03_balance.html) | **初始零账户空态** + **M3E 对称波浪框总资产**（12 位缩字号 + 花盘币种选择抽屉）+ 每行支持「编辑/删除」+ 满宽 `+ 添加账户` |
 | 04 | 创建你的默认事件（步骤 3/3） | [04_创建你的默认事件.png](./04_创建你的默认事件.png) | [04_default_event.html](./src/04_default_event.html) | `Cookie8Sided` 默认事件徽章 + 推荐胶囊 + `开始记账` CTA |
 | 05 | 首页 · 我的日常（浅色） | [05_首页.png](./05_首页.png) | [05_home.html](./src/05_home.html) | 默认 `我的日常 ⌄` + 隐私小眼睛 + 票根总览（本月收入/结余）+ **日期波浪进度条（30天循环）** |
 | 05b | 首页 · 我的日常（深色） | [05b_首页_深色.png](./05b_首页_深色.png) | [05b_home_dark.html](./src/05b_home_dark.html) | 晨雾青瓷暗夜 `#101716`（禁用纯黑）+ 暗色日期波浪进度条与粉彩花盘 |
@@ -26,7 +26,7 @@
 | 10 | 个人与账户 | [10_个人与账户.png](./10_个人与账户.png) | [10_profile_accounts.html](./src/10_profile_accounts.html) | 净资产小眼睛遮罩 + `仅记流水` 账户标识 + `隐私与安全锁 / 备份与导出 / 主题与外观` |
 | 11 | 主题与外观 | [11_主题与外观.png](./11_主题与外观.png) | [11_theme_settings.html](./src/11_theme_settings.html) | 6 套精选 HCT 主题花盘色卡 + 色相滑块自定义主题色 + Android 12+ 动态取色 |
 | D01 | 弹窗 · 删除确认 | [D01_删除确认.png](./D01_删除确认.png) | [d01_delete_confirm.html](./src/d01_delete_confirm.html) | 64dp 警示花盘 + 待删记录预览卡 + 取消/删除按钮 |
-| D02 | 底部抽屉 · 添加账户 | [D02_添加账户.png](./D02_添加账户.png) | [d02_add_account.html](./src/d02_add_account.html) | M3E `ModalBottomSheet` 抽屉 + 6 类支付方式 + 8 家常见银行专属几何 Logo（含「其他银行」自填）+ 备注/尾号与余额 |
+| D02 | 底部抽屉 · 添加/编辑账户 | [D02_添加账户.png](./D02_添加账户.png) | [d02_add_account.html](./src/d02_add_account.html) | M3E 底部抽屉（支持新增与编辑）：3 大类（银行卡/信用卡/其他支付方式）+ 同位置统一 M3E 染色官方矢量 Icon（8 大银行 / 微信支付 / 支付宝 / 现金 / 自定义）+ 备注/尾号与余额 |
 | D03 | 底部面板 · 选择事件 | [D03_选择事件.png](./D03_选择事件.png) | [d03_select_event.html](./src/d03_select_event.html) | 记账归属事件选择面板 + `+ 新建事件` |
 
 ---

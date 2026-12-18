@@ -43,7 +43,7 @@ internal class DataStoreUserPreferencesRepository(
         }
 
     override suspend fun updateNickname(nickname: String) {
-        context.centloreUserDataStore.edit { it[KEY_NICKNAME] = nickname.take(12) }
+        context.centloreUserDataStore.edit { it[KEY_NICKNAME] = nickname.take(50) }
     }
 
     override suspend fun updateAvatarUri(uri: String?) {

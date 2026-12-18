@@ -207,10 +207,11 @@ object LedgerRepository {
     }
 
     fun updateNickname(name: String) {
-        val trimmed = name.take(12)
+        val trimmed = name.take(50)
+        _snapshot.update { it.copy(userProfile = it.userProfile.copy(nickname = trimmed)) }
         container?.let { c ->
             ioScope.launch { c.userPreferencesRepository.updateNickname(trimmed) }
-        } ?: _snapshot.update { it.copy(userProfile = it.userProfile.copy(nickname = trimmed)) }
+        }
     }
 
     fun updateAvatarUri(uriString: String?) {
@@ -221,12 +222,13 @@ object LedgerRepository {
 
     fun updateDefaultEventName(name: String) {
         val trimmed = name.take(16)
+        _snapshot.update { it.copy(defaultEventName = trimmed) }
         container?.let { c ->
             ioScope.launch {
                 c.userPreferencesRepository.updateDefaultEventName(trimmed)
                 c.ledgerRepository.updateDefaultEventName(trimmed)
             }
-        } ?: _snapshot.update { it.copy(defaultEventName = trimmed) }
+        }
     }
 
     fun updateAccountBalance(accountId: String, raw: String) {
@@ -244,7 +246,7 @@ object LedgerRepository {
 
     fun addAccount(
         name: String,
-        initialRawBalance: String = "0.00",
+        initialRawBalance: String = "",
         subtitle: String = "自定义账户",
         glyph: GlyphKind = GlyphKind.ALIPAY_CARD,
         tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
@@ -255,6 +257,7 @@ object LedgerRepository {
         val trackBalance = cleaned.isNotEmpty()
         val cents = if (trackBalance) parseRawToCents(cleaned) else 0L
         val nextId = "acc_custom_${System.currentTimeMillis()}"
+        onboardingInputDrafts.update { it + (nextId to cleaned) }
         container?.let { c ->
             ioScope.launch {
                 c.ledgerRepository.upsertAccount(
@@ -272,6 +275,52 @@ object LedgerRepository {
                     ),
                 )
             }
+        }
+    }
+
+    fun updateAccount(
+        accountId: String,
+        name: String,
+        initialRawBalance: String,
+        subtitle: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val cleaned = initialRawBalance.replace(",", "").trim()
+        val trackBalance = cleaned.isNotEmpty()
+        val cents = if (trackBalance) parseRawToCents(cleaned) else 0L
+        val existingIdx = _snapshot.value.accounts.indexOfFirst { it.id == accountId }.coerceAtLeast(0)
+        onboardingInputDrafts.update { it + (accountId to cleaned) }
+        container?.let { c ->
+            ioScope.launch {
+                c.ledgerRepository.upsertAccount(
+                    AccountRecord(
+                        id = accountId,
+                        name = trimmed,
+                        onboardingName = trimmed,
+                        subtitle = subtitle.trim().ifEmpty { if (trackBalance) "自定义账户" else "不计入总资产" },
+                        glyphKey = glyph.name,
+                        toneKey = tone.name,
+                        balanceCents = cents,
+                        onboardingBalanceCents = cents,
+                        showInOnboarding = true,
+                        sortOrder = existingIdx,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun deleteAccount(accountId: String) {
+        onboardingInputDrafts.update { it - accountId }
+        container?.let { c ->
+            ioScope.launch {
+                c.ledgerRepository.deleteAccount(accountId)
+            }
+        } ?: _snapshot.update { cur ->
+            cur.copy(accounts = cur.accounts.filterNot { it.id == accountId })
         }
     }
 
@@ -321,7 +370,7 @@ object LedgerRepository {
         if (amountCents <= 0L) return
         val matchedAccId = _snapshot.value.accounts.firstOrNull {
             it.profileName == accountName || it.onboardingName == accountName
-        }?.id ?: "wechat"
+        }?.id.orEmpty()
         val title = note.trim().ifEmpty { categoryName }
         val resolvedCategoryId = when {
             kind == TransactionKind.INCOME -> "cat_salary"
@@ -399,15 +448,20 @@ object LedgerRepository {
         }
 
         val uiAccounts = accounts.map { acc ->
-            val track = acc.subtitle != "不计入总资产" && acc.id != "cash"
-            val rawInput = drafts[acc.id] ?: if (track) formatCentsPlain(acc.onboardingBalanceCents) else ""
+            val draft = drafts[acc.id]
+            val rawInput = draft ?: if (acc.onboardingBalanceCents > 0L) formatCentsPlain(acc.onboardingBalanceCents) else ""
+            val track = rawInput.isNotBlank() || (acc.subtitle != "不计入总资产" && acc.onboardingBalanceCents > 0L)
             val delta = acc.balanceCents - parseRawToCents(rawInput)
+            val resolvedGlyph = when {
+                acc.id == "cmb" && acc.glyphKey == "BANK_HALL" -> GlyphKind.BANK_CMB
+                else -> runCatching { GlyphKind.valueOf(acc.glyphKey) }.getOrDefault(GlyphKind.ALIPAY_CARD)
+            }
             Account(
                 id = acc.id,
-                onboardingName = acc.onboardingName,
+                onboardingName = if (acc.id == "wechat") "微信支付" else acc.onboardingName,
                 profileName = acc.name,
-                subtitle = if (!track) "不计入总资产" else acc.subtitle,
-                glyph = runCatching { GlyphKind.valueOf(acc.glyphKey) }.getOrDefault(GlyphKind.ALIPAY_CARD),
+                subtitle = acc.subtitle,
+                glyph = resolvedGlyph,
                 tone = runCatching { FlowerSemanticTone.valueOf(acc.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
                 onboardingRawInput = rawInput,
                 profileBaseDeltaCents = delta,
@@ -559,12 +613,7 @@ private fun defaultMemoryStories(): List<MemoryStoryItem> = listOf(
 )
 
 // 仅用于 Compose @Preview 预览时的离线占位数据，运行时完全由 Room + DataStore 驱动
-private fun seedPreviewAccounts(): List<Account> = listOf(
-    Account("wechat", "微信零钱", "微信支付", "零钱 · 默认支付", GlyphKind.WECHAT_BUBBLE, FlowerSemanticTone.SALAD_WECHAT, "1280.00", 514_000L, true),
-    Account("alipay", "支付宝", "支付宝", "余额宝", GlyphKind.ALIPAY_CARD, FlowerSemanticTone.TRANSIT, "3560.50", 466_950L, true),
-    Account("cmb", "招商银行", "招商银行储蓄卡", "尾号 4821", GlyphKind.BANK_HALL, FlowerSemanticTone.FITNESS_BANK, "8020", 648_000L, true),
-    Account("cash", "现金钱包", "现金钱包", "随身备用", GlyphKind.CASH_WALLET, FlowerSemanticTone.SHOPPING_AMBER, "500.00", 0L, false),
-)
+private fun seedPreviewAccounts(): List<Account> = emptyList()
 
 private fun seedPreviewEvents(): List<LifeEvent> = listOf(
     LifeEvent("ev_default", "我的日常", true, "常驻生活事件 · 每日日常归档", GlyphKind.SPARKLE_STAR, FlowerSemanticTone.PRIMARY_CONTAINER, 500_000L, 30, 42, 342_850L),

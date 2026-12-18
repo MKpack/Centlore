@@ -64,9 +64,9 @@ fun OnboardingFlowRoute(
     fun handleAdvance() {
         focusManager.clearFocus()
         when (currentStep) {
-            0 -> if (profileState.canContinue) currentStep = 1
+            0 -> if (profileViewModel.nicknameInput.trim().isNotEmpty()) currentStep = 1
             1 -> currentStep = 2
-            else -> if (eventState.canContinue) onCompleteToHome()
+            else -> if (eventNameViewModel.eventNameInput.trim().isNotEmpty()) onCompleteToHome()
         }
     }
 
@@ -75,9 +75,9 @@ fun OnboardingFlowRoute(
     }
 
     val canAdvance = when (currentStep) {
-        0 -> profileState.canContinue
+        0 -> profileViewModel.nicknameInput.trim().isNotEmpty()
         1 -> true
-        else -> eventState.canContinue
+        else -> eventNameViewModel.eventNameInput.trim().isNotEmpty()
     }
 
     CentloreCanvas {
@@ -102,6 +102,7 @@ fun OnboardingFlowRoute(
                 when (step) {
                     0 -> ProfileSetupStepContent(
                         uiState = profileState,
+                        nicknameValue = profileViewModel.nicknameInput,
                         onNicknameChanged = profileViewModel::onNicknameChanged,
                         onAvatarSelected = profileViewModel::onAvatarSelected,
                         onSubmit = ::handleAdvance,
@@ -113,6 +114,7 @@ fun OnboardingFlowRoute(
                         onSelectCurrency = accountsViewModel::selectCurrency,
                         onRowFocusChanged = accountsViewModel::onRowFocusChanged,
                         onBalanceInputChanged = accountsViewModel::onBalanceInputChanged,
+                        onDeleteAccount = accountsViewModel::deleteAccount,
                         onOpenAddDialog = accountsViewModel::openAddAccountDialog,
                         onDismissAddDialog = accountsViewModel::dismissAddAccountDialog,
                         onDraftNameChanged = accountsViewModel::onDraftAccountNameChanged,
@@ -123,6 +125,7 @@ fun OnboardingFlowRoute(
 
                     else -> NameFirstEventStepContent(
                         uiState = eventState,
+                        eventNameValue = eventNameViewModel.eventNameInput,
                         onEventNameChanged = eventNameViewModel::onEventNameChanged,
                         onSubmit = ::handleAdvance,
                         modifier = Modifier.fillMaxSize(),

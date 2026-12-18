@@ -70,6 +70,7 @@ fun LedgerRoute(
 
     LedgerScreen(
         uiState = uiState,
+        searchQueryValue = viewModel.searchQueryInput,
         onCycleMonth = viewModel::cycleMonth,
         onSelectFilter = viewModel::onSelectFilter,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
@@ -94,6 +95,7 @@ fun LedgerRoute(
 @Composable
 fun LedgerScreen(
     uiState: LedgerUiState,
+    searchQueryValue: String = uiState.searchQuery,
     onCycleMonth: () -> Unit,
     onSelectFilter: (Int) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
@@ -169,7 +171,7 @@ fun LedgerScreen(
 
                     if (searchOpen) {
                         OutlinedTextField(
-                            value = uiState.searchQuery,
+                            value = searchQueryValue,
                             onValueChange = onSearchQueryChanged,
                             placeholder = { Text("搜索账目标题或分类...") },
                             singleLine = true,

@@ -81,6 +81,7 @@ fun AddTransactionRoute(
     }
     AddTransactionScreen(
         uiState = uiState,
+        noteValue = viewModel.noteInput,
         onClose = onClose,
         onSelectKind = viewModel::onSelectKind,
         onSelectCategory = viewModel::onSelectCategory,
@@ -97,6 +98,7 @@ fun AddTransactionRoute(
 @Composable
 fun AddTransactionScreen(
     uiState: AddTransactionUiState,
+    noteValue: String = uiState.note,
     onClose: () -> Unit,
     onSelectKind: (TransactionKind) -> Unit,
     onSelectCategory: (Int) -> Unit,
@@ -355,7 +357,7 @@ fun AddTransactionScreen(
                     ) {
                         EditPenIcon(tint = cs.onSurfaceVariant)
                         BasicTextField(
-                            value = uiState.note,
+                            value = noteValue,
                             onValueChange = onNoteChanged,
                             singleLine = true,
                             cursorBrush = SolidColor(cs.primary),
@@ -366,7 +368,7 @@ fun AddTransactionScreen(
                             ),
                             modifier = Modifier.weight(1f),
                             decorationBox = { inner ->
-                                if (uiState.note.isEmpty()) {
+                                if (noteValue.isEmpty()) {
                                     Text(
                                         text = "添加备注...",
                                         style = TextStyle(

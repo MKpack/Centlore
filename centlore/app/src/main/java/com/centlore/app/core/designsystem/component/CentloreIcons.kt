@@ -2,6 +2,7 @@ package com.centlore.app.core.designsystem.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,8 +15,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.centlore.app.R
 import com.centlore.app.core.model.GlyphKind
 
 @Composable
@@ -150,6 +153,33 @@ fun CentloreGlyph(
     tint: Color,
     size: Dp = 18.dp,
 ) {
+    // 1. 将官方矢量品牌 SVG 转为统一 M3 Expressive 单色染色 Icon（保留精准官方轮廓，融入语义粉彩花盘与暗黑/多主题体系）
+    val vectorDrawableRes = when (glyph) {
+        GlyphKind.WECHAT_BUBBLE -> R.drawable.ic_pay_wechat
+        GlyphKind.ALIPAY_CARD -> R.drawable.ic_pay_alipay
+        GlyphKind.BANK_CMB -> R.drawable.ic_bank_cmb
+        GlyphKind.BANK_ICBC -> R.drawable.ic_bank_icbc
+        GlyphKind.BANK_CCB -> R.drawable.ic_bank_ccb
+        GlyphKind.BANK_ABC -> R.drawable.ic_bank_abc
+        GlyphKind.BANK_BOC -> R.drawable.ic_bank_boc
+        GlyphKind.BANK_BOCOM -> R.drawable.ic_bank_bocom
+        GlyphKind.BANK_PSBC -> R.drawable.ic_bank_psbc
+        GlyphKind.BANK_PINGAN -> R.drawable.ic_bank_pingan
+        GlyphKind.DEBIT_CARD -> R.drawable.ic_card_debit
+        GlyphKind.CREDIT_CARD -> R.drawable.ic_card_credit
+        GlyphKind.WALLET_OTHER -> R.drawable.ic_pay_wallet_other
+        else -> null
+    }
+    if (vectorDrawableRes != null) {
+        Icon(
+            painter = painterResource(id = vectorDrawableRes),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(size),
+        )
+        return
+    }
+
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         val sw = 2.1.dp.toPx()
@@ -356,30 +386,6 @@ fun CentloreGlyph(
                 drawCircle(tint, r, Offset(18f * u, 12f * u))
             }
 
-            GlyphKind.WECHAT_BUBBLE -> {
-                val bubble = Path().apply {
-                    addOval(Rect(3.5f * u, 4f * u, 20.5f * u, 19f * u))
-                }
-                drawPath(bubble, color = tint, style = stroke)
-                val tail = Path().apply {
-                    moveTo(6.2f * u, 17f * u)
-                    lineTo(4f * u, 20.5f * u)
-                    lineTo(8.5f * u, 18.6f * u)
-                }
-                drawPath(tail, color = tint, style = stroke)
-            }
-
-            GlyphKind.ALIPAY_CARD -> {
-                drawRoundRect(
-                    color = tint,
-                    topLeft = Offset(2.5f * u, 5f * u),
-                    size = Size(19f * u, 14f * u),
-                    cornerRadius = CornerRadius(3f * u, 3f * u),
-                    style = stroke,
-                )
-                drawLine(tint, Offset(2.5f * u, 10f * u), Offset(21.5f * u, 10f * u), sw)
-            }
-
             GlyphKind.BANK_HALL -> {
                 val roof = Path().apply {
                     moveTo(4f * u, 8.5f * u)
@@ -393,116 +399,20 @@ fun CentloreGlyph(
                 drawLine(tint, Offset(3.5f * u, 20f * u), Offset(20.5f * u, 20f * u), sw, StrokeCap.Round)
             }
 
-            GlyphKind.BANK_CMB -> {
-                // 招商银行：经典葵花星环标
-                drawCircle(tint, radius = 8.4f * u, center = Offset(12f * u, 12f * u), style = stroke)
-                drawCircle(tint, radius = 2.6f * u, center = Offset(12f * u, 12f * u), style = stroke)
-                for (i in 0 until 8) {
-                    val rad = Math.toRadians(i * 45.0)
-                    val sx = (12.0 + 4.2 * kotlin.math.cos(rad)).toFloat() * u
-                    val sy = (12.0 + 4.2 * kotlin.math.sin(rad)).toFloat() * u
-                    val ex = (12.0 + 6.4 * kotlin.math.cos(rad)).toFloat() * u
-                    val ey = (12.0 + 6.4 * kotlin.math.sin(rad)).toFloat() * u
-                    drawLine(tint, Offset(sx, sy), Offset(ex, ey), sw * 0.88f, StrokeCap.Round)
-                }
-            }
-
-            GlyphKind.BANK_ICBC -> {
-                // 中国工商银行：外圆钱币环 + 中心「工」字标
-                drawCircle(tint, radius = 8.6f * u, center = Offset(12f * u, 12f * u), style = stroke)
-                drawLine(tint, Offset(8f * u, 8.5f * u), Offset(16f * u, 8.5f * u), sw, StrokeCap.Round)
-                drawLine(tint, Offset(12f * u, 8.5f * u), Offset(12f * u, 15.5f * u), sw, StrokeCap.Round)
-                drawLine(tint, Offset(8f * u, 15.5f * u), Offset(16f * u, 15.5f * u), sw, StrokeCap.Round)
-            }
-
-            GlyphKind.BANK_CCB -> {
-                // 中国建设银行：外圆古钱 + 中心方孔 + 对称缺口
-                drawCircle(tint, radius = 8.4f * u, center = Offset(12f * u, 12f * u), style = stroke)
-                drawRect(
-                    color = tint,
-                    topLeft = Offset(9.2f * u, 9.2f * u),
-                    size = Size(5.6f * u, 5.6f * u),
-                    style = stroke,
-                )
-                drawLine(tint, Offset(14.8f * u, 9.2f * u), Offset(18.2f * u, 5.8f * u), sw * 0.9f, StrokeCap.Round)
-            }
-
-            GlyphKind.BANK_ABC -> {
-                // 中国农业银行：麦穗圆环 + 方孔核心
-                drawCircle(tint, radius = 8.5f * u, center = Offset(12f * u, 12f * u), style = stroke)
-                val leaf = Path().apply {
-                    moveTo(12f * u, 6.2f * u)
-                    cubicTo(15.8f * u, 8.8f * u, 15.8f * u, 15.2f * u, 12f * u, 17.8f * u)
-                    cubicTo(8.2f * u, 15.2f * u, 8.2f * u, 8.8f * u, 12f * u, 6.2f * u)
-                    close()
-                }
-                drawPath(leaf, color = tint, style = stroke)
-                drawLine(tint, Offset(12f * u, 6.8f * u), Offset(12f * u, 17.2f * u), sw * 0.85f, StrokeCap.Round)
-            }
-
-            GlyphKind.BANK_BOC -> {
-                // 中国银行：古钱外环 + 中心「中」字方框与贯通竖线
-                drawCircle(tint, radius = 8.6f * u, center = Offset(12f * u, 12f * u), style = stroke)
-                drawRect(
-                    color = tint,
-                    topLeft = Offset(8.5f * u, 9f * u),
-                    size = Size(7f * u, 6f * u),
-                    style = stroke,
-                )
-                drawLine(tint, Offset(12f * u, 4.2f * u), Offset(12f * u, 19.8f * u), sw, StrokeCap.Round)
-            }
-
-            GlyphKind.BANK_BOCOM -> {
-                // 交通银行：对称双弧交汇标
-                val topArc = Path().apply {
-                    moveTo(4.5f * u, 13.5f * u)
-                    cubicTo(7.5f * u, 6f * u, 16.5f * u, 6f * u, 19.5f * u, 13.5f * u)
-                }
-                val bottomArc = Path().apply {
-                    moveTo(4.5f * u, 10.5f * u)
-                    cubicTo(7.5f * u, 18f * u, 16.5f * u, 18f * u, 19.5f * u, 10.5f * u)
-                }
-                drawPath(topArc, color = tint, style = stroke)
-                drawPath(bottomArc, color = tint, style = stroke)
-                drawCircle(tint, radius = 1.8f * u, center = Offset(12f * u, 12f * u))
-            }
-
-            GlyphKind.BANK_PSBC -> {
-                // 邮储银行：鸿雁双翼折线标
-                val wing = Path().apply {
-                    moveTo(4f * u, 11f * u)
-                    lineTo(12f * u, 5.5f * u)
-                    lineTo(20f * u, 11f * u)
-                }
-                val innerWing = Path().apply {
-                    moveTo(6.5f * u, 16f * u)
-                    lineTo(12f * u, 11.5f * u)
-                    lineTo(17.5f * u, 16f * u)
-                }
-                drawPath(wing, color = tint, style = stroke)
-                drawPath(innerWing, color = tint, style = stroke)
-                drawLine(tint, Offset(5.5f * u, 18.8f * u), Offset(18.5f * u, 18.8f * u), sw * 0.9f, StrokeCap.Round)
-            }
-
-            GlyphKind.BANK_PINGAN -> {
-                // 平安银行：圆角菱盾 + 中心「A」型折线
-                val shield = Path().apply {
-                    moveTo(12f * u, 3.8f * u)
-                    lineTo(19.5f * u, 8.2f * u)
-                    lineTo(19.5f * u, 15.8f * u)
-                    lineTo(12f * u, 20.2f * u)
-                    lineTo(4.5f * u, 15.8f * u)
-                    lineTo(4.5f * u, 8.2f * u)
-                    close()
-                }
-                drawPath(shield, color = tint, style = stroke)
-                val peak = Path().apply {
-                    moveTo(8.8f * u, 15.2f * u)
-                    lineTo(12f * u, 8.5f * u)
-                    lineTo(15.2f * u, 15.2f * u)
-                }
-                drawPath(peak, color = tint, style = stroke)
-            }
+            GlyphKind.WECHAT_BUBBLE,
+            GlyphKind.ALIPAY_CARD,
+            GlyphKind.DEBIT_CARD,
+            GlyphKind.CREDIT_CARD,
+            GlyphKind.WALLET_OTHER,
+            GlyphKind.BANK_CMB,
+            GlyphKind.BANK_ICBC,
+            GlyphKind.BANK_CCB,
+            GlyphKind.BANK_ABC,
+            GlyphKind.BANK_BOC,
+            GlyphKind.BANK_BOCOM,
+            GlyphKind.BANK_PSBC,
+            GlyphKind.BANK_PINGAN,
+            -> Unit
 
             GlyphKind.CASH_WALLET -> {
                 drawRoundRect(
