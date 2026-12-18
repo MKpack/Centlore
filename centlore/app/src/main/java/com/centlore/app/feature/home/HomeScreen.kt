@@ -1,0 +1,666 @@
+package com.centlore.app.feature.home
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.core.designsystem.component.AvatarFrameKind
+import com.centlore.app.core.designsystem.component.CentloreBottomBar
+import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreUserAvatar
+import com.centlore.app.core.designsystem.component.CentloreWavyProgress
+import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
+import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
+import com.centlore.app.core.designsystem.component.MainTab
+import com.centlore.app.core.designsystem.component.MonthMicroBadge
+import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
+import com.centlore.app.core.designsystem.component.SplitAmountText
+import com.centlore.app.core.designsystem.component.TicketNotchCard
+import com.centlore.app.core.designsystem.component.TransactionRowItem
+import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
+import com.centlore.app.core.designsystem.component.dialog.SelectEventBottomSheet
+import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
+import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.LifeEvent
+import com.centlore.app.feature.home.components.HomeRecentEventsGrid
+
+// 05_首页 & 05b_首页_深色 & 05c_首页_事件视角 & 05d_长按模板菜单（严格对齐 2026-12-12 15:52 定稿）：
+// - 默认常驻事件视角：我的日常 ⌄ + 11月徽章 + 隐私小眼睛 + 日期波浪进度条（第 18 / 30 天）+ 今日记录 + 最近事件
+// - 事件视角（05c）：事件名 ⌄ + 日期波浪进度条（第 2 / 3 天）+ 起止日期/日均支出票根 + 事件记录 + 精选影像横排
+// - 长按「+」呼出 05d 快捷模板菜单，轻触一键入账
+@Composable
+fun HomeRoute(
+    onSelectTab: (MainTab) -> Unit,
+    onAddTransactionClick: (String?) -> Unit,
+    onEventClick: (String) -> Unit,
+    onAvatarClick: () -> Unit,
+    initialEventScopeId: String? = null,
+    initialShowQuickMenu: Boolean = false,
+    viewModel: HomeViewModel = viewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    var showEventSelector by remember { mutableStateOf(false) }
+    var showQuickMenu by remember { mutableStateOf(initialShowQuickMenu) }
+
+    androidx.compose.runtime.LaunchedEffect(initialEventScopeId) {
+        if (initialEventScopeId != null) {
+            viewModel.selectScopeEvent(initialEventScopeId)
+        }
+    }
+
+    HomeScreen(
+        uiState = uiState,
+        showQuickMenu = showQuickMenu,
+        onToggleMask = viewModel::toggleAmountMask,
+        onOpenScopeSheet = { showEventSelector = true },
+        onExitEventScope = { viewModel.selectScopeEvent(null) },
+        onSelectTab = onSelectTab,
+        onAddTransactionClick = { onAddTransactionClick(uiState.selectedScopeEventId) },
+        onOpenQuickMenu = { showQuickMenu = true },
+        onDismissQuickMenu = { showQuickMenu = false },
+        onSelectQuickTemplate = { tpl ->
+            viewModel.recordQuickTemplate(tpl)
+            showQuickMenu = false
+        },
+        onEventClick = onEventClick,
+        onAvatarClick = onAvatarClick,
+    )
+
+    if (showEventSelector) {
+        SelectEventBottomSheet(
+            title = "切换首页视角",
+            events = uiState.allEvents,
+            selectedEventId = uiState.selectedScopeEventId ?: "ev_default",
+            includeAllOption = false,
+            onSelectEvent = { evId ->
+                viewModel.selectScopeEvent(evId)
+                showEventSelector = false
+            },
+            onCreateEvent = { name ->
+                viewModel.createEventAndSelect(name)
+                showEventSelector = false
+            },
+            onDismiss = { showEventSelector = false },
+        )
+    }
+}
+
+@Composable
+fun HomeScreen(
+    uiState: HomeUiState,
+    showQuickMenu: Boolean,
+    onToggleMask: () -> Unit,
+    onOpenScopeSheet: () -> Unit,
+    onExitEventScope: () -> Unit,
+    onSelectTab: (MainTab) -> Unit,
+    onAddTransactionClick: () -> Unit,
+    onOpenQuickMenu: () -> Unit,
+    onDismissQuickMenu: () -> Unit,
+    onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
+    onEventClick: (String) -> Unit,
+    onAvatarClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = LocalCentloreSemanticPalettes.current.isDark
+    val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.64f)
+    val pillBg = if (isDark) cs.surface.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.74f)
+    val activeEvent = uiState.activeEvent
+
+    CentloreCanvas(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(if (showQuickMenu) 14.dp else 0.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 116.dp),
+            ) {
+            // 顶栏
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 6.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onOpenScopeSheet,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = activeEvent?.name ?: uiState.defaultEventName,
+                            style = TextStyle(
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-0.8).sp,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        ChevronDownSmallIcon(tint = cs.onSurfaceVariant, size = 18.dp)
+                    }
+
+                    if (activeEvent == null) {
+                        MonthMicroBadge(monthNumber = 11)
+                    }
+                }
+
+                CentloreUserAvatar(
+                    avatarUri = uiState.avatarUri,
+                    size = 40.dp,
+                    frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                    onClick = onAvatarClick,
+                )
+            }
+
+            if (activeEvent != null) {
+                // 05c_首页_事件视角
+                HomeEventScopeContent(
+                    event = activeEvent,
+                    stubBg = stubBg,
+                    pillBg = pillBg,
+                    onExitEventScope = onExitEventScope,
+                    onOpenEventDetail = { onEventClick(activeEvent.id) },
+                )
+            } else {
+                // 05_首页 / 05b_首页_深色（无预算纯票根总览 + 隐私小眼睛）
+                TicketNotchCard(
+                    cornerRadius = 30.dp,
+                    notchRadius = 12.dp,
+                    upperContent = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onToggleMask,
+                                ),
+                            ) {
+                                Text(
+                                    text = "本月支出",
+                                    style = TextStyle(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                EyeVisibilityIcon(
+                                    masked = uiState.isAmountMasked,
+                                    tint = cs.onPrimaryContainer.copy(alpha = 0.65f),
+                                    size = 15.dp,
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(pillBg)
+                                    .padding(horizontal = 11.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = "第 ${uiState.monthDayElapsed} / ${uiState.monthDayTotal} 天",
+                                    style = TextStyle(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+
+                        if (uiState.isAmountMasked) {
+                            Text(
+                                text = "¥ ****",
+                                style = TextStyle(
+                                    fontSize = 40.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = cs.onPrimaryContainer,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        } else {
+                            SplitAmountText(
+                                cents = uiState.monthlyExpenseCents,
+                                currencySize = 20.sp,
+                                wholeSize = 42.sp,
+                                decimalSize = 21.sp,
+                            )
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        CentloreWavyProgress(
+                            targetProgress = uiState.monthDayElapsed.toFloat() / uiState.monthDayTotal.coerceAtLeast(1).toFloat(),
+                        )
+                    },
+                    lowerContent = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            HomeStubPill(
+                                label = "本月收入",
+                                valueText = if (uiState.isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(uiState.monthlyIncomeCents)}",
+                                backgroundColor = stubBg,
+                                modifier = Modifier.weight(1f),
+                            )
+                            HomeStubPill(
+                                label = "本月结余",
+                                valueText = if (uiState.isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(uiState.monthlyBalanceCents)}",
+                                backgroundColor = stubBg,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    },
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                // 今日记录
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = "今日记录",
+                        style = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = if (uiState.isAmountMasked) {
+                            "****"
+                        } else {
+                            "- ¥ ${formatCentsGrouped(uiState.todayExpenseCents)}"
+                        },
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = cs.onSurfaceVariant,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    uiState.todayTransactions.forEachIndexed { idx, tx ->
+                        TransactionRowItem(
+                            transaction = tx,
+                            shape = contiguousGroupItemShape(idx, uiState.todayTransactions.size),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                // 最近事件
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = "最近事件",
+                        style = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = "${uiState.recentEvents.size} 个进行中",
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                HomeRecentEventsGrid(
+                    events = uiState.recentEvents,
+                    onEventClick = onEventClick,
+                )
+            }
+        }
+
+        CentloreBottomBar(
+            currentTab = MainTab.HOME,
+            onSelectTab = onSelectTab,
+            onAddClick = onAddTransactionClick,
+            onAddLongPress = onOpenQuickMenu,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+        }
+
+        AnimatedVisibility(
+            visible = showQuickMenu,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            QuickRecordFabMenuOverlay(
+                templates = uiState.quickTemplates,
+                onSelectTemplate = onSelectQuickTemplate,
+                onOpenFullRecord = {
+                    onDismissQuickMenu()
+                    onAddTransactionClick()
+                },
+                onDismiss = onDismissQuickMenu,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeEventScopeContent(
+    event: LifeEvent,
+    stubBg: Color,
+    pillBg: Color,
+    @Suppress("UNUSED_PARAMETER") onExitEventScope: () -> Unit,
+    onOpenEventDetail: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val dailyAvgCents = event.spendCents / event.durationDays.coerceAtLeast(1)
+
+    TicketNotchCard(
+        cornerRadius = 30.dp,
+        notchRadius = 12.dp,
+        upperContent = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "事件累计净支出",
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                    ),
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(pillBg)
+                        .padding(horizontal = 11.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "第 ${event.elapsedDays} / ${event.durationDays} 天",
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.primary,
+                            fontFeatureSettings = TABULAR_NUMS,
+                        ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            SplitAmountText(
+                cents = event.spendCents,
+                currencySize = 20.sp,
+                wholeSize = 40.sp,
+                decimalSize = 20.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            CentloreWavyProgress(
+                targetProgress = event.dateProgress,
+            )
+        },
+        lowerContent = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                HomeStubPill(
+                    label = "起止日期",
+                    valueText = event.dateRangeShort,
+                    backgroundColor = stubBg,
+                    modifier = Modifier.weight(1f),
+                )
+                HomeStubPill(
+                    label = "日均支出",
+                    valueText = "¥ ${formatCentsGrouped(dailyAvgCents)}",
+                    backgroundColor = stubBg,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
+    )
+
+    Spacer(Modifier.height(18.dp))
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = "事件最近记录",
+            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+        )
+        Text(
+            text = "含跨月预付",
+            style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+        )
+    }
+
+    Spacer(Modifier.height(10.dp))
+
+    val evTxs = event.eventTransactions.take(3)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        evTxs.forEachIndexed { idx, tx ->
+            TransactionRowItem(
+                transaction = tx,
+                shape = contiguousGroupItemShape(idx, evTxs.size),
+                showEventBadge = false,
+            )
+        }
+    }
+
+    Spacer(Modifier.height(18.dp))
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = "精选影像",
+            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+        )
+        Text(
+            text = "查看完整回忆 →",
+            modifier = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onOpenEventDetail,
+            ),
+            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cs.primary),
+        )
+    }
+
+    Spacer(Modifier.height(10.dp))
+
+    val photoLabels = if (event.id == "ev_nanjing") {
+        listOf(
+            Triple("玄武湖日落", Color(0xFF2D656D), Color(0xFF9EB5AD)),
+            Triple("梧桐大道", Color(0xFF5C7564), Color(0xFFB1C4B1)),
+            Triple("秦淮夜色", Color(0xFF8C624A), Color(0xFFD9AE8E)),
+        )
+    } else {
+        listOf(
+            Triple("洱海日出", Color(0xFF2D656D), Color(0xFF9EB5AD)),
+            Triple("苍山云海", Color(0xFF5C7564), Color(0xFFB1C4B1)),
+            Triple("古城夜色", Color(0xFF8C624A), Color(0xFFD9AE8E)),
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        photoLabels.forEachIndexed { idx, (title, c1, c2) ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(92.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(c1, c2)))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onOpenEventDetail,
+                    )
+                    .padding(10.dp),
+            ) {
+                if (idx == 1) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.36f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "▶",
+                            style = TextStyle(fontSize = 8.sp, color = Color.White),
+                        )
+                    }
+                }
+                Text(
+                    text = title,
+                    modifier = Modifier.align(Alignment.BottomStart),
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeStubPill(
+    label: String,
+    valueText: String,
+    backgroundColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(backgroundColor)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(
+                fontSize = 11.sp,
+                color = cs.onPrimaryContainer.copy(alpha = 0.68f),
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        Text(
+            text = valueText,
+            style = TextStyle(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.onPrimaryContainer,
+                fontFeatureSettings = TABULAR_NUMS,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+    }
+}

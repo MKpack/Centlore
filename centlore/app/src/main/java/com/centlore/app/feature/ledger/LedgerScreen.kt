@@ -1,0 +1,296 @@
+package com.centlore.app.feature.ledger
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.core.designsystem.component.AvatarFrameKind
+import com.centlore.app.core.designsystem.component.BatchCheckBoxIcon
+import com.centlore.app.core.designsystem.component.CentloreBottomBar
+import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreUserAvatar
+import com.centlore.app.core.designsystem.component.CircleIconButton
+import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGroup
+import com.centlore.app.core.designsystem.component.MainTab
+import com.centlore.app.core.designsystem.component.MonthMicroBadge
+import com.centlore.app.core.designsystem.component.SearchGlassIcon
+import com.centlore.app.core.designsystem.component.TransactionRowItem
+import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
+import com.centlore.app.core.designsystem.component.dialog.DeleteConfirmDialog
+import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.Transaction
+import kotlin.math.abs
+
+// 06_账目（对齐 2026-12-12 定稿 06_账目.png）：
+// - 顶栏：左侧「账目」+ 月份切换徽章；右侧 搜索按钮 + 批量归集按钮 + 40dp 头像
+// - 4 项挤压筛选：全部 | 支出 | 收入 | 转账
+// - 点击流水可呼出 D01 删除确认弹窗（删除同步回退账户余额）
+@Composable
+fun LedgerRoute(
+    onSelectTab: (MainTab) -> Unit,
+    onAddTransactionClick: () -> Unit,
+    onEventClick: (String) -> Unit,
+    onAvatarClick: () -> Unit,
+    viewModel: LedgerViewModel = viewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    var pendingDeleteTx by remember { mutableStateOf<Transaction?>(null) }
+
+    LedgerScreen(
+        uiState = uiState,
+        onCycleMonth = viewModel::cycleMonth,
+        onSelectFilter = viewModel::onSelectFilter,
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
+        onTransactionClick = { tx -> pendingDeleteTx = tx },
+        onSelectTab = onSelectTab,
+        onAddTransactionClick = onAddTransactionClick,
+        onAvatarClick = onAvatarClick,
+    )
+
+    pendingDeleteTx?.let { tx ->
+        DeleteConfirmDialog(
+            transaction = tx,
+            onDismiss = { pendingDeleteTx = null },
+            onConfirmDelete = {
+                viewModel.deleteTransaction(tx.id)
+                pendingDeleteTx = null
+            },
+        )
+    }
+}
+
+@Composable
+fun LedgerScreen(
+    uiState: LedgerUiState,
+    onCycleMonth: () -> Unit,
+    onSelectFilter: (Int) -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onTransactionClick: (Transaction) -> Unit,
+    onSelectTab: (MainTab) -> Unit,
+    onAddTransactionClick: () -> Unit,
+    onAvatarClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    var searchOpen by remember { mutableStateOf(false) }
+
+    CentloreCanvas {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(bottom = 110.dp),
+            ) {
+                item(key = "top_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 14.dp, start = 2.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "账目",
+                                style = TextStyle(
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-0.8).sp,
+                                    color = cs.onSurface,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            MonthMicroBadge(
+                                monthNumber = uiState.activeMonth,
+                                onClick = onCycleMonth,
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircleIconButton(
+                                onClick = { searchOpen = !searchOpen },
+                                contentDescription = "搜索账目",
+                            ) {
+                                SearchGlassIcon(tint = cs.onSurface, size = 18.dp)
+                            }
+                            CircleIconButton(
+                                onClick = { /* 批量归集预留 */ },
+                                contentDescription = "批量归集",
+                            ) {
+                                BatchCheckBoxIcon(tint = cs.onSurface, size = 18.dp)
+                            }
+                            CentloreUserAvatar(
+                                avatarUri = uiState.avatarUri,
+                                size = 40.dp,
+                                frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                                onClick = onAvatarClick,
+                            )
+                        }
+                    }
+
+                    if (searchOpen) {
+                        OutlinedTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = onSearchQueryChanged,
+                            placeholder = { Text("搜索账目标题或分类...") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
+                        )
+                    }
+
+                    ConnectedExpressiveFilterGroup(
+                        options = LedgerFilter.entries.map { it.label },
+                        selectedIndex = uiState.selectedFilter.ordinal,
+                        onSelect = onSelectFilter,
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(cs.surfaceContainerLow)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        SummaryStripCell("月支出", "¥ ${formatCentsGrouped(uiState.monthlyExpenseCents)}", cs.onSurface)
+                        Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
+                        SummaryStripCell("月收入", "¥ ${formatCentsGrouped(uiState.monthlyIncomeCents)}", cs.primary)
+                        Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
+                        SummaryStripCell("共记录", "${uiState.monthlyTxCount} 笔", cs.onSurface)
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+                }
+
+                uiState.dayGroups.forEach { group ->
+                    item(key = "head_${group.dateLabel}") {
+                        val sign = if (group.dailySignedNetCents >= 0L) "+ ¥ " else "- ¥ "
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(
+                                text = group.dateLabel,
+                                style = TextStyle(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurface,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Text(
+                                text = "$sign${formatCentsGrouped(abs(group.dailySignedNetCents))}",
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = cs.onSurfaceVariant,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    itemsIndexed(
+                        items = group.items,
+                        key = { _, tx -> tx.id },
+                    ) { idx, tx ->
+                        val isLast = idx == group.items.lastIndex
+                        Column {
+                            TransactionRowItem(
+                                transaction = tx,
+                                shape = contiguousGroupItemShape(idx, group.items.size),
+                                onClick = { onTransactionClick(tx) },
+                            )
+                            Spacer(Modifier.height(if (isLast) 16.dp else 3.dp))
+                        }
+                    }
+                }
+            }
+
+            CentloreBottomBar(
+                currentTab = MainTab.LEDGER,
+                onSelectTab = onSelectTab,
+                onAddClick = onAddTransactionClick,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryStripCell(
+    label: String,
+    value: String,
+    valueColor: Color,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = TextStyle(
+                fontSize = 11.sp,
+                color = cs.onSurfaceVariant,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        Text(
+            text = value,
+            style = TextStyle(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = valueColor,
+                fontFeatureSettings = TABULAR_NUMS,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+    }
+}

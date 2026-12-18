@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>centlore — 08b 回忆 · 全图卡片时间线 (M3 Expressive)</title>
+<style>
+  :root {
+    --surface: #F4F8F7;
+    --surface-low: #EBF1EF;
+    --surface-container: #E1EAE7;
+    --surface-high: #D6E2DF;
+    --on-surface: #141E1D;
+    --on-surface-variant: #586664;
+    --outline-variant: #CBD8D5;
+    --primary: #0E6E67;
+    --primary-bright: #8AD5CE;
+    --on-primary: #FFFFFF;
+    --primary-container: #CBEBE6;
+    --on-primary-container: #052E2B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 390px; height: 844px; overflow: hidden;
+    background: var(--surface); color: var(--on-surface);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Roboto", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    position: relative; width: 390px; height: 844px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* Clean Light Top Bar (consistent with 08a & all tabs) */
+  .status-bar {
+    height: 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 24px 0; font-size: 14px; font-weight: 600;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 22px 10px;
+  }
+  .top-left { display: flex; align-items: center; gap: 10px; }
+  .page-title { font-size: 26px; font-weight: 900; letter-spacing: -0.8px; }
+  .view-seg {
+    display: inline-flex; background: var(--surface-container);
+    padding: 3px; border-radius: 999px; gap: 2px;
+  }
+  .v-btn { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+  .v-btn.active { background: var(--surface); color: var(--on-surface); font-weight: 700; }
+  .avatar-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface-high); border: 1.5px solid var(--outline-variant);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+
+  .sub-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px 12px;
+  }
+  .filter-pills { display: flex; gap: 6px; }
+  .f-pill {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--surface-low); color: var(--on-surface-variant);
+  }
+  .f-pill.active { background: var(--primary-container); color: var(--on-primary-container); font-weight: 700; }
+  .hide-amt-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 11px; border-radius: 999px;
+    background: var(--surface-low); color: var(--on-surface-variant);
+    font-size: 11.5px; font-weight: 600;
+  }
+
+  /* Middle Full-Photo Stage (Clean single full-width 32dp photo card, switched via date ruler) */
+  .stage-wrap {
+    padding: 0 20px;
+    height: 572px;
+  }
+
+  .full-photo-card {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 32px;
+    overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 16px 16px 14px;
+    color: #FFFFFF;
+    box-shadow: 0 16px 36px rgba(14, 34, 33, 0.14);
+  }
+
+  /* 100% Photo Fill Background */
+  .photo-fill {
+    position: absolute; inset: 0; z-index: 0;
+    background:
+      radial-gradient(circle at 72% 32%, rgba(255, 224, 178, 0.54) 0%, rgba(235, 165, 118, 0.22) 32%, transparent 62%),
+      radial-gradient(circle at 24% 20%, rgba(78, 152, 150, 0.45) 0%, transparent 54%),
+      linear-gradient(168deg, #163C47 0%, #2F6C73 36%, #7AA69E 64%, #D9B78E 84%, #3C4D4F 100%);
+  }
+  .horizon-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0.44;
+  }
+  .card-scrim {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 340px; z-index: 2;
+    background: linear-gradient(to top, rgba(10, 22, 24, 0.86) 0%, rgba(10, 22, 24, 0.48) 54%, rgba(10, 22, 24, 0) 100%);
+    pointer-events: none;
+  }
+
+  .card-top {
+    position: relative; z-index: 3;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .glass-badge {
+    font-size: 11px; font-weight: 700; color: #FFFFFF;
+    background: rgba(16, 30, 32, 0.36); backdrop-filter: blur(10px);
+    padding: 5px 11px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+
+  /* Text + Draggable Ruler Overlaid Inside Bottom of Photo Card */
+  .card-bottom {
+    position: relative; z-index: 3;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .story-area { padding: 0 2px; }
+  .date-line {
+    display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px;
+  }
+  .date-big {
+    font-size: 38px; font-weight: 900; letter-spacing: -1.5px; line-height: 1;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  }
+  .date-sub { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.84); }
+  .story-title {
+    font-size: 19px; font-weight: 800; letter-spacing: -0.3px;
+    margin-bottom: 5px;
+  }
+  .story-quote {
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: 13.5px; line-height: 1.55; color: rgba(255, 255, 255, 0.88);
+    margin-bottom: 11px;
+  }
+  .meta-row {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ev-pill {
+    font-size: 11.5px; font-weight: 700; color: var(--on-primary-container);
+    background: rgba(203, 235, 230, 0.94);
+    padding: 4px 11px; border-radius: 999px;
+  }
+  .amt-val {
+    font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+
+  /* Draggable Date Ruler Embedded Inside Photo Card (Concentric 18dp radius) */
+  .ruler-inner {
+    background: rgba(14, 28, 30, 0.44);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(14px);
+    border-radius: 18px;
+    padding: 10px 14px 9px;
+  }
+  .ticks {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    height: 18px; margin-bottom: 5px;
+  }
+  .tk { width: 2px; height: 6px; background: rgba(255, 255, 255, 0.30); border-radius: 2px; }
+  .tk.m { height: 11px; background: rgba(255, 255, 255, 0.56); }
+  .tk.active { width: 3.5px; height: 18px; background: var(--primary-bright); box-shadow: 0 0 10px rgba(138, 213, 206, 0.7); }
+  .ruler-labels {
+    display: flex; justify-content: space-between;
+    font-size: 10.5px; font-weight: 600; color: rgba(255, 255, 255, 0.62);
+  }
+  .rl-active { color: var(--primary-bright); font-weight: 800; }
+
+  /* Clean Light Bottom Floating Dock (consistent with all tabs) */
+  .floating-dock {
+    position: absolute; left: 20px; right: 20px; bottom: 22px; z-index: 5;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .floating-toolbar {
+    flex: 1; height: 60px; background: var(--surface-container);
+    border: 1px solid var(--outline-variant); border-radius: 999px;
+    padding: 6px; display: flex; align-items: center; gap: 4px;
+    box-shadow: 0 8px 24px rgba(20, 30, 29, 0.08);
+  }
+  .nav-item {
+    flex: 1; height: 48px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    color: var(--on-surface-variant); font-size: 13px; font-weight: 600;
+  }
+  .nav-item.active { flex: 1.45; background: var(--primary-container); color: var(--on-primary-container); }
+  .fab-btn {
+    width: 60px; height: 60px; border-radius: 20px;
+    background: var(--primary); color: var(--on-primary);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 22px rgba(14, 110, 103, 0.28); flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="2.5" height="12" rx="1" opacity="0.35"/></svg>
+      <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1" width="18" height="10" rx="3" stroke="currentColor" stroke-width="1.4"/><rect x="2.75" y="3" width="12.5" height="6" rx="1.5" fill="currentColor"/><path d="M20.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="top-left">
+      <div class="page-title">回忆</div>
+      <div class="view-seg">
+        <div class="v-btn">按事件</div>
+        <div class="v-btn active">按时间线</div>
+      </div>
+    </div>
+    <div class="avatar-btn">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" fill="#CBEBE6"/><circle cx="20" cy="15.5" r="6" fill="#0E6E67"/><path d="M9.5 34C10.5 27.2 14.8 24 20 24C25.2 24 29.5 27.2 30.5 34" fill="#052E2B"/></svg>
+    </div>
+  </div>
+
+  <div class="sub-toolbar">
+    <div class="filter-pills">
+      <span class="f-pill active">全部回忆</span>
+      <span class="f-pill">仅看影像</span>
+    </div>
+    <div class="hide-amt-pill">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>隐藏金额</span>
+    </div>
+  </div>
+
+  <!-- Middle Single Full-Photo Card (Text + Draggable Ruler Overlaid Inside) -->
+  <div class="stage-wrap">
+    <div class="full-photo-card">
+      <div class="photo-fill"></div>
+      <svg class="horizon-svg" viewBox="0 0 350 572" preserveAspectRatio="none" fill="none">
+        <path d="M0 320 Q90 278, 178 302 T350 288 L350 572 L0 572 Z" fill="#18383E"/>
+        <path d="M0 354 Q120 336, 235 352 T350 344 L350 572 L0 572 Z" fill="#0F262B"/>
+        <ellipse cx="250" cy="340" rx="82" ry="7" fill="#F5D7A8" opacity="0.28"/>
+      </svg>
+      <div class="card-scrim"></div>
+
+      <div class="card-top">
+        <span class="glass-badge">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <span>3 张影像 · 0:14</span>
+        </span>
+        <span class="glass-badge">1 / 9</span>
+      </div>
+
+      <div class="card-bottom">
+        <div class="story-area">
+          <div class="date-line">
+            <span class="date-big">11.16</span>
+            <span class="date-sub">2026 · 南京玄武湖</span>
+          </div>
+          <div class="story-title">老门东盐水鸭与秦淮晚风</div>
+          <div class="story-quote">「逛完玄武湖正好赶上日落，湖面泛着暖金色，晚风吹得特别舒服。」</div>
+          <div class="meta-row">
+            <span class="ev-pill">南京周末游 →</span>
+            <span class="amt-val">¥ 168.00</span>
+          </div>
+        </div>
+
+        <div class="ruler-inner">
+          <div class="ticks">
+            <span class="tk m"></span><span class="tk"></span><span class="tk"></span><span class="tk"></span>
+            <span class="tk m"></span><span class="tk"></span><span class="tk"></span><span class="tk"></span>
+            <span class="tk m"></span><span class="tk"></span><span class="tk"></span><span class="tk"></span>
+            <span class="tk active"></span><span class="tk"></span><span class="tk"></span><span class="tk"></span>
+            <span class="tk m"></span>
+          </div>
+          <div class="ruler-labels">
+            <span>8月</span><span>9月</span><span>10月</span><span class="rl-active">11月 · 16日</span><span>12月</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Consistent Light Floating Dock -->
+  <div class="floating-dock">
+    <div class="floating-toolbar">
+      <div class="nav-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg></div>
+      <div class="nav-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+      <div class="nav-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></div>
+      <div class="nav-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-5-6 6-2-2-5 5"/></svg><span>回忆</span></div>
+    </div>
+    <div class="fab-btn"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+  </div>
+</div>
+</body>
+</html>

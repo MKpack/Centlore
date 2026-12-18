@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>centlore — 01 欢迎页 (M3 Expressive)</title>
+<style>
+  :root {
+    --surface: #F4F8F7;
+    --surface-low: #EBF1EF;
+    --surface-container: #E1EAE7;
+    --on-surface: #141E1D;
+    --on-surface-variant: #586664;
+    --primary: #0E6E67;
+    --on-primary: #FFFFFF;
+    --primary-container: #CBEBE6;
+    --on-primary-container: #052E2B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 390px; height: 844px; overflow: hidden;
+    background: var(--surface); color: var(--on-surface);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Roboto", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    position: relative; width: 390px; height: 844px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 0 24px 36px; overflow: hidden;
+  }
+  .echo-blob {
+    position: absolute; top: -72px; right: -68px;
+    width: 210px; height: 190px; pointer-events: none; z-index: 0;
+  }
+  .status-bar {
+    position: relative; z-index: 2; height: 50px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 4px 0; font-size: 14px; font-weight: 600;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+  .hero-area {
+    position: relative; z-index: 2; flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 34px; margin-top: -16px;
+  }
+  .blob-stage {
+    position: relative; width: 316px; height: 254px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .blob-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .wordmark-wrap {
+    position: relative; width: 260px; height: 112px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .word-lore {
+    position: absolute;
+    font-family: "Didot", "Bodoni 72", "Georgia", "Times New Roman", serif;
+    font-style: italic; font-weight: 400; font-size: 86px; letter-spacing: 3px;
+    color: var(--primary); opacity: 0.26;
+    transform: translate(26px, 20px); line-height: 1;
+  }
+  .word-cent {
+    position: relative; z-index: 2;
+    font-size: 62px; font-weight: 900; letter-spacing: -2.2px;
+    color: var(--on-primary-container);
+    transform: translate(-24px, -12px); line-height: 1;
+  }
+  .word-dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--primary); margin-left: 3px; vertical-align: baseline;
+  }
+  .quote-block {
+    display: flex; flex-direction: row-reverse; align-items: flex-start;
+    justify-content: center; gap: 16px; padding: 8px 0;
+  }
+  .quote-col {
+    writing-mode: vertical-rl; text-orientation: upright;
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: 18px; letter-spacing: 7px; line-height: 1;
+    color: var(--on-surface); font-weight: 500;
+  }
+  .quote-col.second { margin-top: 22px; }
+  .quote-author {
+    writing-mode: vertical-rl; text-orientation: upright;
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: 13px; letter-spacing: 4px; color: var(--on-surface-variant);
+    margin-top: 64px; display: flex; align-items: center; gap: 6px;
+  }
+  .author-dash { width: 1px; height: 14px; background: var(--primary); opacity: 0.55; }
+  .bottom-zone {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .cta-btn {
+    width: 100%; height: 60px; border-radius: 999px;
+    background: var(--primary); color: var(--on-primary);
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 17px; font-weight: 700; letter-spacing: 0.5px;
+    box-shadow: 0 10px 24px rgba(14, 110, 103, 0.24);
+  }
+  .cta-arrow {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.20);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .restore-link {
+    font-size: 13px; font-weight: 600; color: var(--on-surface-variant);
+    padding: 4px 12px;
+  }
+  .home-indicator {
+    width: 120px; height: 4px; border-radius: 999px;
+    background: var(--on-surface); opacity: 0.16; margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <svg class="echo-blob" viewBox="0 0 210 190" fill="none">
+    <path d="M108 14 C168 6, 206 48, 198 100 C190 152, 146 186, 88 178 C32 170, 4 128, 14 76 C24 28, 56 20, 108 14 Z" fill="#EBF1EF"/>
+  </svg>
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor">
+        <rect x="0" y="7" width="3" height="5" rx="1"/>
+        <rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/>
+        <rect x="9" y="2" width="3" height="10" rx="1"/>
+        <rect x="13.5" y="0" width="2.5" height="12" rx="1" opacity="0.35"/>
+      </svg>
+      <svg width="22" height="12" viewBox="0 0 22 12" fill="none">
+        <rect x="0.75" y="1" width="18" height="10" rx="3" stroke="currentColor" stroke-width="1.4"/>
+        <rect x="2.75" y="3" width="12.5" height="6" rx="1.5" fill="currentColor"/>
+        <path d="M20.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+  <div class="hero-area">
+    <div class="blob-stage">
+      <svg class="blob-svg" viewBox="0 0 316 254" fill="none">
+        <path d="M164 14 C258 4, 310 60, 297 128 C284 198, 227 246, 139 239 C50 231, 6 178, 19 107 C32 40, 82 24, 164 14 Z" fill="#CBEBE6"/>
+      </svg>
+      <div class="wordmark-wrap">
+        <div class="word-lore">lore</div>
+        <div class="word-cent">cent<span class="word-dot"></span></div>
+      </div>
+    </div>
+    <div class="quote-block">
+      <div class="quote-col">日计不足</div>
+      <div class="quote-col second">岁计有余</div>
+      <div class="quote-author">
+        <span class="author-dash"></span>
+        <span>庄子</span>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-zone">
+    <div class="cta-btn">
+      <span>开始记录</span>
+      <span class="cta-arrow">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>
+        </svg>
+      </span>
+    </div>
+    <div class="restore-link">从备份恢复</div>
+    <div class="home-indicator"></div>
+  </div>
+</div>
+</body>
+</html>

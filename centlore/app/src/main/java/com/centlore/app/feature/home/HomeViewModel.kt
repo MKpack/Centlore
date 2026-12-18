@@ -1,0 +1,123 @@
+package com.centlore.app.feature.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LifeEvent
+import com.centlore.app.core.model.QuickTemplateItem
+import com.centlore.app.core.model.Transaction
+import com.centlore.app.core.model.TransactionKind
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+
+data class HomeEventCardModel(
+    val id: String,
+    val name: String,
+    val glyph: GlyphKind,
+    val tone: FlowerSemanticTone,
+    val spendCents: Long,
+)
+
+data class HomeUiState(
+    val selectedScopeEventId: String? = null, // null = 默认常驻事件（我的日常），非空 = 05c 阶段性事件视角
+    val defaultEventName: String = "我的日常",
+    val activeEvent: LifeEvent? = null,
+    val allEvents: List<LifeEvent> = emptyList(),
+    val avatarUri: String? = null,
+    val isAmountMasked: Boolean = false,
+    val monthlyExpenseCents: Long = 0L,
+    val monthlyIncomeCents: Long = 0L,
+    val monthlyBalanceCents: Long = 0L,
+    val monthDayElapsed: Int = 18,
+    val monthDayTotal: Int = 30,
+    val monthlyTxCount: Int = 42,
+    val todayExpenseCents: Long = 0L,
+    val todayTransactions: List<Transaction> = emptyList(),
+    val recentEvents: List<HomeEventCardModel> = emptyList(),
+    val quickTemplates: List<QuickTemplateItem> = emptyList(),
+)
+
+class HomeViewModel(
+    private val repository: LedgerRepository = LedgerRepository,
+) : ViewModel() {
+
+    private val selectedScopeEventId = MutableStateFlow<String?>(null)
+    private val isAmountMasked = MutableStateFlow(false)
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        repository.snapshot,
+        selectedScopeEventId,
+        isAmountMasked,
+    ) { snap, scopeEventId, masked ->
+        val events = snap.resolvedEvents
+        val normalizedScopeId = scopeEventId?.takeIf { it != "ev_default" }
+        val activeEv = normalizedScopeId?.let { id -> events.firstOrNull { it.id == id } }
+        val defaultEv = events.firstOrNull { it.isDefault }
+        HomeUiState(
+            selectedScopeEventId = normalizedScopeId,
+            defaultEventName = snap.defaultEventName.trim().ifEmpty { "我的日常" },
+            activeEvent = activeEv,
+            allEvents = events,
+            avatarUri = snap.userProfile.avatarUri,
+            isAmountMasked = masked,
+            monthlyExpenseCents = snap.monthlyExpenseCents,
+            monthlyIncomeCents = snap.monthlyIncomeCents,
+            monthlyBalanceCents = snap.monthlyBalanceCents,
+            monthDayElapsed = defaultEv?.elapsedDays ?: 18,
+            monthDayTotal = (defaultEv?.durationDays ?: 30).coerceAtLeast(1),
+            monthlyTxCount = snap.monthlyTxCount,
+            todayExpenseCents = snap.todayExpenseCents,
+            todayTransactions = snap.todayTransactions.take(4),
+            recentEvents = events
+                .filter { !it.isDefault }
+                .take(3)
+                .map { ev ->
+                    HomeEventCardModel(
+                        id = ev.id,
+                        name = ev.name,
+                        glyph = ev.glyph,
+                        tone = ev.tone,
+                        spendCents = ev.spendCents,
+                    )
+                },
+            quickTemplates = snap.quickTemplates,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HomeUiState(),
+    )
+
+    fun selectScopeEvent(eventId: String?) {
+        selectedScopeEventId.value = eventId?.takeIf { it != "ev_default" }
+    }
+
+    fun toggleAmountMask() {
+        isAmountMasked.update { !it }
+    }
+
+    fun createEventAndSelect(name: String) {
+        val id = repository.createEvent(name)
+        selectedScopeEventId.value = id
+    }
+
+    fun recordQuickTemplate(template: QuickTemplateItem) {
+        val targetEventId = selectedScopeEventId.value ?: "ev_default"
+        repository.addTransaction(
+            kind = TransactionKind.EXPENSE,
+            amountCents = template.amountCents,
+            categoryName = template.categoryName,
+            glyph = template.glyph,
+            tone = template.tone,
+            accountName = template.accountName,
+            eventId = targetEventId,
+            note = template.title,
+        )
+    }
+}

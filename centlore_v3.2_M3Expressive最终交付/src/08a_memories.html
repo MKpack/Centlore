@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>centlore — 08a 回忆 · Apple Wallet 叠卡视图 (M3 Expressive)</title>
+<style>
+  :root {
+    --surface: #F4F8F7;
+    --surface-low: #EBF1EF;
+    --surface-container: #E1EAE7;
+    --surface-high: #D6E2DF;
+    --on-surface: #141E1D;
+    --on-surface-variant: #586664;
+    --outline-variant: #CBD8D5;
+    --primary: #0E6E67;
+    --on-primary: #FFFFFF;
+    --primary-container: #CBEBE6;
+    --on-primary-container: #052E2B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 390px; height: 844px; overflow: hidden;
+    background: var(--surface); color: var(--on-surface);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Roboto", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    position: relative; width: 390px; height: 844px;
+    display: flex; flex-direction: column; padding: 0 20px; overflow: hidden;
+  }
+  .status-bar {
+    height: 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 4px 0; font-size: 14px; font-weight: 600;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 2px 16px;
+  }
+  .top-left { display: flex; align-items: center; gap: 10px; }
+  .page-title { font-size: 26px; font-weight: 900; letter-spacing: -0.8px; }
+  .view-seg {
+    display: inline-flex; background: var(--surface-container);
+    padding: 3px; border-radius: 999px; gap: 2px;
+  }
+  .v-btn { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+  .v-btn.active { background: var(--surface); color: var(--on-surface); font-weight: 700; }
+
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .add-ev-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--surface-low); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .avatar-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface-high); border: 1.5px solid var(--outline-variant);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+
+  /* Apple Wallet / NFC Card Stack Container */
+  .wallet-stack {
+    position: relative;
+    flex: 1;
+    margin-top: 2px;
+  }
+  .w-card {
+    position: absolute;
+    left: 0; right: 0;
+    border-radius: 28px;
+    padding: 16px 18px;
+    box-shadow: 0 -4px 18px rgba(14, 34, 33, 0.08), 0 10px 24px rgba(14, 34, 33, 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.55);
+  }
+  .w-head {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .w-left { display: flex; align-items: center; gap: 11px; }
+  .flower-disc {
+    position: relative; width: 38px; height: 38px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .flower-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .flower-glyph { position: relative; z-index: 2; display: flex; }
+
+  .w-name { font-size: 16px; font-weight: 800; letter-spacing: -0.3px; }
+  .w-sub { font-size: 11.5px; opacity: 0.72; margin-top: 1px; }
+  .w-right { text-align: right; }
+  .w-amt { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .w-cnt { font-size: 11px; opacity: 0.72; margin-top: 1px; }
+
+  /* Card 1: Back-most — Default Persistent Event (我的日常) */
+  .c1 {
+    top: 0; height: 180px; z-index: 1;
+    background: #D3EEE9; color: #052E2B;
+    transform: scale(0.95); transform-origin: top center;
+  }
+  /* Card 2: Theme Event (健身计划) */
+  .c2 {
+    top: 66px; height: 180px; z-index: 2;
+    background: #FADFD6; color: #3D1406;
+    transform: scale(0.968); transform-origin: top center;
+  }
+  /* Card 3: Staged Event (组装电脑) */
+  .c3 {
+    top: 134px; height: 180px; z-index: 3;
+    background: #F8E6C2; color: #3A2200;
+    transform: scale(0.984); transform-origin: top center;
+  }
+  /* Card 4: Staged Event with Atmospheric Cover (南京周末游) */
+  .c4 {
+    top: 204px; height: 190px; z-index: 4;
+    background: linear-gradient(135deg, #2D6163 0%, #75A89E 65%, #DFD8C0 100%);
+    color: #FFFFFF;
+    border-top: 1px solid rgba(255, 255, 255, 0.35);
+    transform: scale(0.992); transform-origin: top center;
+  }
+  /* Card 5: Front Hero Event Card (毕业旅行) with TicketNotch cutout */
+  .c5 {
+    top: 278px; height: 326px; z-index: 5;
+    background: linear-gradient(148deg, #163E4A 0%, #377276 52%, #C9B18A 100%);
+    color: #FFFFFF;
+    border-top: 1px solid rgba(255, 255, 255, 0.38);
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 20px 20px 18px;
+    box-shadow: 0 -6px 24px rgba(10, 26, 26, 0.22), 0 18px 36px rgba(10, 26, 26, 0.16);
+    overflow: hidden;
+  }
+  .c5-notch {
+    position: absolute; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--surface); top: 224px; z-index: 6;
+  }
+  .c5-notch.left { left: -11px; }
+  .c5-notch.right { right: -11px; }
+
+  .hero-badge-row { display: flex; align-items: center; justify-content: space-between; }
+  .glass-pill {
+    font-size: 11px; font-weight: 700; color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(8px);
+    padding: 5px 11px; border-radius: 999px;
+  }
+  .hero-mid { margin-top: 14px; }
+  .hero-title { font-size: 28px; font-weight: 900; letter-spacing: -0.8px; margin-bottom: 4px; }
+  .hero-date { font-size: 13px; opacity: 0.84; margin-bottom: 14px; }
+  .hero-stats { display: flex; align-items: baseline; gap: 14px; }
+  .hero-amt { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -0.8px; }
+  .hero-cnt { font-size: 12.5px; opacity: 0.82; font-weight: 600; }
+
+  .c5-perf { border-top: 1.5px dashed rgba(255, 255, 255, 0.28); margin: 14px 4px 12px; }
+
+  .thumb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .thumbs { display: flex; gap: 7px; }
+  .th {
+    width: 52px; height: 52px; border-radius: 14px;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+  }
+  .th1 { background: linear-gradient(135deg, #275866, #7CB4B0); }
+  .th2 { background: linear-gradient(135deg, #4E6D5B, #A6C4A6); }
+  .th3 { background: linear-gradient(135deg, #8A5D46, #E3B288); }
+  .pull-hint {
+    font-size: 12px; font-weight: 700; color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.20); padding: 8px 13px; border-radius: 999px;
+  }
+
+  .bottom-fade {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 104px;
+    background: linear-gradient(to bottom, rgba(244, 248, 247, 0), rgba(244, 248, 247, 0.96) 55%, #F4F8F7 100%);
+    pointer-events: none; z-index: 8;
+  }
+  .floating-dock {
+    position: absolute; left: 20px; right: 20px; bottom: 22px; z-index: 9;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .floating-toolbar {
+    flex: 1; height: 60px; background: var(--surface-container);
+    border: 1px solid var(--outline-variant); border-radius: 999px;
+    padding: 6px; display: flex; align-items: center; gap: 4px;
+    box-shadow: 0 8px 24px rgba(20, 30, 29, 0.08);
+  }
+  .nav-item {
+    flex: 1; height: 48px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    color: var(--on-surface-variant); font-size: 13px; font-weight: 600;
+  }
+  .nav-item.active { flex: 1.45; background: var(--primary-container); color: var(--on-primary-container); }
+  .fab-btn {
+    width: 60px; height: 60px; border-radius: 20px;
+    background: var(--primary); color: var(--on-primary);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 22px rgba(14, 110, 103, 0.28); flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="cookie8" d="M 50.00 1.50 C 55.29 1.50, 60.17 9.29, 65.88 11.66 C 71.60 14.03, 80.55 11.96, 84.29 15.71 C 88.04 19.45, 85.97 28.40, 88.34 34.12 C 90.71 39.83, 98.50 44.71, 98.50 50.00 C 98.50 55.29, 90.71 60.17, 88.34 65.88 C 85.97 71.60, 88.04 80.55, 84.29 84.29 C 80.55 88.04, 71.60 85.97, 65.88 88.34 C 60.17 90.71, 55.29 98.50, 50.00 98.50 C 44.71 98.50, 39.83 90.71, 34.12 88.34 C 28.40 85.97, 19.45 88.04, 15.71 84.29 C 11.96 80.55, 14.03 71.60, 11.66 65.88 C 9.29 60.17, 1.50 55.29, 1.50 50.00 C 1.50 44.71, 9.29 39.83, 11.66 34.12 C 14.03 28.40, 11.96 19.45, 15.71 15.71 C 19.45 11.96, 28.40 14.03, 34.12 11.66 C 39.83 9.29, 44.71 1.50, 50.00 1.50 Z"/>
+  </defs>
+</svg>
+<div class="screen">
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="2.5" height="12" rx="1" opacity="0.35"/></svg>
+      <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1" width="18" height="10" rx="3" stroke="currentColor" stroke-width="1.4"/><rect x="2.75" y="3" width="12.5" height="6" rx="1.5" fill="currentColor"/><path d="M20.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="top-left">
+      <div class="page-title">回忆</div>
+      <div class="view-seg">
+        <div class="v-btn active">按事件</div>
+        <div class="v-btn">按时间线</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="add-ev-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </div>
+      <div class="avatar-btn">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" fill="#CBEBE6"/><circle cx="20" cy="15.5" r="6" fill="#0E6E67"/><path d="M9.5 34C10.5 27.2 14.8 24 20 24C25.2 24 29.5 27.2 30.5 34" fill="#052E2B"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Apple Wallet / NFC Card Pack Stack -->
+  <div class="wallet-stack">
+    <div class="w-card c1">
+      <div class="w-head">
+        <div class="w-left">
+          <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FFFFFF" opacity="0.75"/></svg><span class="flower-glyph" style="color:#0E6E67"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z"/></svg></span></div>
+          <div><div class="w-name">我的日常</div><div class="w-sub">默认常驻</div></div>
+        </div>
+        <div class="w-right"><div class="w-amt">¥ 1,948</div><div class="w-cnt">34 张影像</div></div>
+      </div>
+    </div>
+
+    <div class="w-card c2">
+      <div class="w-head">
+        <div class="w-left">
+          <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FFFFFF" opacity="0.75"/></svg><span class="flower-glyph" style="color:#C44B27"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11M6.5 17.5h11M4 10v4M20 10v4M7 7v10M17 7v10"/></svg></span></div>
+          <div><div class="w-name">健身计划</div><div class="w-sub">长期主题</div></div>
+        </div>
+        <div class="w-right"><div class="w-amt">¥ 890</div><div class="w-cnt">12 张影像</div></div>
+      </div>
+    </div>
+
+    <div class="w-card c3">
+      <div class="w-head">
+        <div class="w-left">
+          <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FFFFFF" opacity="0.75"/></svg><span class="flower-glyph" style="color:#9A5B06"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span></div>
+          <div><div class="w-name">组装电脑</div><div class="w-sub">阶段性事件</div></div>
+        </div>
+        <div class="w-right"><div class="w-amt">¥ 6,420</div><div class="w-cnt">6 张影像</div></div>
+      </div>
+    </div>
+
+    <div class="w-card c4">
+      <div class="w-head">
+        <div class="w-left">
+          <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FFFFFF" opacity="0.24"/></svg><span class="flower-glyph" style="color:#FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 17l-2 4M16 17l2 4"/></svg></span></div>
+          <div><div class="w-name">南京周末游</div><div class="w-sub">11.15 — 11.17</div></div>
+        </div>
+        <div class="w-right"><div class="w-amt">¥ 1,480</div><div class="w-cnt">9 张影像</div></div>
+      </div>
+    </div>
+
+    <!-- Front Hero Card (TicketNotchShape Pass) -->
+    <div class="w-card c5">
+      <div class="c5-notch left"></div>
+      <div class="c5-notch right"></div>
+
+      <div>
+        <div class="hero-badge-row">
+          <span class="glass-pill">阶段性事件</span>
+          <span class="glass-pill">18 张影像</span>
+        </div>
+        <div class="hero-mid">
+          <div class="hero-title">毕业旅行</div>
+          <div class="hero-date">2026.10.18 — 10.24 · 大理 & 丽江</div>
+          <div class="hero-stats">
+            <span class="hero-amt">¥ 2,680.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="c5-perf"></div>
+        <div class="thumb-row">
+          <div class="thumbs">
+            <div class="th th1"></div>
+            <div class="th th2"></div>
+            <div class="th th3"></div>
+          </div>
+          <div class="pull-hint">展开回忆 →</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-fade"></div>
+  <div class="floating-dock">
+    <div class="floating-toolbar">
+      <div class="nav-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg></div>
+      <div class="nav-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+      <div class="nav-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></div>
+      <div class="nav-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-5-6 6-2-2-5 5"/></svg><span>回忆</span></div>
+    </div>
+    <div class="fab-btn"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+  </div>
+</div>
+</body>
+</html>

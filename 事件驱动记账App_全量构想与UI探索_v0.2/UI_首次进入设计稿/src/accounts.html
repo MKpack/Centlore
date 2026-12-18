@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 390px; height: 844px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", sans-serif;
+    background: #F3F0E9; color: #17181A;
+    -webkit-font-smoothing: antialiased; position: relative;
+  }
+  .grain { position: absolute; inset: 0; opacity: .16; mix-blend-mode: multiply; pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .40  0 0 0 0 .33  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .num { font-family: -apple-system, "SF Pro Display", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 44px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 600; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+
+  .nav { position: absolute; top: 52px; left: 16px; right: 24px; height: 40px;
+    display: flex; align-items: center; justify-content: space-between; }
+  .back { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+  .steps { display: flex; gap: 6px; }
+  .steps i { display: block; height: 4px; width: 8px; border-radius: 4px; background: #D8D2C5; }
+  .steps i.done { background: #17181A; opacity: .35; }
+  .steps i.on { width: 24px; background: #17181A; }
+  .skip { font-size: 14px; color: #8A857A; }
+
+  .head { position: absolute; top: 116px; left: 28px; right: 28px; }
+  .head h1 { font-family: "PingFang SC"; font-size: 28px; font-weight: 600; letter-spacing: .5px; }
+  .head p { margin-top: 10px; font-size: 14px; color: #8A857A; line-height: 1.6; }
+
+  /* total */
+  .total { position: absolute; top: 214px; left: 28px; right: 28px; }
+  .total .label { font-size: 12px; color: #8A857A; letter-spacing: 1px; }
+  .total .value { margin-top: 6px; display: flex; align-items: baseline; gap: 6px; }
+  .total .cur { font-size: 22px; font-weight: 500; color: #17181A; }
+  .total .big { font-size: 44px; font-weight: 700; letter-spacing: -1.5px; }
+  .total .dec { font-size: 22px; font-weight: 600; color: #9C968A; margin-left: -4px; }
+
+  /* list */
+  .list { position: absolute; top: 312px; left: 20px; right: 20px;
+    background: rgba(255,255,255,.72); border-radius: 22px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 30px -18px rgba(60,50,30,.25);
+    border: 1px solid rgba(220,212,198,.7); }
+  .row { display: flex; align-items: center; height: 72px; padding: 0 18px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 72px; right: 18px; height: 1px; background: #ECE6DB; }
+  .ic { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-family: "PingFang SC"; font-size: 16px; font-weight: 600; color: #fff; flex: none; }
+  .ic.wx { background: #3E9A62; }
+  .ic.zfb { background: #3A7BD5; }
+  .ic.bank { background: #B5463C; }
+  .meta { margin-left: 14px; flex: 1; }
+  .meta .n { font-size: 16px; font-weight: 500; }
+  .meta .s { margin-top: 3px; font-size: 12px; color: #9C968A; }
+  .amt { font-size: 17px; font-weight: 600; }
+  .amt.editing { display: flex; align-items: center; gap: 2px; padding: 7px 12px; border-radius: 10px;
+    background: #F3F0E9; box-shadow: inset 0 0 0 1.5px #17181A; }
+  .caret { width: 1.5px; height: 18px; background: #3F5E4E; margin-left: 1px; }
+
+  /* add */
+  .add-title { position: absolute; top: 560px; left: 28px; font-size: 12px; color: #8A857A; letter-spacing: 1px; }
+  .chips { position: absolute; top: 588px; left: 20px; right: 20px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { height: 40px; padding: 0 16px 0 12px; border-radius: 20px; display: flex; align-items: center; gap: 6px;
+    font-size: 14px; color: #17181A; border: 1px dashed #C9C1B2; background: transparent; }
+  .chip svg { opacity: .7; }
+
+  .bottom { position: absolute; left: 24px; right: 24px; bottom: 40px; }
+  .note { text-align: center; font-size: 12px; color: #9C968A; margin-bottom: 16px; }
+  .cta { height: 58px; border-radius: 29px; background: #17181A; color: #F3F0E9;
+    display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; letter-spacing: 1px;
+    box-shadow: 0 12px 26px -12px rgba(23,24,26,.55); }
+
+  .gesture { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: 120px; height: 4px; border-radius: 2px; background: #17181A; opacity: .85; }
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="icons">
+      <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#17181A"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1" fill="#17181A"/><rect x="9" y="3" width="3" height="9" rx="1" fill="#17181A"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="#17181A"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 L10.6 8.4 A4 4 0 0 0 5.4 8.4 Z" fill="#17181A"/><path d="M2.6 5.6 A7.6 7.6 0 0 1 13.4 5.6" stroke="#17181A" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M0.8 3.2 A10.5 10.5 0 0 1 15.2 3.2" stroke="#17181A" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+      <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" stroke="#17181A" opacity=".45" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.8" fill="#17181A"/><rect x="23.5" y="4" width="1.8" height="4" rx=".9" fill="#17181A" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <div class="nav">
+    <div class="back"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M13.5 5 7.5 11l6 6" stroke="#17181A" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="steps"><i class="done"></i><i class="on"></i><i></i></div>
+    <div class="skip">跳过</div>
+  </div>
+
+  <div class="head">
+    <h1>你的钱，都放在哪里？</h1>
+    <p>添加账户和当前余额，之后随时可以修改</p>
+  </div>
+
+  <div class="total">
+    <div class="label">合计</div>
+    <div class="value num"><span class="cur">¥</span><span class="big">12,860</span><span class="dec">.50</span></div>
+  </div>
+
+  <div class="list">
+    <div class="row">
+      <div class="ic wx">微</div>
+      <div class="meta"><div class="n">微信零钱</div><div class="s">移动支付</div></div>
+      <div class="amt num">1,280.00</div>
+    </div>
+    <div class="row">
+      <div class="ic zfb">支</div>
+      <div class="meta"><div class="n">支付宝余额</div><div class="s">移动支付</div></div>
+      <div class="amt num">3,560.50</div>
+    </div>
+    <div class="row">
+      <div class="ic bank">招</div>
+      <div class="meta"><div class="n">招商银行</div><div class="s">储蓄卡 · 尾号 6214</div></div>
+      <div class="amt num editing">8,020<span class="caret"></span></div>
+    </div>
+  </div>
+
+  <div class="add-title">添加更多</div>
+  <div class="chips">
+    <div class="chip"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="#17181A" stroke-width="1.6" stroke-linecap="round"/></svg>银行卡</div>
+    <div class="chip"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="#17181A" stroke-width="1.6" stroke-linecap="round"/></svg>信用卡</div>
+    <div class="chip"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="#17181A" stroke-width="1.6" stroke-linecap="round"/></svg>现金</div>
+    <div class="chip"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="#17181A" stroke-width="1.6" stroke-linecap="round"/></svg>其他</div>
+  </div>
+
+  <div class="bottom">
+    <div class="note">余额只保存在本机，不会连接任何银行</div>
+    <div class="cta">下一步</div>
+  </div>
+
+  <div class="gesture"></div>
+</body>
+</html>

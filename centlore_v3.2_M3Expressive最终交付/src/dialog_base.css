@@ -1,0 +1,31 @@
+:root {
+  --surface: #F4F8F7;
+  --surface-low: #EBF1EF;
+  --surface-container: #E1EAE7;
+  --surface-high: #D6E2DF;
+  --dialog: #EEF4F2; /* surfaceContainerHigh tone for dialogs */
+  --on-surface: #141E1D;
+  --on-surface-variant: #586664;
+  --outline-variant: #CBD8D5;
+  --primary: #0E6E67;
+  --on-primary: #FFFFFF;
+  --primary-container: #CBEBE6;
+  --on-primary-container: #052E2B;
+  --error: #B3261E;
+  --error-container: #FFDAD6;
+  --on-error-container: #410E0B;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 390px; height: 844px; overflow: hidden; background: var(--surface);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Roboto", sans-serif;
+  -webkit-font-smoothing: antialiased; color: var(--on-surface);
+}
+body { position: relative; }
+.bg { position: absolute; inset: 0; border: 0; width: 390px; height: 844px; }
+.scrim { position: absolute; inset: 0; background: rgba(10, 22, 21, 0.42); }
+.flower { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.flower svg.bgs { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flower .g { position: relative; z-index: 2; display: flex; }
+.btn-text { font-size: 14.5px; font-weight: 700; color: var(--primary); padding: 10px 14px; border-radius: 999px; }
+.btn-filled { font-size: 14.5px; font-weight: 700; color: var(--on-primary); background: var(--primary); padding: 11px 22px; border-radius: 999px; }

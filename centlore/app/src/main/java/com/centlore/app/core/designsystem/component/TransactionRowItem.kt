@@ -1,0 +1,140 @@
+package com.centlore.app.core.designsystem.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.Transaction
+import com.centlore.app.core.model.TransactionKind
+
+// M3 Expressive 连续分组账目行（外圆角 22dp / 内圆角 6dp + 42dp 语义粉彩 FlowerDiscIcon）
+@Composable
+fun TransactionRowItem(
+    transaction: Transaction,
+    shape: Shape,
+    showEventBadge: Boolean = true,
+    onClick: () -> Unit = {},
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(cs.surfaceContainerLow)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlowerDiscIcon(
+                glyph = transaction.glyph,
+                tone = transaction.tone,
+                size = 42.dp,
+                iconSize = 18.dp,
+                onClick = onClick,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = transaction.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val showBadge = showEventBadge && transaction.eventBadgeLabel != null
+                    val subText = if (showBadge) {
+                        transaction.categoryName
+                    } else {
+                        "${transaction.categoryName} · ${transaction.timeOrDateLabel}"
+                    }
+                    Text(
+                        text = subText,
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    if (showBadge) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(cs.primaryContainer)
+                                .padding(horizontal = 7.dp, vertical = 1.5.dp),
+                        ) {
+                            Text(
+                                text = transaction.eventBadgeLabel,
+                                style = TextStyle(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.primary,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val isIncome = transaction.kind == TransactionKind.INCOME
+        val prefix = when (transaction.kind) {
+            TransactionKind.INCOME -> "+ ¥ "
+            TransactionKind.EXPENSE -> "- ¥ "
+            TransactionKind.TRANSFER -> "¥ "
+        }
+        Text(
+            text = "$prefix${formatCentsGrouped(transaction.amountCents)}",
+            style = TextStyle(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isIncome) cs.primary else cs.onSurface,
+                fontFeatureSettings = TABULAR_NUMS,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+    }
+}

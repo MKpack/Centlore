@@ -1,0 +1,122 @@
+package com.centlore.app.feature.onboarding.accounts
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.Account
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+
+data class CurrencyDisplayOption(
+    val code: String,
+    val symbol: String,
+    val label: String,
+)
+
+val SupportedCurrencyOptions = listOf(
+    CurrencyDisplayOption("CNY", "¥", "人民币"),
+    CurrencyDisplayOption("USD", "$", "美元"),
+    CurrencyDisplayOption("HKD", "HK$", "港币"),
+    CurrencyDisplayOption("EUR", "€", "欧元"),
+    CurrencyDisplayOption("GBP", "£", "英镑"),
+    CurrencyDisplayOption("JPY", "¥", "日元"),
+    CurrencyDisplayOption("NONE", "", "无符号"),
+)
+
+data class InitialBalanceUiState(
+    val accounts: List<Account> = emptyList(),
+    val totalBalanceCents: Long = 0L,
+    val currencyCode: String = "CNY",
+    val currencySymbol: String = "¥",
+    val activeAccountId: String? = "cmb",
+    val editingAccountId: String? = null,
+    val isAddDialogVisible: Boolean = false,
+    val draftAccountName: String = "",
+    val draftInitialBalance: String = "",
+)
+
+class InitialBalanceViewModel(
+    private val repository: LedgerRepository = LedgerRepository,
+) : ViewModel() {
+
+    private val activeId = MutableStateFlow<String?>("cmb")
+    private val editingId = MutableStateFlow<String?>(null)
+    private val addDialogVisible = MutableStateFlow(false)
+    private val draftName = MutableStateFlow("")
+    private val draftBalance = MutableStateFlow("")
+
+    val uiState: StateFlow<InitialBalanceUiState> = combine(
+        repository.snapshot,
+        repository.currencyCode,
+        combine(activeId, editingId, addDialogVisible) { a, e, d -> Triple(a, e, d) },
+        combine(draftName, draftBalance) { n, b -> n to b },
+    ) { snap, currCode, (active, editing, dialogOpen), (dName, dBal) ->
+        val onboardingList = snap.accounts.filter { it.showInOnboarding }
+        val currencyOpt = SupportedCurrencyOptions.firstOrNull { it.code == currCode }
+            ?: SupportedCurrencyOptions.first()
+        InitialBalanceUiState(
+            accounts = onboardingList,
+            totalBalanceCents = snap.onboardingTotalCents,
+            currencyCode = currencyOpt.code,
+            currencySymbol = currencyOpt.symbol,
+            activeAccountId = active,
+            editingAccountId = editing,
+            isAddDialogVisible = dialogOpen,
+            draftAccountName = dName,
+            draftInitialBalance = dBal,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = InitialBalanceUiState(),
+    )
+
+    fun selectCurrency(code: String) {
+        repository.setCurrencyCode(code)
+    }
+
+    fun onRowFocusChanged(accountId: String, focused: Boolean) {
+        if (focused) {
+            activeId.value = accountId
+            editingId.value = accountId
+        } else if (editingId.value == accountId) {
+            editingId.value = null
+        }
+    }
+
+    fun onBalanceInputChanged(accountId: String, raw: String) {
+        repository.updateAccountBalance(accountId, raw)
+    }
+
+    fun openAddAccountDialog() {
+        draftName.value = ""
+        draftBalance.value = ""
+        addDialogVisible.value = true
+    }
+
+    fun dismissAddAccountDialog() {
+        addDialogVisible.value = false
+    }
+
+    fun onDraftAccountNameChanged(value: String) {
+        draftName.value = value.take(16)
+    }
+
+    fun onDraftBalanceChanged(value: String) {
+        draftBalance.value = value.take(12)
+    }
+
+    fun confirmAddAccount() {
+        val name = draftName.value.trim()
+        val bal = draftBalance.value.trim()
+        addDialogVisible.value = false
+        draftName.value = ""
+        draftBalance.value = ""
+        if (name.isNotEmpty()) {
+            repository.addAccount(name = name, initialRawBalance = bal.ifEmpty { "0.00" })
+        }
+    }
+}

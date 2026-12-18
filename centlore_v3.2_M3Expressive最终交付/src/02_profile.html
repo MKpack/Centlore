@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>centlore — 02 个人资料 (M3 Expressive)</title>
+<style>
+  :root {
+    --surface: #F4F8F7;
+    --surface-low: #EBF1EF;
+    --surface-container: #E1EAE7;
+    --on-surface: #141E1D;
+    --on-surface-variant: #586664;
+    --outline-variant: #CBD8D5;
+    --primary: #0E6E67;
+    --on-primary: #FFFFFF;
+    --primary-container: #CBEBE6;
+    --on-primary-container: #052E2B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 390px; height: 844px; overflow: hidden;
+    background: var(--surface); color: var(--on-surface);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Roboto", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    position: relative; width: 390px; height: 844px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 0 24px 36px;
+  }
+  .status-bar {
+    height: 46px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 0 0; font-size: 14px; font-weight: 600;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+  .top-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0 12px;
+  }
+  .back-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface-low); color: var(--on-surface);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-bars {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .step-bar {
+    width: 32px; height: 5px; border-radius: 999px;
+    background: var(--surface-container);
+  }
+  .step-bar.active { width: 44px; background: var(--primary); }
+  .nav-spacer { width: 40px; }
+
+  .main {
+    flex: 1; display: flex; flex-direction: column; padding-top: 20px;
+  }
+  .step-tag {
+    font-size: 12px; font-weight: 700; color: var(--primary);
+    letter-spacing: 0.6px; margin-bottom: 8px;
+  }
+  .page-title {
+    font-size: 30px; font-weight: 900; letter-spacing: -0.9px;
+    color: var(--on-surface); margin-bottom: 8px;
+  }
+  .page-desc {
+    font-size: 14px; color: var(--on-surface-variant); line-height: 1.5;
+    margin-bottom: 40px;
+  }
+
+  /* Single Primary Expressive Shape: Oversized Cookie8Sided Avatar Stage */
+  .avatar-stage {
+    display: flex; flex-direction: column; align-items: center; margin-bottom: 40px;
+  }
+  .avatar-wrap {
+    position: relative; width: 132px; height: 132px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .avatar-cookie { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .avatar-glyph { position: relative; z-index: 2; }
+  .camera-badge {
+    position: absolute; right: 2px; bottom: 2px; z-index: 3;
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--primary); color: var(--on-primary);
+    border: 3px solid var(--surface);
+    box-shadow: 0 4px 10px rgba(14, 110, 103, 0.22);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .avatar-hint {
+    margin-top: 12px; font-size: 12.5px; color: var(--on-surface-variant);
+  }
+
+  /* Labeled Input Field */
+  .field-group { display: flex; flex-direction: column; gap: 10px; }
+  .field-label {
+    font-size: 13px; font-weight: 600; color: var(--on-surface-variant);
+    padding-left: 4px;
+  }
+  .input-box {
+    height: 60px; border-radius: 20px;
+    background: var(--surface-low);
+    border: 1.5px solid var(--outline-variant);
+    padding: 0 18px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .input-placeholder {
+    font-size: 16.5px; font-weight: 500; color: var(--on-surface-variant);
+    opacity: 0.72;
+  }
+  .field-hint {
+    font-size: 12px; color: var(--on-surface-variant);
+    padding-left: 4px; opacity: 0.8;
+  }
+  .cta-btn-disabled {
+    width: 100%; height: 60px; border-radius: 999px;
+    background: var(--surface-container); color: var(--on-surface-variant);
+    opacity: 0.7;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700;
+  }
+
+  .bottom-zone { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .cta-btn {
+    width: 100%; height: 60px; border-radius: 999px;
+    background: var(--primary); color: var(--on-primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700;
+    box-shadow: 0 10px 24px rgba(14, 110, 103, 0.22);
+  }
+  .home-indicator {
+    width: 120px; height: 4px; border-radius: 999px;
+    background: var(--on-surface); opacity: 0.16; margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div>
+    <div class="status-bar">
+      <span>9:41</span>
+      <div class="status-icons">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor">
+          <rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/>
+          <rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="2.5" height="12" rx="1" opacity="0.35"/>
+        </svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none">
+          <rect x="0.75" y="1" width="18" height="10" rx="3" stroke="currentColor" stroke-width="1.4"/>
+          <rect x="2.75" y="3" width="12.5" height="6" rx="1.5" fill="currentColor"/>
+          <path d="M20.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="top-nav">
+      <div class="back-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      </div>
+      <div class="step-bars">
+        <div class="step-bar active"></div>
+        <div class="step-bar"></div>
+        <div class="step-bar"></div>
+      </div>
+      <div class="nav-spacer"></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="page-title">设置你的信息</div>
+    <div class="page-desc">设置你的昵称与头像，开启专属的日常账本。</div>
+
+    <div class="avatar-stage">
+      <div class="avatar-wrap">
+        <svg class="avatar-cookie" viewBox="0 0 100 100" fill="none">
+          <path d="M 50.00 1.50 C 55.29 1.50, 60.17 9.29, 65.88 11.66 C 71.60 14.03, 80.55 11.96, 84.29 15.71 C 88.04 19.45, 85.97 28.40, 88.34 34.12 C 90.71 39.83, 98.50 44.71, 98.50 50.00 C 98.50 55.29, 90.71 60.17, 88.34 65.88 C 85.97 71.60, 88.04 80.55, 84.29 84.29 C 80.55 88.04, 71.60 85.97, 65.88 88.34 C 60.17 90.71, 55.29 98.50, 50.00 98.50 C 44.71 98.50, 39.83 90.71, 34.12 88.34 C 28.40 85.97, 19.45 88.04, 15.71 84.29 C 11.96 80.55, 14.03 71.60, 11.66 65.88 C 9.29 60.17, 1.50 55.29, 1.50 50.00 C 1.50 44.71, 9.29 39.83, 11.66 34.12 C 14.03 28.40, 11.96 19.45, 15.71 15.71 C 19.45 11.96, 28.40 14.03, 34.12 11.66 C 39.83 9.29, 44.71 1.50, 50.00 1.50 Z" fill="#CBEBE6"/>
+        </svg>
+        <svg class="avatar-glyph" width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="24" r="10.5" fill="#0E6E67"/>
+          <path d="M14 54C15.8 42.8 22.8 37.5 32 37.5C41.2 37.5 48.2 42.8 50 54" fill="#052E2B"/>
+        </svg>
+        <div class="camera-badge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M9.2 4.5C9.6 3.8 10.3 3.4 11.1 3.4H12.9C13.7 3.4 14.4 3.8 14.8 4.5L15.7 6H18.5C20.2 6 21.5 7.3 21.5 9V17.4C21.5 19.1 20.2 20.4 18.5 20.4H5.5C3.8 20.4 2.5 19.1 2.5 17.4V9C2.5 7.3 3.8 6 5.5 6H8.3L9.2 4.5Z" fill="currentColor"/>
+            <circle cx="12" cy="13.2" r="4.1" fill="#0E6E67"/>
+            <circle cx="12" cy="13.2" r="2.3" fill="currentColor"/>
+            <circle cx="17.6" cy="9.1" r="1.05" fill="#0E6E67"/>
+          </svg>
+        </div>
+      </div>
+      <div class="avatar-hint">点击头像从相册选取并裁剪</div>
+    </div>
+
+    <div class="field-group">
+      <div class="field-label">你的昵称</div>
+      <div class="input-box">
+        <span class="input-placeholder">请输入你的昵称</span>
+      </div>
+      <div class="field-hint">填写昵称后即可继续（不可跳过）</div>
+    </div>
+  </div>
+
+  <div class="bottom-zone">
+    <div class="cta-btn-disabled">继续</div>
+    <div class="home-indicator"></div>
+  </div>
+</div>
+</body>
+</html>

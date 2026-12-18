@@ -1,0 +1,30 @@
+package com.centlore.app.navigation
+
+object CentloreDestinations {
+    const val WELCOME = "onboarding/welcome"
+    const val ONBOARDING_FLOW = "onboarding/flow"
+
+    // 底部四栏主导航（首页 | 账目 | 统计 | 回忆）
+    const val HOME = "main/home"
+    const val HOME_EVENT_VIEW = "main/home-event"         // 05c_首页_事件视角（深链验证用）
+    const val HOME_QUICK_MENU = "main/home-quick"         // 05d_记账入口_长按模板（深链验证用）
+    const val LEDGER = "main/ledger"
+    const val STATISTICS = "main/stats"
+    const val MEMORIES = "main/memories"                  // 08a_回忆（按事件叠卡）
+    const val MEMORIES_TIMELINE = "main/memories-timeline" // 08b_回忆_时间线（深链验证用）
+    const val RECORD_ROUTE = "modal/add-tx?eventId={eventId}"
+
+    const val EVENT_DETAIL = "event/detail/{eventId}"
+    const val PROFILE_ACCOUNTS = "profile/accounts"
+    const val THEME_SETTINGS = "profile/theme"
+
+    const val EDIT_PROFILE_STANDALONE = "profile/edit-user"
+    const val EDIT_ACCOUNTS_STANDALONE = "profile/edit-accounts"
+
+    val MAIN_TABS = setOf(HOME, LEDGER, STATISTICS, MEMORIES)
+
+    fun addTransaction(eventId: String? = null): String =
+        if (eventId != null) "modal/add-tx?eventId=$eventId" else "modal/add-tx"
+
+    fun eventDetail(eventId: String): String = "event/detail/$eventId"
+}

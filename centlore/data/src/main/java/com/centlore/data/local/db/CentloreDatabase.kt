@@ -1,0 +1,66 @@
+package com.centlore.data.local.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.centlore.data.crypto.DatabasePassphraseProvider
+import com.centlore.data.local.db.dao.AccountDao
+import com.centlore.data.local.db.dao.CategoryDao
+import com.centlore.data.local.db.dao.LifeEventDao
+import com.centlore.data.local.db.dao.TransactionAttachmentDao
+import com.centlore.data.local.db.dao.TransactionDao
+import com.centlore.data.local.db.dao.TransactionItemDao
+import com.centlore.data.local.db.entity.AccountEntity
+import com.centlore.data.local.db.entity.CategoryEntity
+import com.centlore.data.local.db.entity.LifeEventEntity
+import com.centlore.data.local.db.entity.TransactionAttachmentEntity
+import com.centlore.data.local.db.entity.TransactionEntity
+import com.centlore.data.local.db.entity.TransactionItemEntity
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+
+// 6 表整库 AES-256 加密数据库：
+// 表1 accounts / 表2 life_events / 表3 categories / 表4 transactions / 表5 transaction_items / 表6 transaction_attachments
+@Database(
+    entities = [
+        AccountEntity::class,
+        LifeEventEntity::class,
+        CategoryEntity::class,
+        TransactionEntity::class,
+        TransactionItemEntity::class,
+        TransactionAttachmentEntity::class,
+    ],
+    version = 2,
+    exportSchema = false,
+)
+internal abstract class CentloreDatabase : RoomDatabase() {
+    abstract fun accountDao(): AccountDao
+    abstract fun lifeEventDao(): LifeEventDao
+    abstract fun categoryDao(): CategoryDao
+    abstract fun transactionDao(): TransactionDao
+    abstract fun transactionItemDao(): TransactionItemDao
+    abstract fun transactionAttachmentDao(): TransactionAttachmentDao
+
+    companion object {
+        private const val DB_NAME = "centlore_encrypted.db"
+
+        fun createEncrypted(
+            context: Context,
+            passphraseProvider: DatabasePassphraseProvider,
+        ): CentloreDatabase {
+            System.loadLibrary("sqlcipher")
+            val passphrase = passphraseProvider.getOrCreatePassphraseBlocking()
+            val factory = SupportOpenHelperFactory(passphrase)
+            passphrase.fill(0)
+
+            return Room.databaseBuilder(
+                context.applicationContext,
+                CentloreDatabase::class.java,
+                DB_NAME,
+            )
+                .openHelperFactory(factory)
+                .fallbackToDestructiveMigration()
+                .build()
+        }
+    }
+}

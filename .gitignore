@@ -1,0 +1,17 @@
+# OS & IDE
+.DS_Store
+*.iml
+.idea/
+*.hprof
+
+# Gradle & Android Build Outputs
+.gradle/
+.kotlin/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.dex

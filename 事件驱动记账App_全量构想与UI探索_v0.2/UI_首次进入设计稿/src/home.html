@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 390px; height: 844px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", sans-serif;
+    background: #F3F0E9; color: #17181A;
+    -webkit-font-smoothing: antialiased; position: relative;
+  }
+  .grain { position: absolute; inset: 0; opacity: .15; mix-blend-mode: multiply; pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .40  0 0 0 0 .33  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .num { font-family: -apple-system, "SF Pro Display", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 44px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 600; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+
+  /* header */
+  .topbar { position: absolute; top: 54px; left: 24px; right: 24px; height: 44px;
+    display: flex; align-items: center; justify-content: space-between; }
+  .ev-title { display: flex; flex-direction: column; }
+  .ev-name { display: flex; align-items: center; gap: 5px; font-size: 20px; font-weight: 600; letter-spacing: .3px; }
+  .ev-date { font-size: 12px; color: #8A857A; margin-top: 2px; }
+  .top-actions { display: flex; gap: 10px; }
+  .ic-btn { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.65);
+    border: 1px solid rgba(220,212,198,.75); display: flex; align-items: center; justify-content: center; }
+
+  /* finance summary */
+  .summary { position: absolute; top: 120px; left: 24px; right: 24px; }
+  .sum-label { font-size: 12px; color: #8A857A; letter-spacing: 1px; }
+  .sum-val { margin-top: 4px; display: flex; align-items: baseline; gap: 5px; }
+  .sum-val .cur { font-size: 20px; font-weight: 500; }
+  .sum-val .big { font-size: 40px; font-weight: 700; letter-spacing: -1.4px; }
+  .sum-val .dec { font-size: 20px; font-weight: 600; color: #9C968A; margin-left: -3px; }
+
+  .metrics { margin-top: 14px; display: flex; gap: 20px; font-size: 13px; color: #8A857A; }
+  .metrics b { color: #17181A; font-weight: 600; margin-left: 4px; }
+
+  .budget { margin-top: 16px; }
+  .budget-bar { height: 5px; border-radius: 3px; background: #E4DDD0; overflow: hidden; }
+  .budget-fill { width: 81%; height: 100%; border-radius: 3px; background: #3F5E4E; }
+  .budget-row { margin-top: 7px; display: flex; justify-content: space-between; font-size: 11.5px; color: #8A857A; }
+
+  /* section header */
+  .sec-head { display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+  .sec-head h2 { font-size: 14px; font-weight: 600; color: #17181A; letter-spacing: .5px; }
+  .sec-head span { font-size: 12px; color: #8A857A; }
+
+  /* events strip */
+  .sec-events { position: absolute; top: 288px; left: 0; right: 0; }
+  .ev-cards { margin-top: 12px; padding-left: 20px; display: flex; gap: 12px; }
+  .ev-card { width: 222px; flex: none; background: rgba(255,255,255,.76); border-radius: 20px;
+    border: 1px solid rgba(220,212,198,.75); overflow: hidden;
+    box-shadow: 0 10px 26px -18px rgba(60,50,30,.28); }
+  .ev-cover { height: 72px; position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #3D5549 0%, #6D8274 52%, #C9B294 100%); }
+  .ev-cover::after { content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at 75% 25%, rgba(255,244,218,.45), transparent 55%); }
+  .ev-cover .tag { position: absolute; top: 10px; left: 12px; font-size: 10.5px; color: #F3F0E9;
+    background: rgba(23,24,26,.32); backdrop-filter: blur(6px); padding: 3px 8px; border-radius: 99px; }
+  .ev-cover .lore-mark { position: absolute; right: 12px; bottom: -10px; font-family: "New York", ui-serif, serif;
+    font-style: italic; font-size: 42px; color: rgba(255,255,255,.18); line-height: 1; }
+  .ev-body { padding: 12px 14px 14px; }
+  .ev-body .t { font-size: 15px; font-weight: 600; }
+  .ev-body .m { margin-top: 3px; font-size: 11.5px; color: #8A857A; }
+  .ev-body .p { margin-top: 10px; font-size: 16px; font-weight: 700; }
+
+  .ev-card.daily { width: 156px; }
+  .ev-cover.warm { background: linear-gradient(135deg, #D9CEBC 0%, #E9E2D4 60%, #C6B9A3 100%); }
+  .ev-cover.warm .tag { background: rgba(23,24,26,.12); color: #17181A; }
+  .ev-cover.warm .lore-mark { color: rgba(23,24,26,.08); }
+
+  /* recent list */
+  .sec-recent { position: absolute; top: 508px; left: 0; right: 0; }
+  .tx-list { margin: 12px 20px 0; background: rgba(255,255,255,.74); border-radius: 22px;
+    border: 1px solid rgba(220,212,198,.75);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 30px -18px rgba(60,50,30,.22); }
+  .tx { display: flex; align-items: center; height: 64px; padding: 0 16px; position: relative; }
+  .tx + .tx::before { content: ""; position: absolute; top: 0; left: 66px; right: 16px; height: 1px; background: #ECE6DB; }
+  .tx-ic { width: 38px; height: 38px; border-radius: 12px; background: #EFEAE0;
+    display: flex; align-items: center; justify-content: center; flex: none; }
+  .tx-info { margin-left: 12px; flex: 1; min-width: 0; }
+  .tx-top { display: flex; align-items: center; gap: 6px; }
+  .tx-name { font-size: 15px; font-weight: 500; }
+  .tx-pill { font-size: 10px; color: #3F5E4E; background: rgba(63,94,78,.10); padding: 1.5px 6px; border-radius: 6px; }
+  .tx-sub { margin-top: 3px; font-size: 11.5px; color: #9C968A; }
+  .tx-amt { font-size: 16px; font-weight: 600; }
+
+  /* bottom tab bar */
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 88px;
+    background: rgba(243,240,233,.92); backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(220,212,198,.7);
+    display: flex; align-items: flex-start; justify-content: space-around; padding: 10px 10px 0; }
+  .tab { width: 58px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #9C968A; font-size: 10.5px; }
+  .tab.on { color: #17181A; font-weight: 600; }
+  .fab { width: 52px; height: 52px; border-radius: 50%; background: #17181A; margin-top: -18px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 22px -8px rgba(23,24,26,.65); }
+
+  .gesture { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 120px; height: 4px; border-radius: 2px; background: #17181A; opacity: .85; }
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="icons">
+      <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#17181A"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1" fill="#17181A"/><rect x="9" y="3" width="3" height="9" rx="1" fill="#17181A"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="#17181A"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 L10.6 8.4 A4 4 0 0 0 5.4 8.4 Z" fill="#17181A"/><path d="M2.6 5.6 A7.6 7.6 0 0 1 13.4 5.6" stroke="#17181A" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M0.8 3.2 A10.5 10.5 0 0 1 15.2 3.2" stroke="#17181A" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+      <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" stroke="#17181A" opacity=".45" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.8" fill="#17181A"/><rect x="23.5" y="4" width="1.8" height="4" rx=".9" fill="#17181A" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <div class="topbar">
+    <div class="ev-title">
+      <div class="ev-name">我的日常 <svg width="14" height="14" viewBox="0 0 14 14"><path d="M3.5 5.2 7 8.8l3.5-3.6" stroke="#8A857A" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="ev-date">2026年11月 · 全部账目</div>
+    </div>
+    <div class="top-actions">
+      <div class="ic-btn">
+        <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8" stroke="#17181A" stroke-width="1.5" fill="none"/><path d="M10.8 10.8 14 14" stroke="#17181A" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div class="ic-btn">
+        <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.2" fill="#17181A"/><circle cx="8" cy="8" r="1.2" fill="#17181A"/><circle cx="12.5" cy="8" r="1.2" fill="#17181A"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div class="sum-label">本月支出</div>
+    <div class="sum-val num"><span class="cur">¥</span><span class="big">2,836</span><span class="dec">.00</span></div>
+    <div class="metrics">
+      <span>收入<b class="num">4,800</b></span>
+      <span>结余<b class="num">1,964</b></span>
+      <span>总资产<b class="num">12,860.50</b></span>
+    </div>
+    <div class="budget">
+      <div class="budget-bar"><div class="budget-fill"></div></div>
+      <div class="budget-row"><span>月预算 ¥ 3,500</span><span class="num">剩余 ¥ 664.00</span></div>
+    </div>
+  </div>
+
+  <div class="sec-events">
+    <div class="sec-head"><h2>生活事件</h2><span>全部 ›</span></div>
+    <div class="ev-cards">
+      <div class="ev-card">
+        <div class="ev-cover">
+          <span class="tag">阶段事件</span>
+          <span class="lore-mark">lore</span>
+        </div>
+        <div class="ev-body">
+          <div class="t">南京周末</div>
+          <div class="m">11月8日 – 10日 · 4 笔 · 12 张照片</div>
+          <div class="p num">¥ 336.00</div>
+        </div>
+      </div>
+      <div class="ev-card daily">
+        <div class="ev-cover warm">
+          <span class="tag">默认常驻</span>
+          <span class="lore-mark">cent</span>
+        </div>
+        <div class="ev-body">
+          <div class="t">我的日常</div>
+          <div class="m">本月 18 笔</div>
+          <div class="p num">¥ 2,500.00</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-recent">
+    <div class="sec-head"><h2>最近记录</h2><span>明细 ›</span></div>
+    <div class="tx-list">
+      <div class="tx">
+        <div class="tx-ic">
+          <svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 3v12M5 9h3.5a2 2 0 0 0 2-2V3M13 3v12" stroke="#17181A" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+        </div>
+        <div class="tx-info">
+          <div class="tx-top"><span class="tx-name">午餐</span></div>
+          <div class="tx-sub">今天 12:24 · 我的日常 · 微信零钱</div>
+        </div>
+        <div class="tx-amt num">-28.00</div>
+      </div>
+      <div class="tx">
+        <div class="tx-ic">
+          <svg width="18" height="18" viewBox="0 0 18 18"><rect x="4" y="3" width="10" height="10" rx="2.5" stroke="#17181A" stroke-width="1.5" fill="none"/><path d="M4 9.5h10M6.5 13l-1.5 2M11.5 13l1.5 2" stroke="#17181A" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <div class="tx-info">
+          <div class="tx-top"><span class="tx-name">地铁通勤</span></div>
+          <div class="tx-sub">今天 08:42 · 我的日常 · 支付宝</div>
+        </div>
+        <div class="tx-amt num">-4.00</div>
+      </div>
+      <div class="tx">
+        <div class="tx-ic">
+          <svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 6h10l-.8 8.5a1.5 1.5 0 0 1-1.5 1.3H6.3a1.5 1.5 0 0 1-1.5-1.3L4 6Z" stroke="#17181A" stroke-width="1.5" fill="none"/><path d="M6.5 6V4.8a2.5 2.5 0 0 1 5 0V6" stroke="#17181A" stroke-width="1.5" fill="none"/></svg>
+        </div>
+        <div class="tx-info">
+          <div class="tx-top"><span class="tx-name">超市购物</span><span class="tx-pill">4 件商品</span></div>
+          <div class="tx-sub">昨天 19:15 · 我的日常 · 微信零钱</div>
+        </div>
+        <div class="tx-amt num">-96.50</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab on">
+      <svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 9.2 10 3.5l7 5.7v7.3a1 1 0 0 1-1 1h-4.2v-5h-3.6v5H4a1 1 0 0 1-1-1V9.2Z" fill="#17181A"/></svg>
+      <span>首页</span>
+    </div>
+    <div class="tab">
+      <svg width="20" height="20" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.5" stroke="#9C968A" stroke-width="1.5" fill="none"/><path d="M3 12.5 7.2 8.8l3.5 3.2 2.5-2.1 3.8 3.1" stroke="#9C968A" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      <span>事件</span>
+    </div>
+    <div class="fab">
+      <svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 4.5v13M4.5 11h13" stroke="#F3F0E9" stroke-width="2" stroke-linecap="round"/></svg>
+    </div>
+    <div class="tab">
+      <svg width="20" height="20" viewBox="0 0 20 20"><path d="M4.5 15V10M10 15V5.5M15.5 15V8.2" stroke="#9C968A" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>统计</span>
+    </div>
+    <div class="tab">
+      <svg width="20" height="20" viewBox="0 0 20 20"><rect x="3" y="5" width="14" height="10" rx="2.5" stroke="#9C968A" stroke-width="1.5" fill="none"/><path d="M3 8.5h14" stroke="#9C968A" stroke-width="1.5"/></svg>
+      <span>账户</span>
+    </div>
+  </div>
+
+  <div class="gesture"></div>
+</body>
+</html>

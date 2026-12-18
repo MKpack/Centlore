@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>centlore — 09 记一笔 (M3 Expressive)</title>
+<style>
+  :root {
+    --surface: #F4F8F7;
+    --surface-low: #EBF1EF;
+    --surface-container: #E1EAE7;
+    --surface-high: #D6E2DF;
+    --on-surface: #141E1D;
+    --on-surface-variant: #586664;
+    --outline-variant: #CBD8D5;
+    --primary: #0E6E67;
+    --on-primary: #FFFFFF;
+    --primary-container: #CBEBE6;
+    --on-primary-container: #052E2B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 390px; height: 844px; overflow: hidden;
+    background: var(--surface); color: var(--on-surface);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Roboto", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    position: relative; width: 390px; height: 844px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 0 20px 22px; overflow: hidden;
+  }
+  .status-bar {
+    height: 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 4px 0; font-size: 14px; font-weight: 600;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 0 14px;
+  }
+  .close-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface-low); color: var(--on-surface);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .type-toggle {
+    display: inline-flex; background: var(--surface-low);
+    padding: 4px; border-radius: 999px; gap: 2px;
+  }
+  .type-pill {
+    padding: 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+    color: var(--on-surface-variant);
+  }
+  .type-pill.active { background: var(--primary); color: var(--on-primary); }
+
+  .tpl-row { display: flex; gap: 7px; margin-bottom: 14px; }
+  .tpl-chip {
+    padding: 6px 12px; border-radius: 999px;
+    background: var(--surface-low); border: 1px solid var(--outline-variant);
+    font-size: 12px; font-weight: 600; color: var(--on-surface);
+  }
+  .tpl-amt { color: var(--primary); font-weight: 700; margin-left: 3px; }
+  .photo-btn {
+    width: 46px; height: 46px; border-radius: 16px;
+    background: var(--surface-low); color: var(--on-surface-variant);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  .event-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 8px 12px; border-radius: 999px;
+    background: var(--primary-container); color: var(--on-primary-container);
+    font-size: 12.5px; font-weight: 700;
+  }
+
+  /* Amount Display Stage */
+  .amount-stage {
+    background: var(--primary-container);
+    border-radius: 26px; padding: 18px 22px;
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .amt-left { display: flex; align-items: baseline; gap: 4px; }
+  .amt-cur { font-size: 24px; font-weight: 700; color: var(--primary); }
+  .amt-val { font-size: 46px; font-weight: 900; letter-spacing: -1.8px; color: var(--on-primary-container); line-height: 1; }
+  .amt-cursor { display: inline-block; width: 3px; height: 34px; background: var(--primary); border-radius: 2px; margin-left: 3px; vertical-align: -4px; }
+  .amt-date { font-size: 12px; font-weight: 600; color: var(--on-primary-container); opacity: 0.72; }
+
+  /* 2x4 Category Grid using FlowerDiscIcon */
+  .cat-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 8px;
+    margin-bottom: 18px;
+  }
+  .cat-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .flower-disc {
+    position: relative; width: 52px; height: 52px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .flower-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .flower-glyph { position: relative; z-index: 2; display: flex; }
+  .cat-cell.selected .flower-disc {
+    transform: scale(1.06);
+  }
+  .cat-lbl { font-size: 12px; font-weight: 500; color: var(--on-surface-variant); }
+  .cat-cell.selected .cat-lbl { font-weight: 700; color: var(--primary); }
+
+  /* Remark + Account Pill Row */
+  .meta-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+  }
+  .remark-input {
+    flex: 1; height: 46px; border-radius: 16px;
+    background: var(--surface-low); padding: 0 14px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13.5px; color: var(--on-surface);
+  }
+  .remark-placeholder { color: var(--on-surface-variant); }
+  .account-pill {
+    height: 46px; border-radius: 16px; background: var(--surface-container);
+    padding: 0 14px; display: flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 600; color: var(--on-surface);
+  }
+
+  /* M3E Squircle Numeric Keypad */
+  .keypad {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  }
+  .key {
+    height: 54px; border-radius: 18px; background: var(--surface-low);
+    color: var(--on-surface); font-size: 20px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .key.fn { background: var(--surface-container); font-size: 16px; color: var(--on-surface-variant); }
+  .key.done {
+    grid-row: span 2; height: 116px; border-radius: 22px;
+    background: var(--primary); color: var(--on-primary);
+    font-size: 17px; font-weight: 700;
+  }
+  .home-indicator {
+    width: 120px; height: 4px; border-radius: 999px;
+    background: var(--on-surface); opacity: 0.16; margin: 12px auto 0;
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="cookie8" d="M 50.00 1.50 C 55.29 1.50, 60.17 9.29, 65.88 11.66 C 71.60 14.03, 80.55 11.96, 84.29 15.71 C 88.04 19.45, 85.97 28.40, 88.34 34.12 C 90.71 39.83, 98.50 44.71, 98.50 50.00 C 98.50 55.29, 90.71 60.17, 88.34 65.88 C 85.97 71.60, 88.04 80.55, 84.29 84.29 C 80.55 88.04, 71.60 85.97, 65.88 88.34 C 60.17 90.71, 55.29 98.50, 50.00 98.50 C 44.71 98.50, 39.83 90.71, 34.12 88.34 C 28.40 85.97, 19.45 88.04, 15.71 84.29 C 11.96 80.55, 14.03 71.60, 11.66 65.88 C 9.29 60.17, 1.50 55.29, 1.50 50.00 C 1.50 44.71, 9.29 39.83, 11.66 34.12 C 14.03 28.40, 11.96 19.45, 15.71 15.71 C 19.45 11.96, 28.40 14.03, 34.12 11.66 C 39.83 9.29, 44.71 1.50, 50.00 1.50 Z"/>
+  </defs>
+</svg>
+<div class="screen">
+  <div>
+    <div class="status-bar">
+      <span>9:41</span>
+      <div class="status-icons">
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="2.5" height="12" rx="1" opacity="0.35"/></svg>
+        <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1" width="18" height="10" rx="3" stroke="currentColor" stroke-width="1.4"/><rect x="2.75" y="3" width="12.5" height="6" rx="1.5" fill="currentColor"/><path d="M20.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="top-bar">
+      <div class="close-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </div>
+      <div class="type-toggle">
+        <div class="type-pill active">支出</div>
+        <div class="type-pill">收入</div>
+        <div class="type-pill">转账</div>
+      </div>
+      <div class="event-chip">
+        <span>我的日常</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+    </div>
+
+    <div class="amount-stage" style="margin-bottom:12px;">
+      <div class="amt-left">
+        <span class="amt-cur">¥</span>
+        <span class="amt-val">38.00</span><span class="amt-cursor"></span>
+      </div>
+      <span class="amt-date">今天 12:30</span>
+    </div>
+
+    <!-- PRD 4.3 Quick Templates (shown when user has pinned templates) -->
+    <div class="tpl-row">
+      <span class="tpl-chip">地铁<span class="tpl-amt">¥4</span></span>
+      <span class="tpl-chip">早咖<span class="tpl-amt">¥15</span></span>
+      <span class="tpl-chip">食堂午饭<span class="tpl-amt">¥18</span></span>
+    </div>
+
+    <div class="cat-grid">
+      <div class="cat-cell selected">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#0E6E67"/></svg><span class="flower-glyph" style="color:#FFFFFF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg></span></div>
+        <span class="cat-lbl">餐饮</span>
+      </div>
+      <div class="cat-cell">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#D8EAFF"/></svg><span class="flower-glyph" style="color:#1E5EB5"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 17l-2 4M16 17l2 4"/></svg></span></div>
+        <span class="cat-lbl">交通</span>
+      </div>
+      <div class="cat-cell">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FDEBC8"/></svg><span class="flower-glyph" style="color:#9A5B06"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg></span></div>
+        <span class="cat-lbl">购物</span>
+      </div>
+      <div class="cat-cell">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#DAF2D6"/></svg><span class="flower-glyph" style="color:#2F6E2A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 9l5 3-5 3V9z"/></svg></span></div>
+        <span class="cat-lbl">娱乐</span>
+      </div>
+      <div class="cat-cell">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#CBEBE6"/></svg><span class="flower-glyph" style="color:#0E6E67"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5z"/></svg></span></div>
+        <span class="cat-lbl">居家</span>
+      </div>
+      <div class="cat-cell">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FFE0D4"/></svg><span class="flower-glyph" style="color:#C44B27"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span></div>
+        <span class="cat-lbl">医疗</span>
+      </div>
+      <div class="cat-cell">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#E1EAE7"/></svg><span class="flower-glyph" style="color:#586664"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7"/></svg></span></div>
+        <span class="cat-lbl">人情</span>
+      </div>
+      <div class="cat-cell">
+        <div class="flower-disc"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#E1EAE7"/></svg><span class="flower-glyph" style="color:#586664"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/></svg></span></div>
+        <span class="cat-lbl">更多</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="meta-row">
+      <div class="remark-input">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#586664" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>牛肉面加煎蛋</span>
+      </div>
+      <div class="photo-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-5-6 6"/></svg>
+      </div>
+      <div class="account-pill">
+        <span>微信支付</span>
+      </div>
+    </div>
+
+    <div class="keypad">
+      <div class="key">7</div><div class="key">8</div><div class="key">9</div>
+      <div class="key fn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+      </div>
+      <div class="key">4</div><div class="key">5</div><div class="key">6</div><div class="key fn">+</div>
+      <div class="key">1</div><div class="key">2</div><div class="key">3</div>
+      <div class="key done">完成</div>
+      <div class="key">.</div><div class="key">0</div><div class="key fn">-</div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+</div>
+</body>
+</html>

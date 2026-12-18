@@ -1,0 +1,11 @@
+package com.centlore.domain.model
+
+data class UserProfileData(
+    val nickname: String = "",
+    val avatarUri: String? = null,
+    val recordedDays: Int = 128,
+    val defaultEventName: String = "我的日常",
+    val monthlyBudgetCents: Long = 500_000L,
+    val pendingLiabilityCents: Long = 120_000L,
+    val onboardingCompleted: Boolean = false,
+)

@@ -1,0 +1,151 @@
+package com.centlore.app.core.model
+
+enum class TransactionKind(val label: String) {
+    EXPENSE("支出"),
+    INCOME("收入"),
+    TRANSFER("转账"),
+}
+
+enum class FlowerSemanticTone {
+    DINING,
+    TRANSIT,
+    SALAD_WECHAT,
+    SHOPPING_AMBER,
+    FITNESS_BANK,
+    PRIMARY_CONTAINER,
+    NEUTRAL,
+    WHITE_TRANSLUCENT,
+}
+
+enum class GlyphKind {
+    COFFEE,
+    TRANSIT,
+    SALAD_BASKET,
+    SHOPPING_BAG,
+    DOLLAR_INCOME,
+    FITNESS_DUMBBELL,
+    PLANE,
+    MONITOR_PC,
+    HOUSE_HOME,
+    CLOCK_LEISURE,
+    PLAY_CIRCLE,
+    HEART_MEDICAL,
+    GIFT_SOCIAL,
+    MORE_DOTS,
+    WECHAT_BUBBLE,
+    ALIPAY_CARD,
+    BANK_HALL,
+    BANK_CMB,
+    BANK_ICBC,
+    BANK_CCB,
+    BANK_ABC,
+    BANK_BOC,
+    BANK_BOCOM,
+    BANK_PSBC,
+    BANK_PINGAN,
+    CASH_WALLET,
+    SPARKLE_STAR,
+}
+
+data class UserProfile(
+    val nickname: String = "",
+    val avatarUri: String? = null,
+    val recordedDays: Int = 128,
+)
+
+data class Account(
+    val id: String,
+    val onboardingName: String,
+    val profileName: String = onboardingName,
+    val subtitle: String,
+    val glyph: GlyphKind,
+    val tone: FlowerSemanticTone,
+    val onboardingRawInput: String,
+    val profileBaseDeltaCents: Long = 0L,
+    val showInOnboarding: Boolean = true,
+    val trackBalance: Boolean = true,
+) {
+    val onboardingBalanceCents: Long
+        get() {
+            if (!trackBalance) return 0L
+            val cleaned = onboardingRawInput.trim().replace(",", "")
+            if (cleaned.isEmpty() || cleaned == ".") return 0L
+            return runCatching {
+                java.math.BigDecimal(cleaned).movePointRight(2).toLong()
+            }.getOrDefault(0L)
+        }
+
+    val currentBalanceCents: Long
+        get() = if (trackBalance) onboardingBalanceCents + profileBaseDeltaCents else 0L
+}
+
+data class LifeEvent(
+    val id: String,
+    val name: String,
+    val isDefault: Boolean,
+    val dateLocationSubtitle: String,
+    val glyph: GlyphKind,
+    val tone: FlowerSemanticTone,
+    val budgetCents: Long,
+    val durationDays: Int,
+    val displayTxCount: Int,
+    val spendCents: Long,
+    val eventTransactions: List<Transaction> = emptyList(),
+    val eventTypeLabel: String = if (isDefault) "默认常驻" else "阶段性事件",
+    val dateRangeShort: String = "10.18 — 10.24",
+    val photoCount: Int = 0,
+    val coverGradientHex: Pair<Long, Long> = 0xFF1F5356L to 0xFF7B9D91L,
+    val elapsedDays: Int = durationDays,
+) {
+    val dateProgress: Float
+        get() = if (durationDays > 0) {
+            (elapsedDays.toFloat() / durationDays.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+}
+
+data class Transaction(
+    val id: String,
+    val title: String,
+    val kind: TransactionKind,
+    val categoryName: String,
+    val statsGroup: String,
+    val glyph: GlyphKind,
+    val tone: FlowerSemanticTone,
+    val accountName: String = "微信支付",
+    val eventId: String = "ev_default",
+    val eventBadgeLabel: String? = null,
+    val amountCents: Long,
+    val timeOrDateLabel: String,
+    val dateGroupLabel: String = "今天 · 11月18日",
+    val isToday: Boolean = false,
+    val inCurrentMonth: Boolean = true,
+    val note: String = "",
+)
+
+data class QuickTemplateItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val categoryName: String,
+    val accountName: String,
+    val amountCents: Long,
+    val glyph: GlyphKind,
+    val tone: FlowerSemanticTone,
+)
+
+data class MemoryStoryItem(
+    val id: String,
+    val dateBig: String,
+    val dateLocationMeta: String,
+    val monthTickLabel: String,
+    val title: String,
+    val storyQuote: String,
+    val eventId: String,
+    val eventName: String,
+    val amountCents: Long,
+    val mediaBadge: String,
+    val hasMedia: Boolean = true,
+    val gradientColors: List<Long>,
+)

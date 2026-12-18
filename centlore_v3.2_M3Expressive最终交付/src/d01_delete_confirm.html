@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>Dialog 01 删除确认</title>
+<link rel="stylesheet" href="dialog_base.css">
+<style>
+  .dialog {
+    position: absolute; left: 28px; right: 28px; top: 50%; transform: translateY(-50%);
+    background: var(--dialog); border-radius: 28px; padding: 26px 22px 18px;
+    display: flex; flex-direction: column; align-items: center;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.18);
+  }
+  .title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; margin: 16px 0 8px; }
+  .body { font-size: 14px; line-height: 1.55; color: var(--on-surface-variant); text-align: center; margin-bottom: 18px; }
+  .preview {
+    width: 100%; background: var(--surface); border-radius: 18px; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;
+  }
+  .pl { display: flex; align-items: center; gap: 12px; }
+  .pt { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .ps { font-size: 11.5px; color: var(--on-surface-variant); }
+  .pa { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .actions { width: 100%; display: flex; justify-content: flex-end; gap: 6px; }
+  .btn-danger { font-size: 14.5px; font-weight: 700; color: #FFF; background: var(--error); padding: 11px 22px; border-radius: 999px; }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><path id="c8" d="M 50.00 1.50 C 55.29 1.50, 60.17 9.29, 65.88 11.66 C 71.60 14.03, 80.55 11.96, 84.29 15.71 C 88.04 19.45, 85.97 28.40, 88.34 34.12 C 90.71 39.83, 98.50 44.71, 98.50 50.00 C 98.50 55.29, 90.71 60.17, 88.34 65.88 C 85.97 71.60, 88.04 80.55, 84.29 84.29 C 80.55 88.04, 71.60 85.97, 65.88 88.34 C 60.17 90.71, 55.29 98.50, 50.00 98.50 C 44.71 98.50, 39.83 90.71, 34.12 88.34 C 28.40 85.97, 19.45 88.04, 15.71 84.29 C 11.96 80.55, 14.03 71.60, 11.66 65.88 C 9.29 60.17, 1.50 55.29, 1.50 50.00 C 1.50 44.71, 9.29 39.83, 11.66 34.12 C 14.03 28.40, 11.96 19.45, 15.71 15.71 C 19.45 11.96, 28.40 14.03, 34.12 11.66 C 39.83 9.29, 44.71 1.50, 50.00 1.50 Z"/></defs></svg>
+<iframe class="bg" src="06_ledger.html"></iframe>
+<div class="scrim"></div>
+<div class="dialog">
+  <div class="flower" style="width:64px;height:64px">
+    <svg class="bgs" viewBox="0 0 100 100"><use href="#c8" fill="#FFDAD6"/></svg>
+    <span class="g" style="color:#B3261E"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg></span>
+  </div>
+  <div class="title">删除这笔记录？</div>
+  <div class="body">删除后将从账目、统计与所属事件中移除，<br>账户余额会同步回退。</div>
+  <div class="preview">
+    <div class="pl">
+      <div class="flower" style="width:38px;height:38px"><svg class="bgs" viewBox="0 0 100 100"><use href="#c8" fill="#FFE2CF"/></svg><span class="g" style="color:#C44D25"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg></span></div>
+      <div><div class="pt">瑞幸冰美式</div><div class="ps">餐饮 · 今天 09:18</div></div>
+    </div>
+    <div class="pa">- ¥ 16.50</div>
+  </div>
+  <div class="actions">
+    <span class="btn-text">取消</span>
+    <span class="btn-danger">删除</span>
+  </div>
+</div>
+</body></html>

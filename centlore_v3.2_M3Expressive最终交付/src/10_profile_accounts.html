@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>centlore — 10 个人与账户 (M3 Expressive)</title>
+<style>
+  :root {
+    --surface: #F4F8F7;
+    --surface-low: #EBF1EF;
+    --surface-container: #E1EAE7;
+    --on-surface: #141E1D;
+    --on-surface-variant: #586664;
+    --outline-variant: #CBD8D5;
+    --primary: #0E6E67;
+    --on-primary: #FFFFFF;
+    --primary-container: #CBEBE6;
+    --on-primary-container: #052E2B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 390px; height: 844px; overflow: hidden;
+    background: var(--surface); color: var(--on-surface);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Roboto", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    position: relative; width: 390px; height: 844px;
+    display: flex; flex-direction: column; padding: 0 20px; overflow: hidden;
+  }
+  .status-bar {
+    height: 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 4px 0; font-size: 14px; font-weight: 600;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+
+  .top-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 0 14px;
+  }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface-low); color: var(--on-surface);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .nav-title { font-size: 16px; font-weight: 700; color: var(--on-surface); }
+
+  /* Profile Row */
+  .profile-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface-low); border-radius: 26px;
+    padding: 14px 16px; margin-bottom: 16px;
+  }
+  .prof-left { display: flex; align-items: center; gap: 14px; }
+  .flower-disc { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .flower-disc.prof { width: 54px; height: 54px; }
+  .flower-disc.list { width: 42px; height: 42px; }
+  .flower-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .flower-glyph { position: relative; z-index: 2; display: flex; }
+
+  .prof-name { font-size: 18px; font-weight: 800; color: var(--on-surface); margin-bottom: 3px; }
+  .prof-sub { font-size: 12px; color: var(--on-surface-variant); }
+  .edit-pill {
+    padding: 6px 12px; border-radius: 999px;
+    background: var(--surface-container); color: var(--on-surface);
+    font-size: 12px; font-weight: 600;
+  }
+
+  /* Single Primary Irregular Shape: Net Worth Ticket Card */
+  .asset-ticket {
+    position: relative; background: var(--primary-container);
+    border-radius: 28px; padding: 18px 20px 16px;
+    color: var(--on-primary-container); margin-bottom: 18px;
+  }
+  .ticket-notch {
+    position: absolute; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--surface); top: 96px; z-index: 3;
+  }
+  .ticket-notch.left { left: -11px; }
+  .ticket-notch.right { right: -11px; }
+  .asset-lbl { font-size: 12.5px; opacity: 0.72; margin-bottom: 4px; }
+  .asset-val { display: flex; align-items: baseline; gap: 3px; margin-bottom: 16px; }
+  .a-cur { font-size: 18px; font-weight: 700; color: var(--primary); }
+  .a-int { font-size: 38px; font-weight: 900; letter-spacing: -1.5px; line-height: 1; }
+  .a-dec { font-size: 19px; font-weight: 400; opacity: 0.65; }
+  .perf { border-top: 1.5px dashed rgba(5, 46, 43, 0.16); margin: 0 4px 12px; }
+  .stub-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stub-pill {
+    background: rgba(255, 255, 255, 0.62); border-radius: 14px;
+    padding: 9px 14px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .stub-lbl { font-size: 11px; opacity: 0.65; }
+  .stub-val { font-size: 14.5px; font-weight: 700; }
+
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px; margin-bottom: 10px; }
+  .section-title { font-size: 15px; font-weight: 700; color: var(--on-surface); }
+  .section-meta { font-size: 12px; font-weight: 500; color: var(--on-surface-variant); }
+
+  .grouped-list { display: flex; flex-direction: column; gap: 3px; }
+  .list-item {
+    background: var(--surface-low); padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; border-radius: 6px;
+  }
+  .list-item:first-child { border-radius: 22px 22px 6px 6px; }
+  .list-item:last-child { border-radius: 6px 6px 22px 22px; }
+  .item-left { display: flex; align-items: center; gap: 12px; }
+  .item-title { font-size: 14px; font-weight: 600; color: var(--on-surface); margin-bottom: 2px; }
+  .item-sub { font-size: 11.5px; color: var(--on-surface-variant); }
+  .item-amount { font-size: 15px; font-weight: 700; color: var(--on-surface); font-variant-numeric: tabular-nums; }
+
+  .flow-tag {
+    font-size: 11px; font-weight: 600; color: var(--on-surface-variant);
+    background: var(--surface-container); padding: 4px 10px; border-radius: 999px;
+  }
+  .settings-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-top: 12px;
+  }
+  .set-pill {
+    background: var(--surface-low); border-radius: 18px;
+    padding: 11px 8px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 600; color: var(--on-surface);
+  }
+  .set-pill svg { color: var(--primary); }
+  .bottom-cta-wrap {
+    position: absolute; left: 20px; right: 20px; bottom: 26px; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .cta-btn {
+    width: 100%; height: 56px; border-radius: 999px;
+    background: var(--primary); color: var(--on-primary);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 16px; font-weight: 700;
+    box-shadow: 0 10px 24px rgba(14, 110, 103, 0.22);
+  }
+  .home-indicator {
+    width: 120px; height: 4px; border-radius: 999px;
+    background: var(--on-surface); opacity: 0.16;
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="cookie8" d="M 50.00 1.50 C 55.29 1.50, 60.17 9.29, 65.88 11.66 C 71.60 14.03, 80.55 11.96, 84.29 15.71 C 88.04 19.45, 85.97 28.40, 88.34 34.12 C 90.71 39.83, 98.50 44.71, 98.50 50.00 C 98.50 55.29, 90.71 60.17, 88.34 65.88 C 85.97 71.60, 88.04 80.55, 84.29 84.29 C 80.55 88.04, 71.60 85.97, 65.88 88.34 C 60.17 90.71, 55.29 98.50, 50.00 98.50 C 44.71 98.50, 39.83 90.71, 34.12 88.34 C 28.40 85.97, 19.45 88.04, 15.71 84.29 C 11.96 80.55, 14.03 71.60, 11.66 65.88 C 9.29 60.17, 1.50 55.29, 1.50 50.00 C 1.50 44.71, 9.29 39.83, 11.66 34.12 C 14.03 28.40, 11.96 19.45, 15.71 15.71 C 19.45 11.96, 28.40 14.03, 34.12 11.66 C 39.83 9.29, 44.71 1.50, 50.00 1.50 Z"/>
+  </defs>
+</svg>
+<div class="screen">
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="2.5" height="12" rx="1" opacity="0.35"/></svg>
+      <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1" width="18" height="10" rx="3" stroke="currentColor" stroke-width="1.4"/><rect x="2.75" y="3" width="12.5" height="6" rx="1.5" fill="currentColor"/><path d="M20.5 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="top-nav">
+    <div class="icon-btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="nav-title">我与账户</div>
+    <div class="icon-btn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </div>
+  </div>
+
+  <div class="profile-row">
+    <div class="prof-left">
+      <div class="flower-disc prof">
+        <svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#CBEBE6"/></svg>
+        <span class="flower-glyph">
+          <svg width="28" height="28" viewBox="0 0 40 40" fill="none">
+            <circle cx="20" cy="14" r="6.5" fill="#0E6E67"/>
+            <path d="M9 34C10.2 26.8 14.5 23.5 20 23.5C25.5 23.5 29.8 26.8 31 34" fill="#052E2B"/>
+          </svg>
+        </span>
+      </div>
+      <div>
+        <div class="prof-name">林屿</div>
+        <div class="prof-sub">已陪伴记录 128 天</div>
+      </div>
+    </div>
+    <div class="edit-pill">编辑资料</div>
+  </div>
+
+  <div class="asset-ticket" style="margin-bottom:14px;">
+    <div class="ticket-notch left"></div>
+    <div class="ticket-notch right"></div>
+    <div class="asset-lbl" style="display:flex;align-items:center;justify-content:space-between;">
+      <span style="display:inline-flex;align-items:center;gap:6px;">
+        <span>净资产（CNY）</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </span>
+      <span style="font-size:11px;font-weight:700;color:var(--primary);">+ 添加账户</span>
+    </div>
+    <div class="asset-val">
+      <span class="a-cur">¥</span>
+      <span class="a-int">28,450</span>
+      <span class="a-dec">.00</span>
+    </div>
+    <div class="perf"></div>
+    <div class="stub-row">
+      <div class="stub-pill"><span class="stub-lbl">总资产</span><span class="stub-val">¥ 29,650.00</span></div>
+      <div class="stub-pill"><span class="stub-lbl">待还账单</span><span class="stub-val">¥ 1,200.00</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-head">
+      <span class="section-title">我的账户</span>
+      <span class="section-meta">4 个账户</span>
+    </div>
+    <div class="grouped-list">
+      <div class="list-item">
+        <div class="item-left">
+          <div class="flower-disc list"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#DAF2D6"/></svg><span class="flower-glyph" style="color:#2F6E2A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span></div>
+          <div><div class="item-title">微信支付</div><div class="item-sub">零钱 · 默认支付</div></div>
+        </div>
+        <div class="item-amount">¥ 6,420.00</div>
+      </div>
+      <div class="list-item">
+        <div class="item-left">
+          <div class="flower-disc list"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#D8EAFF"/></svg><span class="flower-glyph" style="color:#1E5EB5"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg></span></div>
+          <div><div class="item-title">支付宝</div><div class="item-sub">余额宝</div></div>
+        </div>
+        <div class="item-amount">¥ 8,230.00</div>
+      </div>
+      <div class="list-item">
+        <div class="item-left">
+          <div class="flower-disc list"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FFE0D4"/></svg><span class="flower-glyph" style="color:#C44B27"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11"/></svg></span></div>
+          <div><div class="item-title">招商银行储蓄卡</div><div class="item-sub">尾号 4821</div></div>
+        </div>
+        <div class="item-amount">¥ 14,500.00</div>
+      </div>
+      <div class="list-item">
+        <div class="item-left">
+          <div class="flower-disc list"><svg class="flower-bg" viewBox="0 0 100 100"><use href="#cookie8" fill="#FDEBC8"/></svg><span class="flower-glyph" style="color:#9A5B06"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></span></div>
+          <div><div class="item-title">现金钱包</div><div class="item-sub">不计入总资产</div></div>
+        </div>
+        <span class="flow-tag">仅记流水</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRD 3.3 & 4.4 & 4.5: Privacy Lock / Encrypted Backup & Export / Theme -->
+  <div class="settings-row">
+    <div class="set-pill">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <span>隐私与安全锁</span>
+    </div>
+    <div class="set-pill">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>备份与导出</span>
+    </div>
+    <div class="set-pill">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-5-4.5-8.6-10-8.6z"/></svg>
+      <span>主题与外观</span>
+    </div>
+  </div>
+
+  <div class="bottom-cta-wrap" style="bottom:16px;">
+    <div class="home-indicator"></div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,256 @@
+package com.centlore.app.feature.onboarding.profile
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.core.designsystem.component.AvatarFrameKind
+import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreUserAvatar
+import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
+import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
+import com.centlore.app.core.designsystem.component.OnboardingStepTopBar
+import com.centlore.app.core.designsystem.component.morphProgressShape
+import com.centlore.app.core.designsystem.component.rememberBlobToCookieMorph
+import com.centlore.app.core.designsystem.theme.CentloreTheme
+import com.centlore.app.core.designsystem.theme.centloreSharedHeroStage
+
+// 02_设置你的信息（对齐最新 PRD 与 02_profile.html + 02a_avatar_crop.html）：
+// - 无「第 1 步 · 共 3 步」标签，主标题直接为「设置你的信息」
+// - 132dp Cookie8Sided 花盘头像舞台 + 精致相机角标，选图后进入独立「头像裁剪页」确定后再回填头像
+// - 昵称默认为空且无法跳过，未填写有效昵称时底部「继续」按钮禁用
+@Composable
+fun ProfileSetupStandaloneRoute(
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    viewModel: ProfileSetupViewModel = viewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val focusManager = LocalFocusManager.current
+    CentloreCanvas {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 24.dp),
+        ) {
+            OnboardingStepTopBar(currentStep = null, onBack = onBack)
+            ProfileSetupStepContent(
+                uiState = uiState,
+                onNicknameChanged = viewModel::onNicknameChanged,
+                onAvatarSelected = viewModel::onAvatarSelected,
+                onSubmit = {
+                    focusManager.clearFocus()
+                    if (uiState.canContinue) onSaved()
+                },
+                modifier = Modifier.weight(1f),
+            )
+            ExpressivePrimaryPillButton(
+                text = "保存修改",
+                enabled = uiState.canContinue,
+                onClick = {
+                    focusManager.clearFocus()
+                    onSaved()
+                },
+                modifier = Modifier.padding(bottom = 22.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ProfileSetupStepContent(
+    uiState: ProfileSetupUiState,
+    onNicknameChanged: (String) -> Unit,
+    onAvatarSelected: (String?) -> Unit,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
+    var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+
+    var morphedToCookie by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        morphedToCookie = true
+    }
+    val morph = remember { rememberBlobToCookieMorph() }
+    val morphProgress by animateFloatAsState(
+        targetValue = if (morphedToCookie) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "blob_to_cookie_morph",
+    )
+    val morphedAvatarShape = remember(morph, morphProgress) {
+        morphProgressShape(morph, morphProgress)
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            // 选图后先进入头像裁剪页面，点击「确定」后再将裁剪后的本地头像回填
+            pendingCropUri = uri
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(top = 20.dp),
+    ) {
+        Text(
+            text = "设置你的信息",
+            style = TextStyle(
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-0.9).sp,
+                color = cs.onSurface,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "设置你的昵称与头像，开启专属的日常账本。",
+            style = TextStyle(
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = cs.onSurfaceVariant,
+            ),
+        )
+
+        Spacer(Modifier.height(40.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CentloreUserAvatar(
+                avatarUri = uiState.avatarUri,
+                size = 132.dp,
+                frameKind = AvatarFrameKind.COOKIE_FLOWER,
+                customShapeOverride = morphedAvatarShape,
+                showCameraBadge = true,
+                contentDescriptionText = "点击头像从相册选取并裁剪",
+                onClick = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                modifier = Modifier.centloreSharedHeroStage(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "点击头像从相册选取并裁剪",
+                style = TextStyle(
+                    fontSize = 12.5.sp,
+                    color = cs.onSurfaceVariant,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+
+        Spacer(Modifier.height(40.dp))
+
+        LabeledExpressiveInputField(
+            label = "你的昵称",
+            value = uiState.nickname,
+            onValueChange = onNicknameChanged,
+            placeholder = "请输入你的昵称",
+            showClearButton = uiState.nickname.isNotEmpty(),
+            onDone = {
+                focusManager.clearFocus()
+                onSubmit()
+            },
+        )
+        if (!uiState.canContinue) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "填写昵称后即可继续（不可跳过）",
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    color = cs.onSurfaceVariant.copy(alpha = 0.8f),
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+    }
+
+    pendingCropUri?.let { uriToCrop ->
+        AvatarCropDialog(
+            sourceUri = uriToCrop,
+            onDismiss = { pendingCropUri = null },
+            onRepickImage = {
+                photoPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                )
+            },
+            onCropped = { croppedUri ->
+                pendingCropUri = null
+                onAvatarSelected(croppedUri)
+            },
+        )
+    }
+}
+
+@Preview(widthDp = 390, heightDp = 844, showBackground = true)
+@Composable
+private fun ProfileSetupPreview() {
+    CentloreTheme {
+        CentloreCanvas {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+            ) {
+                OnboardingStepTopBar(currentStep = 0, onBack = {})
+                ProfileSetupStepContent(
+                    uiState = ProfileSetupUiState(),
+                    onNicknameChanged = {},
+                    onAvatarSelected = {},
+                    onSubmit = {},
+                    modifier = Modifier.weight(1f),
+                )
+                ExpressivePrimaryPillButton(
+                    text = "继续",
+                    onClick = {},
+                    modifier = Modifier.padding(bottom = 22.dp),
+                )
+            }
+        }
+    }
+}

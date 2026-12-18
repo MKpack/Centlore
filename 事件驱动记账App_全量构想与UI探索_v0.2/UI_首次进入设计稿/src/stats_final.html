@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 390px; height: 844px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "PingFang SC", sans-serif;
+    background: #F4F1EA; color: #17181A;
+    -webkit-font-smoothing: antialiased; position: relative;
+  }
+  .grain { position: absolute; inset: 0; opacity: .16; mix-blend-mode: multiply; pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .40  0 0 0 0 .33  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .num { font-family: -apple-system, "SF Pro Display", sans-serif; font-variant-numeric: tabular-nums; }
+
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 44px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 600; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+
+  .topbar { position: absolute; top: 54px; left: 24px; right: 24px;
+    display: flex; align-items: center; justify-content: space-between; }
+  .topbar h1 { font-size: 22px; font-weight: 600; }
+  .seg { display: flex; gap: 2px; background: #EAE4D9; padding: 3px; border-radius: 99px; }
+  .seg span { font-size: 12px; padding: 4px 14px; border-radius: 99px; color: #8A857A; }
+  .seg span.on { background: #FAF8F4; color: #17181A; font-weight: 600; }
+
+  .hero { position: absolute; top: 116px; left: 24px; right: 24px; }
+  .hero-l { font-size: 12px; color: #8A857A; }
+  .hero-v { margin-top: 4px; display: flex; align-items: baseline; gap: 3px; }
+  .hero-v .cur { font-size: 18px; font-weight: 500; }
+  .hero-v .big { font-size: 36px; font-weight: 700; letter-spacing: -1px; }
+  .hero-v .dec { font-size: 18px; color: #8A857A; font-weight: 500; }
+
+  /* Bar chart */
+  .bars { position: absolute; top: 204px; left: 24px; right: 24px; height: 132px;
+    display: flex; align-items: flex-end; justify-content: space-between; padding: 0 6px 24px;
+    border-bottom: 1px solid #E5DFD4; }
+  .bar-col { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 42px; }
+  .bar { width: 22px; border-radius: 6px 6px 2px 2px; background: #DED7CA; }
+  .bar.on { background: #17181A; }
+  .bar-lbl { font-size: 11px; color: #9C968A; }
+  .bar-lbl.on { color: #17181A; font-weight: 600; }
+
+  /* Breakdown with Category / Event switch */
+  .breakdown { position: absolute; top: 362px; left: 24px; right: 24px; }
+  .bd-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .bd-head h2 { font-size: 15px; font-weight: 600; }
+  .dim-tabs { display: flex; gap: 14px; font-size: 12.5px; color: #9C968A; }
+  .dim-tabs .on { color: #17181A; font-weight: 600; border-bottom: 1.5px solid #17181A; padding-bottom: 3px; }
+
+  .ring-row { display: flex; align-items: center; gap: 22px; margin-bottom: 22px; }
+  .legend { flex: 1; display: flex; flex-direction: column; gap: 11px; }
+  .leg { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; }
+  .leg-l { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .leg-r { display: flex; gap: 10px; align-items: baseline; }
+  .pct { font-size: 12px; color: #9C968A; width: 32px; text-align: right; }
+  .amt { font-weight: 600; width: 68px; text-align: right; }
+
+  .rule-note { padding-top: 14px; border-top: 1px solid #E5DFD4;
+    display: flex; justify-content: space-between; font-size: 12px; color: #8A857A; }
+  .rule-note b { color: #17181A; font-weight: 600; }
+
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px;
+    background: rgba(244,241,234,.96); border-top: 1px solid #E5DFD4;
+    display: flex; align-items: flex-start; justify-content: space-around; padding: 10px 8px 0; }
+  .tab { width: 58px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; color: #9C968A; }
+  .tab.on { color: #17181A; font-weight: 600; }
+  .fab { width: 48px; height: 48px; border-radius: 50%; background: #17181A; margin-top: -10px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 18px -6px rgba(23,24,26,.55); }
+
+  .gesture { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 120px; height: 4px; border-radius: 2px; background: #17181A; opacity: .85; }
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="status">
+    <span>9:41</span>
+    <span class="icons">
+      <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#17181A"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1" fill="#17181A"/><rect x="9" y="3" width="3" height="9" rx="1" fill="#17181A"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="#17181A"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 L10.6 8.4 A4 4 0 0 0 5.4 8.4 Z" fill="#17181A"/><path d="M2.6 5.6 A7.6 7.6 0 0 1 13.4 5.6" stroke="#17181A" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M0.8 3.2 A10.5 10.5 0 0 1 15.2 3.2" stroke="#17181A" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+      <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" stroke="#17181A" opacity=".45" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.8" fill="#17181A"/><rect x="23.5" y="4" width="1.8" height="4" rx=".9" fill="#17181A" opacity=".45"/></svg>
+    </span>
+  </div>
+
+  <div class="topbar">
+    <h1>统计</h1>
+    <div class="seg"><span class="on">月</span><span>年</span></div>
+  </div>
+
+  <div class="hero">
+    <div class="hero-l">2026年11月 · 总支出</div>
+    <div class="hero-v num"><span class="cur">¥</span><span class="big">3,428</span><span class="dec">.50</span></div>
+  </div>
+
+  <div class="bars">
+    <div class="bar-col"><div class="bar" style="height:48px"></div><span class="bar-lbl">6月</span></div>
+    <div class="bar-col"><div class="bar" style="height:74px"></div><span class="bar-lbl">7月</span></div>
+    <div class="bar-col"><div class="bar" style="height:56px"></div><span class="bar-lbl">8月</span></div>
+    <div class="bar-col"><div class="bar" style="height:62px"></div><span class="bar-lbl">9月</span></div>
+    <div class="bar-col"><div class="bar" style="height:88px"></div><span class="bar-lbl">10月</span></div>
+    <div class="bar-col"><div class="bar on" style="height:76px"></div><span class="bar-lbl on">11月</span></div>
+  </div>
+
+  <div class="breakdown">
+    <div class="bd-head">
+      <h2>支出构成</h2>
+      <div class="dim-tabs"><span class="on">按分类</span><span>按事件</span></div>
+    </div>
+
+    <div class="ring-row">
+      <svg width="112" height="112" viewBox="0 0 112 112" style="flex:none">
+        <circle cx="56" cy="56" r="42" fill="none" stroke="#EAE4D9" stroke-width="14"/>
+        <!-- 34% -->
+        <circle cx="56" cy="56" r="42" fill="none" stroke="#17181A" stroke-width="14" stroke-dasharray="89.7 264" stroke-dashoffset="0" transform="rotate(-90 56 56)"/>
+        <!-- 24% -->
+        <circle cx="56" cy="56" r="42" fill="none" stroke="#3F5E4E" stroke-width="14" stroke-dasharray="63.3 264" stroke-dashoffset="-89.7" transform="rotate(-90 56 56)"/>
+        <!-- 18% -->
+        <circle cx="56" cy="56" r="42" fill="none" stroke="#B89B7A" stroke-width="14" stroke-dasharray="47.5 264" stroke-dashoffset="-153" transform="rotate(-90 56 56)"/>
+        <!-- 24% -->
+        <circle cx="56" cy="56" r="42" fill="none" stroke="#CFC8BA" stroke-width="14" stroke-dasharray="63.5 264" stroke-dashoffset="-200.5" transform="rotate(-90 56 56)"/>
+      </svg>
+
+      <div class="legend">
+        <div class="leg"><span class="leg-l"><i class="dot" style="background:#17181A"></i>餐饮</span><span class="leg-r num"><span class="pct">34%</span><span class="amt">1,165.70</span></span></div>
+        <div class="leg"><span class="leg-l"><i class="dot" style="background:#3F5E4E"></i>采购</span><span class="leg-r num"><span class="pct">24%</span><span class="amt">822.80</span></span></div>
+        <div class="leg"><span class="leg-l"><i class="dot" style="background:#B89B7A"></i>交通</span><span class="leg-r num"><span class="pct">18%</span><span class="amt">617.10</span></span></div>
+        <div class="leg"><span class="leg-l"><i class="dot" style="background:#CFC8BA"></i>其他</span><span class="leg-r num"><span class="pct">24%</span><span class="amt">822.90</span></span></div>
+      </div>
+    </div>
+
+    <div class="rule-note">
+      <span>所有事件消费已合并计入，不重复统计</span>
+      <b class="num">¥ 3,428.50</b>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab">
+      <svg width="19" height="19" viewBox="0 0 20 20"><path d="M3 9.2 10 3.5l7 5.7v7.3a1 1 0 0 1-1 1h-4.2v-5h-3.6v5H4a1 1 0 0 1-1-1V9.2Z" stroke="#9C968A" stroke-width="1.5" fill="none" stroke-linejoin="round"/></svg>
+      <span>首页</span>
+    </div>
+    <div class="tab on">
+      <svg width="19" height="19" viewBox="0 0 20 20"><path d="M4.5 15V10M10 15V5.5M15.5 15V8.2" stroke="#17181A" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>统计</span>
+    </div>
+    <div class="fab">
+      <svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" stroke="#F4F1EA" stroke-width="2" stroke-linecap="round"/></svg>
+    </div>
+    <div class="tab">
+      <svg width="19" height="19" viewBox="0 0 20 20"><path d="M3.5 7.5 10 4l6.5 3.5L10 11 3.5 7.5Z" stroke="#9C968A" stroke-width="1.4" fill="none" stroke-linejoin="round"/><path d="M3.5 11.5 10 15l6.5-3.5" stroke="#9C968A" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>事件</span>
+    </div>
+    <div class="tab">
+      <svg width="19" height="19" viewBox="0 0 20 20"><circle cx="10" cy="7.2" r="3" stroke="#9C968A" stroke-width="1.5" fill="none"/><path d="M4.5 16.5c.8-2.8 3-4.2 5.5-4.2s4.7 1.4 5.5 4.2" stroke="#9C968A" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+      <span>我</span>
+    </div>
+  </div>
+
+  <div class="gesture"></div>
+</body>
+</html>

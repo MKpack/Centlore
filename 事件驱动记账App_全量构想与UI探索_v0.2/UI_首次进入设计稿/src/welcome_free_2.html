@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 390px; height: 844px; overflow: hidden; }
+  body {
+    font-family: "Avenir Next", "PingFang SC", sans-serif;
+    background: #121211; color: #F2EFE9;
+    -webkit-font-smoothing: antialiased; position: relative;
+  }
+
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 44px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 14px; font-weight: 500; color: #F2EFE9; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+
+  /* Concept 2: Obsidian Book Cover — blind-debossed lowercase lore behind, wide uppercase C E N T slicing across */
+  .stage { position: absolute; top: 230px; left: 0; right: 0; height: 180px;
+    display: flex; align-items: center; justify-content: center; }
+  .lore {
+    font-family: "Didot", "Bodoni 72", Georgia, serif;
+    font-style: italic; font-weight: 400; font-size: 138px; line-height: 1; letter-spacing: -2px;
+    color: #252523;
+  }
+  .cent {
+    position: absolute;
+    font-family: "Avenir Next", "Futura", sans-serif;
+    font-weight: 600; font-size: 24px; line-height: 1; letter-spacing: 14px; padding-left: 14px;
+    color: #F4F1EB;
+  }
+
+  /* Vertical classical Chinese quote — authentic, serene, zero AI cliché */
+  .vquote { position: absolute; top: 472px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: row-reverse; gap: 16px; align-items: flex-start; }
+  .vcol { writing-mode: vertical-rl; font-family: "Songti SC", "STSong", serif;
+    font-size: 15px; letter-spacing: 6px; color: #C9C5BC; line-height: 1; }
+  .vcol.second { margin-top: 22px; }
+  .vsrc { writing-mode: vertical-rl; font-family: "Songti SC", serif;
+    font-size: 11px; letter-spacing: 4px; color: #5C5A55; margin-top: 64px; margin-right: 6px; }
+
+  /* Minimal hairline action */
+  .btn { position: absolute; left: 32px; right: 32px; bottom: 54px; height: 50px;
+    border: 1px solid rgba(242,239,233,.22); border-radius: 4px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
+    font-size: 13.5px; letter-spacing: 3px; color: #F2EFE9; }
+
+  .gesture { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: 112px; height: 4px; border-radius: 2px; background: #F2EFE9; opacity: .5; }
+</style>
+</head>
+<body>
+  <div class="status">
+    <span>9:41</span>
+    <span class="icons">
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.2 L10.4 8.4 A3.8 3.8 0 0 0 5.6 8.4 Z" fill="#F2EFE9"/><path d="M2.8 5.8 A7.2 7.2 0 0 1 13.2 5.8" stroke="#F2EFE9" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M1 3.4 A10 10 0 0 1 15 3.4" stroke="#F2EFE9" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+      <svg width="14" height="12" viewBox="0 0 14 12"><path d="M1 11 13 1v10H1Z" fill="#F2EFE9"/></svg>
+      <svg width="10" height="13" viewBox="0 0 10 13"><rect x="3" y="0" width="4" height="1.6" rx=".6" fill="#F2EFE9"/><rect x="1" y="2" width="8" height="10.5" rx="1.6" fill="#F2EFE9"/></svg>
+    </span>
+  </div>
+
+  <div class="stage">
+    <div class="lore">lore</div>
+    <div class="cent">CENT</div>
+  </div>
+
+  <div class="vquote">
+    <div class="vcol">日计不足</div>
+    <div class="vcol second">岁计有余</div>
+    <div class="vsrc">庄子</div>
+  </div>
+
+  <div class="btn">
+    <span>开始记录</span>
+    <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" stroke="#F2EFE9" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+
+  <div class="gesture"></div>
+</body>
+</html>
