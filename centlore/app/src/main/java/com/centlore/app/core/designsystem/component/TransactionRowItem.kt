@@ -72,12 +72,14 @@ fun TransactionRowItem(
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
+                // 上行展示具体细分项名称（若未选细项则展示一级大类名），备注仅点击进入详情页可见
+                val primaryLabel = transaction.categoryName.ifBlank { transaction.title }
                 Text(
-                    text = transaction.title,
+                    text = primaryLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = cs.onSurface,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -89,10 +91,12 @@ fun TransactionRowItem(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     val showBadge = showEventBadge && transaction.eventBadgeLabel != null
-                    val subText = if (showBadge) {
-                        transaction.categoryName
-                    } else {
-                        "${transaction.categoryName} · ${transaction.timeOrDateLabel}"
+                    val parentGroupLabel = transaction.parentCategoryName
+                        .takeIf { it.isNotBlank() && it != primaryLabel }
+                    val subText = when {
+                        parentGroupLabel != null && !showBadge -> "$parentGroupLabel · ${transaction.timeOrDateLabel}"
+                        parentGroupLabel != null && showBadge -> parentGroupLabel
+                        else -> transaction.timeOrDateLabel
                     }
                     Text(
                         text = subText,

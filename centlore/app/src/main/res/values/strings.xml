@@ -534,4 +534,8 @@
     <string name="shopping_itemize_save_btn_format">保存清单（%1$d 项）</string>
     <string name="shopping_itemize_btn_idle">拆购物清单</string>
     <string name="shopping_itemize_btn_count_format">清单 · %1$d 项</string>
+
+    <!-- Fullscreen Media Viewer -->
+    <string name="media_viewer_clean_screen">清屏</string>
+    <string name="media_viewer_gesture_hint">轻点画面清屏 · 双击或双指缩放</string>
 </resources>

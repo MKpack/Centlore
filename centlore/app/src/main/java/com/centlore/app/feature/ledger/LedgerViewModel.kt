@@ -121,7 +121,9 @@ class LedgerViewModel(
             val kindMatch = currentFilter.targetKind == null || tx.kind == currentFilter.targetKind
             val queryMatch = trimmedQuery.isEmpty() ||
                 tx.title.contains(trimmedQuery, ignoreCase = true) ||
-                tx.categoryName.contains(trimmedQuery, ignoreCase = true)
+                tx.categoryName.contains(trimmedQuery, ignoreCase = true) ||
+                tx.parentCategoryName.contains(trimmedQuery, ignoreCase = true) ||
+                tx.note.contains(trimmedQuery, ignoreCase = true)
             dayMatch && kindMatch && queryMatch
         }.map { it.first }
 

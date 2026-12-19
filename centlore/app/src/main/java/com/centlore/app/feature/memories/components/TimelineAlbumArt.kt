@@ -107,6 +107,7 @@ fun SampleTimelinePhotoArt(
     artKey: String,
     caption: String,
     modifier: Modifier = Modifier,
+    showCaptionOverlay: Boolean = true,
 ) {
     Box(modifier = modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -318,31 +319,33 @@ fun SampleTimelinePhotoArt(
             }
         }
 
-        // 底部柔和渐变与胶片感短标签
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.58f to Color.Transparent,
-                        1.0f to Color.Black.copy(alpha = 0.56f),
+        // 底部柔和渐变与胶片感短标签（全屏看图器中自动隐藏，避免与底部文字重叠）
+        if (showCaptionOverlay && caption.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.58f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.56f),
+                        ),
+                    )
+                    .padding(horizontal = 7.dp, vertical = 6.dp),
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                Text(
+                    text = caption,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                .padding(horizontal = 7.dp, vertical = 6.dp),
-            contentAlignment = Alignment.BottomStart,
-        ) {
-            Text(
-                text = caption,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
+            }
         }
     }
 }

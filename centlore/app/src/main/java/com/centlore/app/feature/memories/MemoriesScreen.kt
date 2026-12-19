@@ -979,6 +979,7 @@ private fun TimelineAlbumProgressView(
                     artKey = artKey,
                     caption = caption,
                     modifier = mod,
+                    showCaptionOverlay = false,
                 )
             },
         )

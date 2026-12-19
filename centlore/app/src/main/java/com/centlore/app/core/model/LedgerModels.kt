@@ -146,6 +146,7 @@ data class Transaction(
     val title: String,
     val kind: TransactionKind,
     val categoryName: String,
+    val parentCategoryName: String = "",
     val statsGroup: String,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,

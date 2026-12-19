@@ -8,8 +8,13 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -47,12 +52,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,10 +86,11 @@ data class MediaViewerItem(
     val sampleArtKey: String? = null,
 )
 
-// 系统相册级全屏照片 / 视频查看器：
-// - 支持左右滑动切换整组照片（HorizontalPager）
-// - 支持双指捏合缩放、双击放大/还原、放大后自由拖拽平移
-// - 支持本地视频内置 VideoView 播放
+// 重新设计的相册级高清全屏查看器：
+// - 高清无损感原图解码（2400px ARGB_8888 + Exif 自动纠偏 + FilterQuality.High），彻底告别模糊
+// - 高对比深色磨砂顶/底操作层，在纯白小票与夜景照片上图标与文字均清晰可辨
+// - 支持「清屏模式」：轻点图片或点右上「清屏」一键隐藏全部 UI 浮层，再次轻点平滑恢复
+// - 支持左右滑看整组相册、双击 2.5x 缩放、双指自由捏合缩放与平移
 @Composable
 fun CentloreMediaViewerDialog(
     items: List<MediaViewerItem>,
@@ -93,6 +102,10 @@ fun CentloreMediaViewerDialog(
     val safeInitial = initialIndex.coerceIn(0, items.lastIndex)
     val pagerState = rememberPagerState(initialPage = safeInitial, pageCount = { items.size })
     var isCurrentZoomed by remember { mutableStateOf(false) }
+    var isCleanScreen by remember { mutableStateOf(false) }
+
+    val chromePillBg = Color(0xC20E1216)
+    val chromePillBorder = Color.White.copy(alpha = 0.24f)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -104,7 +117,7 @@ fun CentloreMediaViewerDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF07090B)),
+                .background(Color(0xFF050709)),
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -124,101 +137,155 @@ fun CentloreMediaViewerDialog(
                         onZoomStateChanged = { zoomed ->
                             if (pagerState.currentPage == page) {
                                 isCurrentZoomed = zoomed
+                                if (zoomed) isCleanScreen = true
                             }
                         },
-                        onSingleTap = onDismiss,
+                        onSingleTap = { isCleanScreen = !isCleanScreen },
                         sampleArtContent = sampleArtContent,
                     )
                 }
             }
 
-            // 顶部渐隐遮罩：关闭按钮 + 照片序号
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent),
-                        ),
-                    )
-                    .statusBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // 顶部高对比操作栏（清屏时平滑淡出）
+            AnimatedVisibility(
+                visible = !isCleanScreen,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onDismiss,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CloseCrossIcon(tint = Color.White, size = 15.dp, strokeWidthDp = 2.4.dp)
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        text = "${pagerState.currentPage + 1} / ${items.size}",
-                        style = TextStyle(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            fontFeatureSettings = TABULAR_NUMS,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-            }
-
-            // 底部照片标题与时间/事件信息
-            val currentItem = items.getOrNull(pagerState.currentPage)
-            if (currentItem != null && (currentItem.title.isNotBlank() || currentItem.subtitle.isNotBlank())) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                                0.0f to Color(0xCC000000),
+                                0.65f to Color(0x66000000),
+                                1.0f to Color.Transparent,
                             ),
                         )
-                        .navigationBarsPadding()
-                        .padding(horizontal = 22.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .statusBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (currentItem.title.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(chromePillBg)
+                            .border(1.dp, chromePillBorder, CircleShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onDismiss,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CloseCrossIcon(tint = Color.White, size = 15.dp, strokeWidthDp = 2.6.dp)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(chromePillBg)
+                            .border(1.dp, chromePillBorder, CircleShape)
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
                         Text(
-                            text = currentItem.title,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            text = "${pagerState.currentPage + 1} / ${items.size}",
                             style = TextStyle(
-                                fontSize = 16.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
+                                fontFeatureSettings = TABULAR_NUMS,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
                     }
-                    if (currentItem.subtitle.isNotBlank()) {
+
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(chromePillBg)
+                            .border(1.dp, chromePillBorder, CircleShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { isCleanScreen = true },
+                            )
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
                         Text(
-                            text = currentItem.subtitle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            text = stringResource(R.string.media_viewer_clean_screen),
                             style = TextStyle(
-                                fontSize = 12.5.sp,
-                                color = Color.White.copy(alpha = 0.75f),
-                                fontFeatureSettings = TABULAR_NUMS,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            // 底部高对比信息栏（清屏时平滑淡出）
+            val currentItem = items.getOrNull(pagerState.currentPage)
+            AnimatedVisibility(
+                visible = !isCleanScreen && currentItem != null,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                if (currentItem != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Transparent,
+                                    0.35f to Color(0x88000000),
+                                    1.0f to Color(0xE0000000),
+                                ),
+                            )
+                            .navigationBarsPadding()
+                            .padding(horizontal = 22.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (currentItem.title.isNotBlank()) {
+                            Text(
+                                text = currentItem.title,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                        if (currentItem.subtitle.isNotBlank()) {
+                            Text(
+                                text = currentItem.subtitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.White.copy(alpha = 0.86f),
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.media_viewer_gesture_hint),
+                            style = TextStyle(
+                                fontSize = 11.sp,
+                                color = Color.White.copy(alpha = 0.62f),
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
                     }
@@ -247,7 +314,7 @@ private fun ZoomablePhotoPage(
 
     val bitmap by produceState<Bitmap?>(initialValue = null, item.file?.absolutePath, item.uri) {
         value = withContext(Dispatchers.IO) {
-            decodeHighResBitmap(context, item.file, item.uri)
+            decodeHighResBitmap(context, item.file, item.uri, maxLongSidePx = 2400)
         }
     }
 
@@ -266,11 +333,7 @@ private fun ZoomablePhotoPage(
                             onZoomStateChanged(true)
                         }
                     },
-                    onTap = {
-                        if (scale <= 1.05f) {
-                            onSingleTap()
-                        }
-                    },
+                    onTap = { onSingleTap() },
                 )
             }
             .pointerInput(item.id) {
@@ -284,7 +347,7 @@ private fun ZoomablePhotoPage(
                         val centroidSize = event.calculateCentroidSize(useCurrent = false)
                         val shouldHandleTransform = pointerCount >= 2 || scale > 1.02f || (zoomChange != 1f && centroidSize > 0f)
                         if (shouldHandleTransform) {
-                            val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
+                            val nextScale = (scale * zoomChange).coerceIn(1f, 4.5f)
                             scale = nextScale
                             if (nextScale <= 1.02f) {
                                 offset = Offset.Zero
@@ -313,6 +376,7 @@ private fun ZoomablePhotoPage(
                     bitmap = bitmap!!.asImageBitmap(),
                     contentDescription = item.title,
                     contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.High,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -327,7 +391,7 @@ private fun ZoomablePhotoPage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 12.dp)
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(22.dp))
                         .graphicsLayer {
@@ -341,7 +405,7 @@ private fun ZoomablePhotoPage(
                 }
             }
             else -> {
-                GalleryPhotoIcon(tint = Color.White.copy(alpha = 0.45f), size = 48.dp)
+                GalleryPhotoIcon(tint = Color.White.copy(alpha = 0.55f), size = 48.dp)
             }
         }
     }
@@ -383,37 +447,45 @@ private fun decodeHighResBitmap(
     context: Context,
     file: File?,
     uri: Uri?,
-    maxSidePx: Int = 1600,
+    maxLongSidePx: Int = 2400,
 ): Bitmap? = runCatching {
+    val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     if (file != null && file.exists()) {
         BitmapFactory.decodeFile(file.absolutePath, bounds)
     } else if (uri != null) {
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     } else {
         return null
     }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    // 精确按 2 的幂次降采样：确保解码后长边 >= maxLongSidePx（除非原图本身更小），彻底避免过度降采样变糊
+    val longSide = maxOf(bounds.outWidth, bounds.outHeight)
     var sample = 1
-    while ((bounds.outWidth / sample) > maxSidePx || (bounds.outHeight / sample) > maxSidePx) {
+    while ((longSide / (sample * 2)) >= maxLongSidePx) {
         sample *= 2
     }
-    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    val opts = BitmapFactory.Options().apply {
+        inSampleSize = sample.coerceAtLeast(1)
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
     val raw = if (file != null && file.exists()) {
         BitmapFactory.decodeFile(file.absolutePath, opts)
     } else {
-        context.contentResolver.openInputStream(uri!!)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        resolver.openInputStream(uri!!)?.use { BitmapFactory.decodeStream(it, null, opts) }
     } ?: return null
 
-    // 自动按 Exif 角度纠正竖拍照片方向
     val orientation = runCatching {
-        if (file != null && file.exists()) {
-            ExifInterface(file.absolutePath).getAttributeInt(
+        when {
+            file != null && file.exists() -> ExifInterface(file.absolutePath).getAttributeInt(
                 ExifInterface.TAG_ORIENTATION,
                 ExifInterface.ORIENTATION_NORMAL,
             )
-        } else {
-            ExifInterface.ORIENTATION_NORMAL
+            uri != null -> resolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            } ?: ExifInterface.ORIENTATION_NORMAL
+            else -> ExifInterface.ORIENTATION_NORMAL
         }
     }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 

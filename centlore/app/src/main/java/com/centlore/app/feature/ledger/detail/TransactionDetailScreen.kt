@@ -242,7 +242,7 @@ fun TransactionDetailScreen(
                             iconSize = 24.dp,
                         )
                         Text(
-                            text = tx.title,
+                            text = tx.categoryName.ifBlank { tx.title },
                             style = TextStyle(
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -286,9 +286,14 @@ fun TransactionDetailScreen(
                             modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
                             style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
                         )
+                        val categoryDisplay = if (tx.parentCategoryName.isNotBlank() && tx.parentCategoryName != tx.categoryName) {
+                            "${tx.parentCategoryName} · ${tx.categoryName}"
+                        } else {
+                            tx.categoryName
+                        }
                         val rows = listOf(
                             Triple(stringResource(R.string.tx_detail_field_account), tx.accountName, null as (() -> Unit)?),
-                            Triple(stringResource(R.string.tx_detail_field_category), "${tx.categoryName} · ${tx.statsGroup}", null),
+                            Triple(stringResource(R.string.tx_detail_field_category), categoryDisplay, null),
                             Triple(stringResource(R.string.tx_detail_field_event), uiState.eventName, { onOpenEvent(tx.eventId) }),
                             Triple(stringResource(R.string.tx_detail_field_time), "${tx.dateGroupLabel} ${tx.timeOrDateLabel}", null),
                             Triple(
@@ -336,8 +341,14 @@ fun TransactionDetailScreen(
                         }
                     }
 
-                    // 点单 / 购物拆账商品明细（表 5 transaction_items，支持支出账单事后补拆或编辑）
-                    if (uiState.items.isNotEmpty() || tx.kind == TransactionKind.EXPENSE) {
+                    // 仅「购物」大类（及其子类：超市日用/网购快递/京东/淘宝/拼多多）支持拆购物清单，其余大类保持单笔记录
+                    val isShoppingBill = tx.kind == TransactionKind.EXPENSE && (
+                        tx.categoryId == "cat_shopping" ||
+                            uiState.categories.firstOrNull { it.id == tx.categoryId }?.parentId == "cat_shopping" ||
+                            tx.parentCategoryName == "购物" ||
+                            tx.categoryName in setOf("购物", "超市日用", "网购快递", "京东", "淘宝", "拼多多")
+                        )
+                    if (uiState.items.isNotEmpty() || isShoppingBill) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(
                                 modifier = Modifier

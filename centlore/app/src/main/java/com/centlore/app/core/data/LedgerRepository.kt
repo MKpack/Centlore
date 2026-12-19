@@ -280,9 +280,10 @@ object LedgerRepository {
             combine(
                 coreRoomFlow,
                 dataContainer.userPreferencesRepository.observeUserProfile(),
+                _categories,
                 onboardingInputDrafts,
-            ) { room, profile, drafts ->
-                mapToUiSnapshot(room.accounts, room.events, room.transactions, room.allItems, profile, drafts)
+            ) { room, profile, allCats, drafts ->
+                mapToUiSnapshot(room.accounts, room.events, room.transactions, room.allItems, allCats, profile, drafts)
             }.collect { uiSnapshot ->
                 _snapshot.value = uiSnapshot
             }
@@ -734,17 +735,19 @@ object LedgerRepository {
         val title = note.trim().ifEmpty { resolvedCategoryName }
         val resolvedCategoryId = when {
             categoryId.isNotBlank() -> categoryId
-            kind == TransactionKind.INCOME -> "cat_salary"
-            categoryName == "餐饮" -> "cat_dining"
-            categoryName in setOf("交通", "通勤") -> "cat_transit"
-            categoryName == "购物" -> "cat_shopping"
-            categoryName == "娱乐" -> "cat_leisure"
-            categoryName == "居家" -> "cat_home"
-            categoryName == "医疗" -> "cat_medical"
-            categoryName == "人情" -> "cat_social"
-            categoryName == "运动" -> "cat_fitness"
-            categoryName == "数码" -> "cat_digital"
-            else -> "cat_dining"
+            else -> _categories.value.firstOrNull { !it.isArchived && it.name == categoryName }?.id ?: when {
+                kind == TransactionKind.INCOME -> "cat_salary"
+                categoryName == "餐饮" -> "cat_dining"
+                categoryName in setOf("交通", "通勤") -> "cat_transit"
+                categoryName == "购物" -> "cat_shopping"
+                categoryName == "娱乐" -> "cat_leisure"
+                categoryName == "居家" -> "cat_home"
+                categoryName == "医疗" -> "cat_medical"
+                categoryName == "人情" -> "cat_social"
+                categoryName == "运动" -> "cat_fitness"
+                categoryName == "数码" -> "cat_digital"
+                else -> "cat_dining"
+            }
         }
         val resolvedStatsGroup = statsGroup.ifBlank {
             when (kind) {
@@ -826,19 +829,27 @@ object LedgerRepository {
         events: List<LifeEventRecord>,
         transactions: List<TransactionRecord>,
         allItems: List<TransactionItemRecord>,
+        allCategories: List<CategoryRecord>,
         profile: UserProfileData,
         drafts: Map<String, String>,
     ): LedgerSnapshot {
         val eventNameById = events.associate { it.id to it.name }
         val defaultEventIds = events.filter { it.isDefault }.map { it.id }.toSet()
         val itemsByTx = allItems.groupBy { it.transactionId }
+        val categoryById = allCategories.associateBy { it.id }
 
         val uiTransactions = transactions.map { tx ->
+            val catRec = categoryById[tx.categoryId]
+            val parentCatName = catRec?.parentId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { pid -> categoryById[pid]?.name }
+                .orEmpty()
             Transaction(
                 id = tx.id,
                 title = tx.title,
                 kind = if (tx.kind == DomainTransactionKind.INCOME) TransactionKind.INCOME else TransactionKind.EXPENSE,
                 categoryName = tx.categoryName,
+                parentCategoryName = parentCatName,
                 statsGroup = tx.statsGroup,
                 glyph = runCatching { GlyphKind.valueOf(tx.glyphKey) }.getOrDefault(GlyphKind.COFFEE),
                 tone = runCatching { FlowerSemanticTone.valueOf(tx.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),

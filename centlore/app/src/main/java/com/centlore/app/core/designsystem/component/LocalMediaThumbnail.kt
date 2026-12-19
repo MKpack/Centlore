@@ -3,6 +3,8 @@ package com.centlore.app.core.designsystem.component
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.compose.foundation.Canvas
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -50,14 +53,14 @@ fun LocalMediaThumbnail(
     val cs = MaterialTheme.colorScheme
     val effectiveIsVideo = isVideo || (file != null && isVideoFilePath(file.name))
 
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, uri, file, effectiveIsVideo) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, uri, file?.absolutePath, effectiveIsVideo) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val bmp = when {
                     uri != null && effectiveIsVideo -> decodeVideoFrameFromUri(context, uri)
-                    uri != null -> decodeImageFromUri(context, uri, targetPx = 280)
+                    uri != null -> decodeThumbnailFromUri(context, uri, targetShortSidePx = 640)
                     file != null && file.exists() && effectiveIsVideo -> decodeVideoFrameFromFile(file)
-                    file != null && file.exists() -> decodeImageFromFile(file, targetPx = 280)
+                    file != null && file.exists() -> decodeThumbnailFromFile(file, targetShortSidePx = 640)
                     else -> null
                 }
                 bmp?.asImageBitmap()
@@ -83,6 +86,7 @@ fun LocalMediaThumbnail(
                 bitmap = loaded,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -116,37 +120,63 @@ fun LocalMediaThumbnail(
     }
 }
 
-private fun computeInSampleSize(width: Int, height: Int, targetPx: Int): Int {
+private fun computeThumbnailSampleSize(width: Int, height: Int, targetShortSidePx: Int): Int {
+    val shortSide = minOf(width, height)
     var sample = 1
-    if (width > targetPx || height > targetPx) {
-        val halfW = width / 2
-        val halfH = height / 2
-        while (halfW / sample >= targetPx && halfH / sample >= targetPx) {
-            sample *= 2
-        }
+    while ((shortSide / (sample * 2)) >= targetShortSidePx) {
+        sample *= 2
     }
     return sample.coerceAtLeast(1)
 }
 
-private fun decodeImageFromUri(context: Context, uri: Uri, targetPx: Int): Bitmap? {
+private fun applyExifRotation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val degrees = when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+    if (degrees == 0f) return bitmap
+    val matrix = Matrix().apply { postRotate(degrees) }
+    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    if (rotated !== bitmap) bitmap.recycle()
+    return rotated
+}
+
+private fun decodeThumbnailFromUri(context: Context, uri: Uri, targetShortSidePx: Int): Bitmap? {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val opts = BitmapFactory.Options().apply {
-        inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, targetPx)
+        inSampleSize = computeThumbnailSampleSize(bounds.outWidth, bounds.outHeight, targetShortSidePx)
+        inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    val raw = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
+    val orientation = runCatching {
+        resolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        } ?: ExifInterface.ORIENTATION_NORMAL
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    return applyExifRotation(raw, orientation)
 }
 
-private fun decodeImageFromFile(file: File, targetPx: Int): Bitmap? {
+private fun decodeThumbnailFromFile(file: File, targetShortSidePx: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val opts = BitmapFactory.Options().apply {
-        inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, targetPx)
+        inSampleSize = computeThumbnailSampleSize(bounds.outWidth, bounds.outHeight, targetShortSidePx)
+        inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    return BitmapFactory.decodeFile(file.absolutePath, opts)
+    val raw = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
+    val orientation = runCatching {
+        ExifInterface(file.absolutePath).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL,
+        )
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    return applyExifRotation(raw, orientation)
 }
 
 private fun decodeVideoFrameFromUri(context: Context, uri: Uri): Bitmap? {
