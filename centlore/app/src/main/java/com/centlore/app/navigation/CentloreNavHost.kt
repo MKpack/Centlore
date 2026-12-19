@@ -1,22 +1,40 @@
 package com.centlore.app.navigation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.MainTab
+import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
 import com.centlore.app.core.designsystem.theme.CentloreMotion
 import com.centlore.app.core.designsystem.theme.LocalNavAnimatedVisibilityScope
 import com.centlore.app.core.designsystem.theme.LocalSharedTransitionScope
+import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.event.detail.EventDetailRoute
 import com.centlore.app.feature.home.HomeRoute
 import com.centlore.app.feature.ledger.LedgerRoute
@@ -84,9 +102,31 @@ fun CentloreNavHost(
         }
     }
 
+    val effectiveRoute = currentRoute.ifEmpty { hostStartDestination }
+    val activeMainTab = when (effectiveRoute) {
+        CentloreDestinations.HOME,
+        CentloreDestinations.HOME_EVENT_VIEW,
+        CentloreDestinations.HOME_QUICK_MENU,
+        -> MainTab.HOME
+        CentloreDestinations.LEDGER -> MainTab.LEDGER
+        CentloreDestinations.STATISTICS -> MainTab.STATS
+        CentloreDestinations.MEMORIES,
+        CentloreDestinations.MEMORIES_TIMELINE,
+        -> MainTab.MEMORIES
+        else -> null
+    }
+    var activeHomeScopeEventId by remember { mutableStateOf<String?>(null) }
+    var showQuickMenu by remember { mutableStateOf(startDestination == CentloreDestinations.HOME_QUICK_MENU) }
+
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            NavHost(
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (showQuickMenu) Modifier.blur(14.dp) else Modifier),
+                ) {
+                    NavHost(
                 navController = navController,
                 startDestination = hostStartDestination,
                 enterTransition = {
@@ -182,6 +222,8 @@ fun CentloreNavHost(
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
                             onAvatarClick = ::openProfileAccounts,
+                            onScopeEventChanged = { activeHomeScopeEventId = it },
+                            showBottomBar = false,
                         )
                     }
                 }
@@ -194,6 +236,8 @@ fun CentloreNavHost(
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
                             onAvatarClick = ::openProfileAccounts,
                             initialEventScopeId = "ev_nanjing",
+                            onScopeEventChanged = { activeHomeScopeEventId = it },
+                            showBottomBar = false,
                         )
                     }
                 }
@@ -205,7 +249,9 @@ fun CentloreNavHost(
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
                             onAvatarClick = ::openProfileAccounts,
-                            initialShowQuickMenu = true,
+                            initialShowQuickMenu = false,
+                            onScopeEventChanged = { activeHomeScopeEventId = it },
+                            showBottomBar = false,
                         )
                     }
                 }
@@ -217,6 +263,7 @@ fun CentloreNavHost(
                             onAddTransactionClick = { navController.navigate(CentloreDestinations.addTransaction()) },
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
                             onAvatarClick = ::openProfileAccounts,
+                            showBottomBar = false,
                         )
                     }
                 }
@@ -227,6 +274,7 @@ fun CentloreNavHost(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { navController.navigate(CentloreDestinations.addTransaction()) },
                             onAvatarClick = ::openProfileAccounts,
+                            showBottomBar = false,
                         )
                     }
                 }
@@ -239,6 +287,7 @@ fun CentloreNavHost(
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
                             onAvatarClick = ::openProfileAccounts,
                             initialMode = MemoriesMode.BY_EVENT,
+                            showBottomBar = false,
                         )
                     }
                 }
@@ -251,6 +300,7 @@ fun CentloreNavHost(
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
                             onAvatarClick = ::openProfileAccounts,
                             initialMode = MemoriesMode.BY_TIMELINE,
+                            showBottomBar = false,
                         )
                     }
                 }
@@ -340,6 +390,67 @@ fun CentloreNavHost(
                     InitialBalanceStandaloneRoute(
                         onBack = { navController.popBackStack() },
                         onSaved = { navController.popBackStack() },
+                    )
+                }
+            }
+
+            // 单一常驻悬浮底部栏：4 个主 Tab 切换期间永不卸载、永不触发重复 sharedBounds 导致右侧 + 按钮抖动/变形
+            AnimatedVisibility(
+                visible = activeMainTab != null,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(140)),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                var displayedTab by remember { mutableStateOf(activeMainTab ?: MainTab.HOME) }
+                if (activeMainTab != null) {
+                    displayedTab = activeMainTab
+                }
+                CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                    CentloreBottomBar(
+                        currentTab = displayedTab,
+                        onSelectTab = ::switchMainTab,
+                        onAddClick = {
+                            val eventId = if (displayedTab == MainTab.HOME) activeHomeScopeEventId else null
+                            navController.navigate(CentloreDestinations.addTransaction(eventId))
+                        },
+                        onAddLongPress = { showQuickMenu = true },
+                    )
+                }
+            }
+                }
+
+                AnimatedVisibility(
+                    visible = showQuickMenu,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    val snap by LedgerRepository.snapshot.collectAsState()
+                    QuickRecordFabMenuOverlay(
+                        templates = snap.quickTemplates,
+                        onSelectTemplate = { tpl ->
+                            val targetEventId = if (activeMainTab == MainTab.HOME) {
+                                activeHomeScopeEventId ?: "ev_default"
+                            } else {
+                                "ev_default"
+                            }
+                            LedgerRepository.addTransaction(
+                                kind = TransactionKind.EXPENSE,
+                                amountCents = tpl.amountCents,
+                                categoryName = tpl.categoryName,
+                                glyph = tpl.glyph,
+                                tone = tpl.tone,
+                                accountName = tpl.accountName,
+                                eventId = targetEventId,
+                                note = tpl.title,
+                            )
+                            showQuickMenu = false
+                        },
+                        onOpenFullRecord = {
+                            showQuickMenu = false
+                            val eventId = if (activeMainTab == MainTab.HOME) activeHomeScopeEventId else null
+                            navController.navigate(CentloreDestinations.addTransaction(eventId))
+                        },
+                        onDismiss = { showQuickMenu = false },
                     )
                 }
             }

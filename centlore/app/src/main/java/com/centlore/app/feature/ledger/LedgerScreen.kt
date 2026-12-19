@@ -65,6 +65,7 @@ fun LedgerRoute(
     onAddTransactionClick: () -> Unit,
     onEventClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
+    showBottomBar: Boolean = true,
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -80,6 +81,7 @@ fun LedgerRoute(
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
         onAvatarClick = onAvatarClick,
+        showBottomBar = showBottomBar,
     )
 
     pendingDeleteTx?.let { tx ->
@@ -105,6 +107,7 @@ fun LedgerScreen(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
+    showBottomBar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     var searchOpen by remember { mutableStateOf(false) }
@@ -260,12 +263,14 @@ fun LedgerScreen(
                 }
             }
 
-            CentloreBottomBar(
-                currentTab = MainTab.LEDGER,
-                onSelectTab = onSelectTab,
-                onAddClick = onAddTransactionClick,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            if (showBottomBar) {
+                CentloreBottomBar(
+                    currentTab = MainTab.LEDGER,
+                    onSelectTab = onSelectTab,
+                    onAddClick = onAddTransactionClick,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

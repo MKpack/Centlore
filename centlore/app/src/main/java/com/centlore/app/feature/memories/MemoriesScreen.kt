@@ -86,6 +86,7 @@ fun MemoriesRoute(
     onEventClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
     initialMode: MemoriesMode = MemoriesMode.BY_EVENT,
+    showBottomBar: Boolean = true,
     viewModel: MemoriesViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -106,6 +107,7 @@ fun MemoriesRoute(
         onAddTransactionClick = onAddTransactionClick,
         onEventClick = onEventClick,
         onAvatarClick = onAvatarClick,
+        showBottomBar = showBottomBar,
     )
 
     if (showCreateDialog) {
@@ -152,6 +154,7 @@ fun MemoriesScreen(
     onAddTransactionClick: () -> Unit,
     onEventClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
+    showBottomBar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     CentloreCanvas {
@@ -267,12 +270,14 @@ fun MemoriesScreen(
                 }
             }
 
-            CentloreBottomBar(
-                currentTab = MainTab.MEMORIES,
-                onSelectTab = onSelectTab,
-                onAddClick = onAddTransactionClick,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            if (showBottomBar) {
+                CentloreBottomBar(
+                    currentTab = MainTab.MEMORIES,
+                    onSelectTab = onSelectTab,
+                    onAddClick = onAddTransactionClick,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

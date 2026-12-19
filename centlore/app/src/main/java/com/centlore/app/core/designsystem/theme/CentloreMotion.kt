@@ -147,7 +147,7 @@ fun Modifier.centloreSharedRecordFab(): Modifier {
             sharedContentState = rememberSharedContentState(key = "record_fab_container_transform"),
             animatedVisibilityScope = visibilityScope,
             boundsTransform = { _, _ -> CentloreMotion.spatialSpring() },
-            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(24.dp)),
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(20.dp)),
         )
     }
 }

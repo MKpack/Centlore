@@ -60,6 +60,7 @@ fun StatisticsRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
+    showBottomBar: Boolean = true,
     viewModel: StatisticsViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -71,6 +72,7 @@ fun StatisticsRoute(
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
         onAvatarClick = onAvatarClick,
+        showBottomBar = showBottomBar,
     )
 }
 
@@ -84,6 +86,7 @@ fun StatisticsScreen(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
+    showBottomBar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     CentloreCanvas {
@@ -404,12 +407,14 @@ fun StatisticsScreen(
                 Spacer(Modifier.height(110.dp))
             }
 
-            CentloreBottomBar(
-                currentTab = MainTab.STATS,
-                onSelectTab = onSelectTab,
-                onAddClick = onAddTransactionClick,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            if (showBottomBar) {
+                CentloreBottomBar(
+                    currentTab = MainTab.STATS,
+                    onSelectTab = onSelectTab,
+                    onAddClick = onAddTransactionClick,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

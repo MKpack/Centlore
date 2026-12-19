@@ -77,6 +77,8 @@ fun HomeRoute(
     onAvatarClick: () -> Unit,
     initialEventScopeId: String? = null,
     initialShowQuickMenu: Boolean = false,
+    onScopeEventChanged: (String?) -> Unit = {},
+    showBottomBar: Boolean = true,
     viewModel: HomeViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -88,10 +90,14 @@ fun HomeRoute(
             viewModel.selectScopeEvent(initialEventScopeId)
         }
     }
+    androidx.compose.runtime.LaunchedEffect(uiState.selectedScopeEventId) {
+        onScopeEventChanged(uiState.selectedScopeEventId)
+    }
 
     HomeScreen(
         uiState = uiState,
         showQuickMenu = showQuickMenu,
+        showBottomBar = showBottomBar,
         onToggleMask = viewModel::toggleAmountMask,
         onOpenScopeSheet = { showEventSelector = true },
         onExitEventScope = { viewModel.selectScopeEvent(null) },
@@ -141,6 +147,7 @@ fun HomeScreen(
     onEventClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showBottomBar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = LocalCentloreSemanticPalettes.current.isDark
@@ -408,13 +415,15 @@ fun HomeScreen(
             }
         }
 
-        CentloreBottomBar(
-            currentTab = MainTab.HOME,
-            onSelectTab = onSelectTab,
-            onAddClick = onAddTransactionClick,
-            onAddLongPress = onOpenQuickMenu,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        if (showBottomBar) {
+            CentloreBottomBar(
+                currentTab = MainTab.HOME,
+                onSelectTab = onSelectTab,
+                onAddClick = onAddTransactionClick,
+                onAddLongPress = onOpenQuickMenu,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
         }
 
         AnimatedVisibility(
