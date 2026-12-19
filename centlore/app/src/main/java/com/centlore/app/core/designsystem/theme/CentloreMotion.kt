@@ -102,16 +102,46 @@ object CentloreMotion {
     fun pushPopExit(): ExitTransition =
         slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it }
 
-    // 09 记一笔全屏面板：纯实体自底向上弹出 / 向下收起（底层主页保持 100% 实底，杜绝返回白屏）
+    // 09 记一笔全屏抽屉面板（M3 Expressive 层叠景深卡片动效）：
+    // - 打开：记账面板按 EmphasizedDecelerate (0.05, 0.7, 0.1, 1.0) 从底部轻盈浮起并微张 (0.96 -> 1.0)，
+    //         底层主页同步微缩退后至 0.94x 形成立体层叠景深（保持高不透明度 over 深色底托，绝不白屏）
+    // - 关闭：记账面板按 EmphasizedAccelerate (0.3, 0.0, 0.8, 0.15) 顺滑收落，底层主页回弹复位至 1.0x
+    private val EmphasizedDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+    private val EmphasizedAccelerate = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
+
     fun recordSheetEnter(): EnterTransition =
-        slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it }
+        slideInVertically(tween(380, easing = EmphasizedDecelerate)) { (it * 92) / 100 } +
+            scaleIn(
+                animationSpec = tween(380, easing = EmphasizedDecelerate),
+                initialScale = 0.965f,
+            ) +
+            fadeIn(tween(150))
 
     fun recordSheetExit(): ExitTransition =
-        slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it }
+        slideOutVertically(tween(260, easing = EmphasizedAccelerate)) { it } +
+            scaleOut(
+                animationSpec = tween(260, easing = EmphasizedAccelerate),
+                targetScale = 0.975f,
+            ) +
+            fadeOut(tween(180, delayMillis = 80))
 
-    fun recordSheetUnderlyingExit(): ExitTransition = ExitTransition.None
+    fun recordSheetUnderlyingExit(): ExitTransition =
+        scaleOut(
+            animationSpec = tween(380, easing = EmphasizedDecelerate),
+            targetScale = 0.94f,
+        ) + fadeOut(
+            animationSpec = tween(380, easing = EmphasizedDecelerate),
+            targetAlpha = 0.84f,
+        )
 
-    fun recordSheetUnderlyingPopEnter(): EnterTransition = EnterTransition.None
+    fun recordSheetUnderlyingPopEnter(): EnterTransition =
+        scaleIn(
+            animationSpec = tween(320, easing = EmphasizedDecelerate),
+            initialScale = 0.94f,
+        ) + fadeIn(
+            animationSpec = tween(320, easing = EmphasizedDecelerate),
+            initialAlpha = 0.84f,
+        )
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

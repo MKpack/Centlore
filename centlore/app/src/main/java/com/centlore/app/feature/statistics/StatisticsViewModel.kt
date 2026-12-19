@@ -196,17 +196,20 @@ class StatisticsViewModel(
     ): List<CategoryRankSliceUi> {
         val presetOrder = if (kind == StatsKindTab.EXPENSE) {
             listOf(
-                Triple("餐饮美食", GlyphKind.COFFEE, FlowerSemanticTone.DINING),
+                Triple("餐饮美食", GlyphKind.DINING_BOWL, FlowerSemanticTone.DINING),
                 Triple("日常购物", GlyphKind.SHOPPING_BAG, FlowerSemanticTone.SHOPPING_AMBER),
                 Triple("交通出行", GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
                 Triple("居住生活", GlyphKind.HOUSE_HOME, FlowerSemanticTone.PRIMARY_CONTAINER),
+                Triple("休闲玩乐", GlyphKind.GAMEPAD_PLAY, FlowerSemanticTone.SALAD_WECHAT),
+                Triple("运动健康", GlyphKind.FITNESS_DUMBBELL, FlowerSemanticTone.FITNESS_BANK),
+                Triple("人情往来", GlyphKind.GIFT_SOCIAL, FlowerSemanticTone.DINING),
             )
         } else {
             listOf(
                 Triple("工资收入", GlyphKind.DOLLAR_INCOME, FlowerSemanticTone.PRIMARY_CONTAINER),
-                Triple("奖金补贴", GlyphKind.GIFT_SOCIAL, FlowerSemanticTone.SHOPPING_AMBER),
-                Triple("理财收益", GlyphKind.SPARKLE_STAR, FlowerSemanticTone.SALAD_WECHAT),
-                Triple("其他收入", GlyphKind.MORE_DOTS, FlowerSemanticTone.TRANSIT),
+                Triple("理财收益", GlyphKind.TREND_INVEST, FlowerSemanticTone.TRANSIT),
+                Triple("兼职副业", GlyphKind.BRIEFCASE_WORK, FlowerSemanticTone.SALAD_WECHAT),
+                Triple("报销退款", GlyphKind.RECEIPT_CHECK, FlowerSemanticTone.DINING),
             )
         }
 

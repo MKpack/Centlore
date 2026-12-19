@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 锯齿底边报销票据单 -->
+    <path
+        android:pathData="M5.4,3.6 H18.6 V20.4 L16.4,18.8 L14.2,20.4 L12.0,18.8 L9.8,20.4 L7.6,18.8 L5.4,20.4 Z"
+        android:strokeWidth="2.05"
+        android:strokeColor="#FF000000"
+        android:strokeLineJoin="round" />
+    <!-- 居中利落对勾 -->
+    <path
+        android:pathData="M9.0,11.6 L11.2,13.8 L15.4,9.4"
+        android:strokeWidth="2.1"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

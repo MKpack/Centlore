@@ -21,6 +21,16 @@ enum class FlowerSemanticTone {
 }
 
 enum class GlyphKind {
+    DINING_BOWL,
+    DRINK_CUP,
+    FRUIT_SNACK,
+    APPAREL_SHIRT,
+    GAMEPAD_PLAY,
+    TROPHY_BONUS,
+    TREND_INVEST,
+    BRIEFCASE_WORK,
+    RECEIPT_CHECK,
+    REDPACKET_ENVELOPE,
     COFFEE,
     TRANSIT,
     SALAD_BASKET,

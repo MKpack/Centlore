@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 微梯形立体手提袋身 -->
+    <path
+        android:pathData="M5.6,7.8 H18.4 L19.6,18.8 C19.7,20.0 18.8,21 17.6,21 H6.4 C5.2,21 4.3,20.0 4.4,18.8 L5.6,7.8 Z"
+        android:strokeWidth="2.05"
+        android:strokeColor="#FF000000"
+        android:strokeLineJoin="round" />
+    <!-- 圆润提手弧线 -->
+    <path
+        android:pathData="M8.8,10.2 V6.6 C8.8,4.8 10.2,3.4 12,3.4 C13.8,3.4 15.2,4.8 15.2,6.6 V10.2"
+        android:strokeWidth="2.05"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+</vector>

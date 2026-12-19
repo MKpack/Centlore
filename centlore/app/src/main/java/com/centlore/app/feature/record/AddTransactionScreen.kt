@@ -5,6 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,9 +41,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -56,8 +61,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -72,11 +80,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
-import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.CloseCrossIcon
@@ -84,6 +93,7 @@ import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.GalleryPhotoIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
+import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.component.dialog.AccountPickerBottomSheet
 import com.centlore.app.core.designsystem.component.dialog.SelectEventBottomSheet
@@ -103,15 +113,21 @@ import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
 fun AddTransactionRoute(
     preselectedEventId: String?,
     onClose: () -> Unit,
-    viewModel: AddTransactionViewModel = viewModel(),
 ) {
+    val factory = remember(preselectedEventId) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                AddTransactionViewModel(initialEventId = preselectedEventId) as T
+        }
+    }
+    val viewModel: AddTransactionViewModel = viewModel(
+        key = "add_tx_${preselectedEventId.orEmpty()}",
+        factory = factory,
+    )
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsState()
-
-    LaunchedEffect(preselectedEventId) {
-        viewModel.bindPreselectedEvent(preselectedEventId)
-    }
 
     val mediaPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(AddTransactionViewModel.MAX_MEDIA_COUNT),
@@ -175,6 +191,7 @@ fun AddTransactionScreen(
     onSubmit: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val currencySymbol = SupportedCurrencyOptions.firstOrNull { it.code == uiState.currencyCode }?.symbol ?: "¥"
@@ -182,22 +199,91 @@ fun AddTransactionScreen(
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountPickerMode by remember { mutableStateOf<AccountPickerTarget?>(null) }
 
-    CentloreCanvas {
+    // 交互式下拉手势跟手收起面板
+    var rawDragOffsetY by remember { mutableFloatStateOf(0f) }
+    var isDraggingSheet by remember { mutableStateOf(false) }
+    val animatedOffsetY by animateFloatAsState(
+        targetValue = rawDragOffsetY,
+        animationSpec = if (isDraggingSheet) {
+            spring(stiffness = Spring.StiffnessHigh)
+        } else {
+            spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium)
+        },
+        label = "record_sheet_drag_y",
+    )
+    val dismissThresholdPx = with(density) { 104.dp.toPx() }
+    val backdropAlpha = (0.28f * (1f - (animatedOffsetY / (dismissThresholdPx * 3f)).coerceIn(0f, 1f)))
+
+    val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = backdropAlpha))
+            .centloreClearFocusOnTap(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .padding(top = 6.dp)
+                .graphicsLayer {
+                    translationY = animatedOffsetY
+                }
+                .shadow(
+                    elevation = 20.dp,
+                    shape = sheetShape,
+                    ambientColor = Color.Black.copy(alpha = 0.22f),
+                    spotColor = Color.Black.copy(alpha = 0.28f),
+                )
+                .clip(sheetShape)
+                .background(cs.surface)
                 .centloreImeAwareBottomPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            // 1. 顶栏
-            Row(
+            // 顶部可下拉收起的圆润手柄与顶栏区域
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = { isDraggingSheet = true },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                rawDragOffsetY = (rawDragOffsetY + dragAmount).coerceAtLeast(0f)
+                            },
+                            onDragEnd = {
+                                isDraggingSheet = false
+                                if (rawDragOffsetY >= dismissThresholdPx) {
+                                    onClose()
+                                } else {
+                                    rawDragOffsetY = 0f
+                                }
+                            },
+                            onDragCancel = {
+                                isDraggingSheet = false
+                                rawDragOffsetY = 0f
+                            },
+                        )
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 6.dp)
+                        .size(width = 38.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(cs.outlineVariant.copy(alpha = 0.85f)),
+                )
+
+                // 1. 顶栏
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                 CircleIconButton(onClick = onClose, contentDescription = stringResource(R.string.common_close)) {
                     CloseCrossIcon(tint = cs.onSurface, size = 18.dp)
                 }
@@ -268,6 +354,7 @@ fun AddTransactionScreen(
                         ),
                     )
                     ChevronDownSmallIcon(tint = cs.onPrimaryContainer, size = 14.dp)
+                }
                 }
             }
 
@@ -582,14 +669,32 @@ fun AddTransactionScreen(
                             }
                         }
 
-                        // 按需滑出的二级细项 / 品牌贴纸行（仅当当前一级大类下存在细项时展开）
+                        // 按需滑出的二级细项 / 品牌贴纸行（缓存最近一次非空列表，彻底消除收起与首次打开时的高度抖动）
                         val activeParent = uiState.selectedCategory
+                        val hasSubItems = activeParent != null && uiState.subCategories.isNotEmpty()
+                        var cachedSubGroup by remember {
+                            mutableStateOf(
+                                if (activeParent != null && uiState.subCategories.isNotEmpty()) {
+                                    activeParent.name to uiState.subCategories
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                        if (activeParent != null && uiState.subCategories.isNotEmpty()) {
+                            cachedSubGroup = activeParent.name to uiState.subCategories
+                        }
+
                         AnimatedVisibility(
-                            visible = activeParent != null && uiState.subCategories.isNotEmpty(),
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut(),
+                            visible = hasSubItems,
+                            enter = expandVertically(
+                                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
+                            ) + fadeIn(),
+                            exit = shrinkVertically(
+                                animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
+                            ) + fadeOut(),
                         ) {
-                            activeParent?.let { parent ->
+                            cachedSubGroup?.let { (parentName, subItems) ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -600,7 +705,7 @@ fun AddTransactionScreen(
                                     verticalArrangement = Arrangement.spacedBy(9.dp),
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.record_sub_bar_title_format, parent.name),
+                                        text = stringResource(R.string.record_sub_bar_title_format, parentName),
                                         style = TextStyle(
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
@@ -611,15 +716,17 @@ fun AddTransactionScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .height(44.dp)
                                             .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        uiState.subCategories.forEach { sub ->
+                                        subItems.forEach { sub ->
                                             val subSelected = sub.id == uiState.selectedSubCategoryId
                                             val chipShape = RoundedCornerShape(18.dp)
                                             Row(
                                                 modifier = Modifier
+                                                    .height(44.dp)
                                                     .clip(chipShape)
                                                     .background(
                                                         if (subSelected) cs.primaryContainer else cs.surface,
@@ -638,7 +745,7 @@ fun AddTransactionScreen(
                                                             onToggleSubCategory(sub.id)
                                                         },
                                                     )
-                                                    .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                                                    .padding(start = 6.dp, end = 12.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                                             ) {
@@ -647,8 +754,8 @@ fun AddTransactionScreen(
                                                     tone = sub.tone,
                                                     stickerKind = sub.stickerKind,
                                                     stickerValue = sub.stickerValue,
-                                                    size = 34.dp,
-                                                    iconSize = 16.dp,
+                                                    size = 32.dp,
+                                                    iconSize = 15.dp,
                                                     selected = subSelected,
                                                 )
                                                 Text(

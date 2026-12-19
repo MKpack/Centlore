@@ -29,4 +29,17 @@ internal interface CategoryDao {
 
     @Query("UPDATE categories SET isArchived = :archived WHERE id = :categoryId")
     suspend fun setArchived(categoryId: String, archived: Boolean)
+
+    @Query(
+        "UPDATE categories SET name = :name, statsGroup = :statsGroup, glyphKey = :glyphKey, toneKey = :toneKey, sortOrder = :sortOrder " +
+            "WHERE id = :id AND isPreset = 1",
+    )
+    suspend fun syncPresetLevel1Meta(
+        id: String,
+        name: String,
+        statsGroup: String,
+        glyphKey: String,
+        toneKey: String,
+        sortOrder: Int,
+    )
 }

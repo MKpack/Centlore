@@ -187,13 +187,29 @@ internal class RoomLedgerDataRepository(
                 eventDao.upsertAll(InitialLedgerSeedData.events())
             }
             val existingCategoryIds = categoryDao.getAllIds().toSet()
-            val missingCategories = InitialLedgerSeedData.categories().filterNot { it.id in existingCategoryIds }
+            val seedCategories = InitialLedgerSeedData.categories()
+            val missingCategories = seedCategories.filterNot { it.id in existingCategoryIds }
             if (missingCategories.isNotEmpty()) {
                 categoryDao.upsertAll(missingCategories)
             }
-            // 移除旧版占位「更多」分类，改用内联「+ 自定义」入口
-            if ("cat_other" in existingCategoryIds) {
-                categoryDao.setArchived("cat_other", archived = true)
+            // 原地无损升级既有预置一级大类的图标与名称（不触发 SQLite REPLACE 外键级联，也不覆盖用户对细项贴纸的编辑/删除状态）
+            seedCategories
+                .filter { it.parentId == null && it.id in existingCategoryIds }
+                .forEach { preset ->
+                    categoryDao.syncPresetLevel1Meta(
+                        id = preset.id,
+                        name = preset.name,
+                        statsGroup = preset.statsGroup,
+                        glyphKey = preset.glyphKey,
+                        toneKey = preset.toneKey,
+                        sortOrder = preset.sortOrder,
+                    )
+                }
+            // 归档移除非日常必需或与「生活事件」语义重叠的旧预置项（旅行/休闲/更多）
+            listOf("cat_other", "cat_travel", "cat_hobby").forEach { deprecatedId ->
+                if (deprecatedId in existingCategoryIds) {
+                    categoryDao.setArchived(deprecatedId, archived = true)
+                }
             }
             if (txDao.count() < 20) {
                 txDao.insertAll(InitialLedgerSeedData.transactions())

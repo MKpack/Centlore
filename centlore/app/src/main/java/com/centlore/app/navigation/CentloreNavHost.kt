@@ -128,7 +128,7 @@ fun CentloreNavHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             ) {
                 NavHost(
                     navController = navController,

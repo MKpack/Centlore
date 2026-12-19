@@ -97,15 +97,20 @@ private data class RecordFormMeta(
 )
 
 class AddTransactionViewModel(
+    initialEventId: String? = null,
     private val repository: LedgerRepository = LedgerRepository,
 ) : ViewModel() {
+
+    private val sanitizedInitialEventId = initialEventId
+        ?.takeIf { it.isNotBlank() && it != "{eventId}" }
+        ?: "ev_default"
 
     private val kind = MutableStateFlow(TransactionKind.EXPENSE)
     private val selectedCategoryId = MutableStateFlow("")
     private val selectedSubCategoryId = MutableStateFlow<String?>(null)
     private val selectedAccountId = MutableStateFlow<String?>(null)
     private val selectedToAccountId = MutableStateFlow<String?>(null)
-    private val selectedEventId = MutableStateFlow("ev_default")
+    private val selectedEventId = MutableStateFlow(sanitizedInitialEventId)
     private val pickedMedia = MutableStateFlow<List<PickedMediaItem>>(emptyList())
     private val validationErrorRes = MutableStateFlow<Int?>(null)
     private val isSaving = MutableStateFlow(false)
@@ -139,13 +144,13 @@ class AddTransactionViewModel(
         )
     }
 
-    val uiState: StateFlow<AddTransactionUiState> = combine(
-        repository.snapshot,
-        repository.categories,
-        repository.currencyCode,
-        kind,
-        formMetaFlow,
-    ) { snap, allCategories, currCode, k, meta ->
+    private fun composeUiState(
+        snap: com.centlore.app.core.data.LedgerSnapshot,
+        allCategories: List<com.centlore.domain.model.CategoryRecord>,
+        currCode: String,
+        k: TransactionKind,
+        meta: RecordFormMeta,
+    ): AddTransactionUiState {
         val evOptions = snap.resolvedEvents.map { RecordEventOption(it.id, it.name) }
         val resolvedEv = evOptions.firstOrNull { it.id == meta.selectedEventId } ?: evOptions.firstOrNull()
 
@@ -187,7 +192,7 @@ class AddTransactionViewModel(
             ?: accounts.firstOrNull { it.id != resolvedFromId }?.id
             ?: accounts.firstOrNull()?.id
 
-        AddTransactionUiState(
+        return AddTransactionUiState(
             kind = k,
             currencyCode = currCode,
             timeText = currentTimeText,
@@ -205,10 +210,36 @@ class AddTransactionViewModel(
             validationErrorRes = meta.validationErrorRes,
             isSaving = meta.isSaving,
         )
+    }
+
+    val uiState: StateFlow<AddTransactionUiState> = combine(
+        repository.snapshot,
+        repository.categories,
+        repository.currencyCode,
+        kind,
+        formMetaFlow,
+    ) { snap, allCategories, currCode, k, meta ->
+        composeUiState(snap, allCategories, currCode, k, meta)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = AddTransactionUiState(),
+        // 首帧同步注入内存中已就绪的分类、细项贴纸与账户数据，彻底消除打开时的二次布局跳变/抖动
+        initialValue = composeUiState(
+            snap = repository.snapshot.value,
+            allCategories = repository.categories.value,
+            currCode = repository.currencyCode.value,
+            k = kind.value,
+            meta = RecordFormMeta(
+                selectedCategoryId = selectedCategoryId.value,
+                selectedSubCategoryId = selectedSubCategoryId.value,
+                selectedAccountId = selectedAccountId.value,
+                selectedToAccountId = selectedToAccountId.value,
+                selectedEventId = selectedEventId.value,
+                pickedMedia = emptyList(),
+                validationErrorRes = null,
+                isSaving = false,
+            ),
+        ),
     )
 
     fun bindPreselectedEvent(eventId: String?) {

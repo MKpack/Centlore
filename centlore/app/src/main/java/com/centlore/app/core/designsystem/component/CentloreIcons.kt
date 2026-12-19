@@ -155,6 +155,24 @@ fun CentloreGlyph(
 ) {
     // 1. 将官方矢量品牌 SVG 转为统一 M3 Expressive 单色染色 Icon（保留精准官方轮廓，融入语义粉彩花盘与暗黑/多主题体系）
     val vectorDrawableRes = when (glyph) {
+        GlyphKind.DINING_BOWL -> R.drawable.ic_cat_dining
+        GlyphKind.DRINK_CUP -> R.drawable.ic_cat_drink
+        GlyphKind.FRUIT_SNACK -> R.drawable.ic_cat_snack
+        GlyphKind.TRANSIT -> R.drawable.ic_cat_transit
+        GlyphKind.SHOPPING_BAG -> R.drawable.ic_cat_shopping
+        GlyphKind.APPAREL_SHIRT -> R.drawable.ic_cat_apparel
+        GlyphKind.GAMEPAD_PLAY -> R.drawable.ic_cat_leisure
+        GlyphKind.FITNESS_DUMBBELL -> R.drawable.ic_cat_fitness
+        GlyphKind.HOUSE_HOME -> R.drawable.ic_cat_home
+        GlyphKind.MONITOR_PC -> R.drawable.ic_cat_digital
+        GlyphKind.HEART_MEDICAL -> R.drawable.ic_cat_medical
+        GlyphKind.GIFT_SOCIAL -> R.drawable.ic_cat_social
+        GlyphKind.DOLLAR_INCOME -> R.drawable.ic_cat_salary
+        GlyphKind.TROPHY_BONUS -> R.drawable.ic_cat_bonus
+        GlyphKind.TREND_INVEST -> R.drawable.ic_cat_invest
+        GlyphKind.BRIEFCASE_WORK -> R.drawable.ic_cat_side
+        GlyphKind.RECEIPT_CHECK -> R.drawable.ic_cat_reimburse
+        GlyphKind.REDPACKET_ENVELOPE -> R.drawable.ic_cat_redpacket
         GlyphKind.WECHAT_BUBBLE -> R.drawable.ic_pay_wechat
         GlyphKind.ALIPAY_CARD -> R.drawable.ic_pay_alipay
         GlyphKind.BANK_CMB -> R.drawable.ic_bank_cmb
@@ -403,6 +421,16 @@ fun CentloreGlyph(
                 drawLine(tint, Offset(3.5f * u, 20f * u), Offset(20.5f * u, 20f * u), sw, StrokeCap.Round)
             }
 
+            GlyphKind.DINING_BOWL,
+            GlyphKind.DRINK_CUP,
+            GlyphKind.FRUIT_SNACK,
+            GlyphKind.APPAREL_SHIRT,
+            GlyphKind.GAMEPAD_PLAY,
+            GlyphKind.TROPHY_BONUS,
+            GlyphKind.TREND_INVEST,
+            GlyphKind.BRIEFCASE_WORK,
+            GlyphKind.RECEIPT_CHECK,
+            GlyphKind.REDPACKET_ENVELOPE,
             GlyphKind.WECHAT_BUBBLE,
             GlyphKind.ALIPAY_CARD,
             GlyphKind.DEBIT_CARD,

@@ -59,6 +59,8 @@ val BuiltInBrandStickers: List<BrandStickerPreset> = listOf(
     BrandStickerPreset("sticker_hotpot", "火锅", FlowerSemanticTone.FITNESS_BANK),
     BrandStickerPreset("sticker_burger", "汉堡", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_salad", "轻食", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_fruit_bowl", "鲜果", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_bakery", "甜点", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_subway", "地铁", FlowerSemanticTone.TRANSIT),
     BrandStickerPreset("sticker_taxi", "打车", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_bike", "单车", FlowerSemanticTone.SALAD_WECHAT),
@@ -618,6 +620,45 @@ fun CentloreBrandStickerArt(
                 // 彩色动作键
                 drawCircle(Color(0xFFFACC15), 1.6f * u, Offset(20.2f * u, 14.8f * u))
                 drawCircle(Color(0xFF34D399), 1.6f * u, Offset(23.2f * u, 17.8f * u))
+            }
+
+            // 鲜果切盘：清甜西瓜瓣 + 阳光橙片 + 蓝莓果粒
+            "sticker_fruit_bowl" -> {
+                // 翠绿西瓜外皮弧
+                drawArc(Color(0xFF16A34A), 15f, 150f, true, Offset(4.6f * u, 6.6f * u), Size(22.8f * u, 21.0f * u))
+                // 鲜红西瓜瓤
+                drawArc(Color(0xFFEF4444), 18f, 144f, true, Offset(6.4f * u, 8.2f * u), Size(19.2f * u, 17.6f * u))
+                // 西瓜籽
+                drawCircle(Color(0xFF1E293B), 0.9f * u, Offset(13.0f * u, 18.6f * u))
+                drawCircle(Color(0xFF1E293B), 0.9f * u, Offset(16.2f * u, 20.2f * u))
+                drawCircle(Color(0xFF1E293B), 0.9f * u, Offset(19.2f * u, 18.4f * u))
+                // 橙子瓣与蓝莓点缀
+                drawCircle(Color(0xFFF59E0B), 4.2f * u, Offset(11.4f * u, 11.4f * u))
+                drawCircle(Color(0xFFFEF3C7), 2.8f * u, Offset(11.4f * u, 11.4f * u))
+                drawCircle(Color(0xFF3B82F6), 2.3f * u, Offset(20.6f * u, 12.2f * u))
+            }
+
+            // 烘焙甜点：草莓奶油纸杯蛋糕
+            "sticker_bakery" -> {
+                // 纸托底杯
+                val cup = Path().apply {
+                    moveTo(7.8f * u, 17.6f * u)
+                    lineTo(24.2f * u, 17.6f * u)
+                    lineTo(21.8f * u, 27.6f * u)
+                    lineTo(10.2f * u, 27.6f * u)
+                    close()
+                }
+                drawPath(cup, color = Color(0xFFD97706))
+                drawLine(Color(0xFFFDE68A), Offset(12.2f * u, 19.2f * u), Offset(13.0f * u, 26.2f * u), 1.3f * u, StrokeCap.Round)
+                drawLine(Color(0xFFFDE68A), Offset(16.0f * u, 19.2f * u), Offset(16.0f * u, 26.2f * u), 1.3f * u, StrokeCap.Round)
+                drawLine(Color(0xFFFDE68A), Offset(19.8f * u, 19.2f * u), Offset(19.0f * u, 26.2f * u), 1.3f * u, StrokeCap.Round)
+                // 绵密香草奶油顶
+                drawCircle(Color(0xFFFFFBEB), 4.6f * u, Offset(11.4f * u, 15.6f * u))
+                drawCircle(Color(0xFFFFFBEB), 4.6f * u, Offset(20.6f * u, 15.6f * u))
+                drawCircle(Color(0xFFFEF3C7), 5.6f * u, Offset(16.0f * u, 13.6f * u))
+                // 顶部鲜红草莓
+                drawCircle(Color(0xFFEF4444), 2.8f * u, Offset(16.0f * u, 7.6f * u))
+                drawLine(Color(0xFF16A34A), Offset(14.5f * u, 5.2f * u), Offset(17.5f * u, 5.2f * u), 1.4f * u, StrokeCap.Round)
             }
 
             else -> {

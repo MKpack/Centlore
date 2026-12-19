@@ -62,20 +62,20 @@ import com.centlore.domain.model.CategoryRecord
 import kotlinx.coroutines.launch
 
 private val CategoryGlyphChoices = listOf(
-    GlyphKind.COFFEE,
-    GlyphKind.SALAD_BASKET,
+    GlyphKind.DINING_BOWL,
+    GlyphKind.DRINK_CUP,
+    GlyphKind.FRUIT_SNACK,
     GlyphKind.TRANSIT,
     GlyphKind.SHOPPING_BAG,
-    GlyphKind.PLAY_CIRCLE,
+    GlyphKind.APPAREL_SHIRT,
+    GlyphKind.GAMEPAD_PLAY,
+    GlyphKind.FITNESS_DUMBBELL,
     GlyphKind.HOUSE_HOME,
+    GlyphKind.MONITOR_PC,
     GlyphKind.HEART_MEDICAL,
     GlyphKind.GIFT_SOCIAL,
-    GlyphKind.FITNESS_DUMBBELL,
-    GlyphKind.MONITOR_PC,
-    GlyphKind.PLANE,
-    GlyphKind.CLOCK_LEISURE,
     GlyphKind.DOLLAR_INCOME,
-    GlyphKind.SPARKLE_STAR,
+    GlyphKind.TROPHY_BONUS,
 )
 
 private val CategoryToneChoices = listOf(
@@ -120,7 +120,7 @@ fun AddCustomCategorySheet(
     var selectedGlyph by remember {
         mutableStateOf(
             editingCategory?.glyphKey?.let { runCatching { GlyphKind.valueOf(it) }.getOrNull() }
-                ?: if (kind == TransactionKind.INCOME) GlyphKind.DOLLAR_INCOME else GlyphKind.COFFEE,
+                ?: if (kind == TransactionKind.INCOME) GlyphKind.DOLLAR_INCOME else GlyphKind.DINING_BOWL,
         )
     }
     var selectedTone by remember {
