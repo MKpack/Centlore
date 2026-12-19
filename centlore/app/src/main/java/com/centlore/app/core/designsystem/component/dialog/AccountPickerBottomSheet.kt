@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +16,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,7 +43,9 @@ import com.centlore.app.core.designsystem.component.CheckSmallIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.model.Account
 
-// M3E 支付方式 / 账户选择底部面板：清晰展示银行/支付图标、账户名称与备注信息（不展示余额，保持选卡聚焦简洁）
+// M3E 支付方式 / 账户选择底部面板：
+// - skipPartiallyExpanded = true 直接完整展开，搭配 LazyColumn 原生嵌套滚动，彻底消除难以上滑问题
+// - 清晰展示银行/支付图标、账户名称与备注信息（不展示余额）
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountPickerBottomSheet(
@@ -52,9 +56,11 @@ fun AccountPickerBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = cs.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
@@ -63,7 +69,7 @@ fun AccountPickerBottomSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 22.dp),
+                .padding(bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -121,14 +127,14 @@ fun AccountPickerBottomSheet(
                     )
                 }
             } else {
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(bottom = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    accounts.forEach { acc ->
+                    items(accounts, key = { it.id }) { acc ->
                         val selected = acc.id == selectedAccountId
                         val rowShape = RoundedCornerShape(22.dp)
                         Row(
@@ -173,7 +179,6 @@ fun AccountPickerBottomSheet(
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
                                 )
-                                // 突出展示账户备注（多张同名银行卡时一目了然）
                                 if (acc.subtitle.isNotBlank()) {
                                     Box(
                                         modifier = Modifier

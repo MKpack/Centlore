@@ -3,22 +3,22 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 中央横握杆 -->
+    <!-- 左侧圆角哑铃配重片 -->
     <path
-        android:pathData="M8.2,12 H15.8 M2.4,12 H3.8 M20.2,12 H21.6"
-        android:strokeWidth="2.15"
+        android:pathData="M4.2,7.2 H6.6 C7.2,7.2 7.6,7.6 7.6,8.2 V15.8 C7.6,16.4 7.2,16.8 6.6,16.8 H4.2 C3.6,16.8 3.2,16.4 3.2,15.8 V8.2 C3.2,7.6 3.6,7.2 4.2,7.2 Z"
+        android:strokeWidth="2.0"
         android:strokeColor="#FF000000"
-        android:strokeLineCap="round" />
-    <!-- 左侧内层大配重片 + 外层小配重片 -->
+        android:strokeLineJoin="round" />
+    <!-- 右侧圆角哑铃配重片 -->
     <path
-        android:pathData="M6.4,6.4 V17.6 M4.0,8.4 V15.6"
-        android:strokeWidth="2.35"
+        android:pathData="M17.4,7.2 H19.8 C20.4,7.2 20.8,7.6 20.8,8.2 V15.8 C20.8,16.4 20.4,16.8 19.8,16.8 H17.4 C16.8,16.8 16.4,16.4 16.4,15.8 V8.2 C16.4,7.6 16.8,7.2 17.4,7.2 Z"
+        android:strokeWidth="2.0"
         android:strokeColor="#FF000000"
-        android:strokeLineCap="round" />
-    <!-- 右侧内层大配重片 + 外层小配重片 -->
+        android:strokeLineJoin="round" />
+    <!-- 中央横握杆与两端外轴 -->
     <path
-        android:pathData="M17.6,6.4 V17.6 M20.0,8.4 V15.6"
-        android:strokeWidth="2.35"
+        android:pathData="M7.6,12 H16.4 M2.0,10.2 V13.8 M22.0,10.2 V13.8"
+        android:strokeWidth="2.1"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round" />
 </vector>

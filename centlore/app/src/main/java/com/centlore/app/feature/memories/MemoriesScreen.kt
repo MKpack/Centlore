@@ -298,7 +298,7 @@ private fun WalletStackedEventsView(
     onEventClick: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val featured = events.firstOrNull { it.id == "ev_grad_trip" } ?: events.lastOrNull()
+    val featured = events.lastOrNull()
     val backCards = events.filter { it.id != featured?.id }
 
     Column(
@@ -527,7 +527,44 @@ private fun TimelineFullFrameMemoryView(
 ) {
     val cs = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val story = stories.getOrNull(activeIndex) ?: return
+    val story = stories.getOrNull(activeIndex)
+    if (story == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 110.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(cs.surfaceContainerLow)
+                    .padding(horizontal = 24.dp, vertical = 34.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.memories_timeline_empty_title),
+                    style = TextStyle(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                Text(
+                    text = stringResource(R.string.memories_timeline_empty_sub),
+                    style = TextStyle(
+                        fontSize = 12.5.sp,
+                        color = cs.onSurfaceVariant,
+                        lineHeight = 18.sp,
+                    ),
+                )
+            }
+        }
+        return
+    }
 
     Column(
         modifier = Modifier

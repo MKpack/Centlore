@@ -38,7 +38,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
@@ -47,14 +49,14 @@ data class LedgerSnapshot(
     val userProfile: UserProfile = UserProfile(),
     val defaultEventName: String = "我的日常",
     val monthlyBudgetCents: Long = 500_000L,
-    val baseMonthRecordCount: Int = 32,
-    val historicalRecordCount: Int = 332,
+    val baseMonthRecordCount: Int = 0,
+    val historicalRecordCount: Int = 0,
     val pendingLiabilityCents: Long = 0L,
-    val accounts: List<Account> = seedPreviewAccounts(),
-    val events: List<LifeEvent> = seedPreviewEvents(),
-    val transactions: List<Transaction> = seedPreviewTransactions(),
+    val accounts: List<Account> = emptyList(),
+    val events: List<LifeEvent> = seedDefaultEvents(),
+    val transactions: List<Transaction> = emptyList(),
     val quickTemplates: List<QuickTemplateItem> = defaultQuickTemplates(),
-    val memoryStories: List<MemoryStoryItem> = defaultMemoryStories(),
+    val memoryStories: List<MemoryStoryItem> = emptyList(),
 ) {
     val onboardingTotalCents: Long
         get() = accounts.filter { it.showInOnboarding }.sumOf { it.onboardingBalanceCents }
@@ -97,10 +99,10 @@ data class LedgerSnapshot(
         }
 
     val monthlyTxCount: Int
-        get() = baseMonthRecordCount + transactions.count { it.inCurrentMonth }
+        get() = transactions.count { it.inCurrentMonth }
 
     val totalRecordedTxCount: Int
-        get() = historicalRecordCount + transactions.count { it.inCurrentMonth }
+        get() = transactions.size
 
     val todayTransactions: List<Transaction>
         get() = transactions.filter { it.isToday }
@@ -443,8 +445,9 @@ object LedgerRepository {
 
     fun createEvent(name: String): String {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return "ev_grad_trip"
+        if (trimmed.isEmpty()) return "ev_default"
         val newId = "ev_user_${System.currentTimeMillis()}"
+        val today = LocalDate.now()
         container?.let { c ->
             ioScope.launch {
                 c.ledgerRepository.upsertEvent(
@@ -452,7 +455,7 @@ object LedgerRepository {
                         id = newId,
                         name = trimmed,
                         isDefault = false,
-                        dateLocationSubtitle = "11月18日 — 进行中 · 生活记录",
+                        dateLocationSubtitle = "${today.monthValue}月${today.dayOfMonth}日 — 进行中 · 生活记录",
                         glyphKey = GlyphKind.SPARKLE_STAR.name,
                         toneKey = FlowerSemanticTone.PRIMARY_CONTAINER.name,
                         budgetCents = 200_000L,
@@ -795,33 +798,18 @@ object LedgerRepository {
             )
         }
 
+        val today = LocalDate.now()
+        val currentMonthTotalDays = YearMonth.now().lengthOfMonth()
         val uiEvents = events.map { ev ->
             val evTxs = uiTransactions.filter { it.eventId == ev.id }
             val spend = evTxs.filter { it.kind == TransactionKind.EXPENSE }.sumOf { it.amountCents }
-            val extraCount = when (ev.id) {
-                "ev_default" -> 32
-                "ev_grad_trip" -> 2
-                "ev_fitness" -> 3
-                "ev_pc" -> 5
-                "ev_nanjing" -> 2
-                else -> 0
+            val (typeLbl, rangeShort, grad) = if (ev.isDefault) {
+                Triple("默认常驻", "本月常驻", 0xFFCBEBE6L to 0xFFE1F3EFL)
+            } else {
+                Triple("阶段性事件", "进行中", 0xFF3E6F6CL to 0xFF83A096L)
             }
-            val (typeLbl, rangeShort, photos, grad) = when (ev.id) {
-                "ev_default" -> Quad("默认常驻", "本月常驻", 34, 0xFFCBEBE6L to 0xFFE1F3EFL)
-                "ev_grad_trip" -> Quad("阶段性事件", "10.18 — 10.24", 18, 0xFF1F5356L to 0xFF8CA08AL)
-                "ev_fitness" -> Quad("长期主题", "9.01 — 进行中", 12, 0xFFFCE2D8L to 0xFFFAD3C4L)
-                "ev_pc" -> Quad("阶段性事件", "10.02 — 10.15", 6, 0xFFFAE6C2L to 0xFFF5D8A8L)
-                "ev_nanjing" -> Quad("11.15 — 11.17", "11.15 — 11.17", 9, 0xFF3E6F6CL to 0xFF83A096L)
-                else -> Quad("阶段性事件", "进行中", 3, 0xFF3E6F6CL to 0xFF83A096L)
-            }
-            val elapsed = when (ev.id) {
-                "ev_default" -> 18
-                "ev_nanjing" -> 2
-                "ev_grad_trip" -> ev.durationDays
-                "ev_fitness" -> 18
-                "ev_pc" -> ev.durationDays
-                else -> 1.coerceAtMost(ev.durationDays.coerceAtLeast(1))
-            }
+            val duration = if (ev.isDefault) currentMonthTotalDays else ev.durationDays.coerceAtLeast(1)
+            val elapsed = if (ev.isDefault) today.dayOfMonth else 1.coerceAtMost(duration)
             LifeEvent(
                 id = ev.id,
                 name = ev.name,
@@ -834,23 +822,30 @@ object LedgerRepository {
                 },
                 tone = runCatching { FlowerSemanticTone.valueOf(ev.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
                 budgetCents = ev.budgetCents,
-                durationDays = ev.durationDays,
-                displayTxCount = evTxs.size + extraCount,
+                durationDays = duration,
+                displayTxCount = evTxs.size,
                 spendCents = spend,
                 eventTransactions = evTxs,
                 eventTypeLabel = typeLbl,
                 dateRangeShort = rangeShort,
-                photoCount = photos,
+                photoCount = 0,
                 coverGradientHex = grad,
                 elapsedDays = elapsed,
             )
         }
 
+        val realRecordedDays = uiTransactions
+            .map { it.dateGroupLabel }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .size
+            .coerceAtLeast(if (profile.onboardingCompleted) 1 else 0)
+
         return LedgerSnapshot(
             userProfile = UserProfile(
                 nickname = profile.nickname,
                 avatarUri = profile.avatarUri,
-                recordedDays = profile.recordedDays,
+                recordedDays = realRecordedDays,
             ),
             defaultEventName = profile.defaultEventName,
             monthlyBudgetCents = profile.monthlyBudgetCents,
@@ -858,6 +853,7 @@ object LedgerRepository {
             accounts = uiAccounts,
             events = uiEvents,
             transactions = uiTransactions,
+            memoryStories = emptyList(),
         )
     }
 
@@ -881,84 +877,31 @@ object LedgerRepository {
     }
 }
 
-private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
-
 private fun defaultQuickTemplates(): List<QuickTemplateItem> = listOf(
-    QuickTemplateItem("tpl_subway", "地铁通勤", "微信 · 我的日常", "交通", "微信支付", 400L, GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
-    QuickTemplateItem("tpl_coffee", "早咖冰美式", "微信 · 我的日常", "餐饮", "微信支付", 1_500L, GlyphKind.COFFEE, FlowerSemanticTone.DINING),
-    QuickTemplateItem("tpl_lunch", "食堂午饭", "支付宝 · 我的日常", "餐饮", "支付宝", 1_800L, GlyphKind.SALAD_BASKET, FlowerSemanticTone.SALAD_WECHAT),
+    QuickTemplateItem("tpl_subway", "地铁通勤", "快捷模板", "交通", "微信支付", 400L, GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
+    QuickTemplateItem("tpl_coffee", "早咖", "快捷模板", "饮品", "微信支付", 1_500L, GlyphKind.DRINK_CUP, FlowerSemanticTone.SALAD_WECHAT),
+    QuickTemplateItem("tpl_lunch", "午饭", "快捷模板", "餐饮", "支付宝", 1_800L, GlyphKind.DINING_BOWL, FlowerSemanticTone.DINING),
 )
 
-private fun defaultMemoryStories(): List<MemoryStoryItem> = listOf(
-    MemoryStoryItem(
-        id = "mem_1",
-        dateBig = "11.16",
-        dateLocationMeta = "2026 · 南京玄武湖",
-        monthTickLabel = "11月 · 16日",
-        title = "老门东盐水鸭与秦淮晚风",
-        storyQuote = "「逛完玄武湖正好赶上日落，湖面泛着暖金色，晚风吹得特别舒服。」",
-        eventId = "ev_grad_trip",
-        eventName = "南京周末游",
-        amountCents = 16_800L,
-        mediaBadge = "3 张影像 · 0:14",
-        gradientColors = listOf(0xFF2B595CL, 0xFF6B8A7EL, 0xFF1A2928L),
-    ),
-    MemoryStoryItem(
-        id = "mem_2",
-        dateBig = "10.20",
-        dateLocationMeta = "2026 · 大理古城",
-        monthTickLabel = "10月 · 20日",
-        title = "洱海边野生菌火锅聚餐",
-        storyQuote = "「下了苍山饥肠辘辘，一锅热腾腾的土鸡菌汤，大家聊到深夜。」",
-        eventId = "ev_grad_trip",
-        eventName = "毕业旅行",
-        amountCents = 31_800L,
-        mediaBadge = "5 张影像",
-        gradientColors = listOf(0xFF456358L, 0xFFA47A5BL, 0xFF1F2724L),
-    ),
-    MemoryStoryItem(
-        id = "mem_3",
-        dateBig = "10.12",
-        dateLocationMeta = "2026 · 书房桌面",
-        monthTickLabel = "10月 · 12日",
-        title = "ITX 主机一次点亮",
-        storyQuote = "「理线折腾了三个小时，按下开机键风扇转起来的那一刻太治愈了。」",
-        eventId = "ev_pc",
-        eventName = "组装电脑",
-        amountCents = 174_000L,
-        mediaBadge = "2 张影像",
-        gradientColors = listOf(0xFF3E4C62L, 0xFF8B7356L, 0xFF191F24L),
-    ),
-    MemoryStoryItem(
-        id = "mem_4",
-        dateBig = "09.18",
-        dateLocationMeta = "2026 · 城市公园",
-        monthTickLabel = "9月 · 18日",
-        title = "晨跑 5 公里后的第一杯冰美式",
-        storyQuote = "「坚持打卡第三周，配速稳进了六分以内。」",
-        eventId = "ev_fitness",
-        eventName = "健身计划",
-        amountCents = 1_650L,
-        mediaBadge = "1 张影像",
-        gradientColors = listOf(0xFF2E5C53L, 0xFF7FA393L, 0xFF162421L),
-    ),
-)
-
-// 仅用于 Compose @Preview 预览时的离线占位数据，运行时完全由 Room + DataStore 驱动
-private fun seedPreviewAccounts(): List<Account> = emptyList()
-
-private fun seedPreviewEvents(): List<LifeEvent> = listOf(
-    LifeEvent("ev_default", "我的日常", true, "常驻生活事件 · 每日日常归档", GlyphKind.DAILY_JOURNAL, FlowerSemanticTone.PRIMARY_CONTAINER, 500_000L, 30, 42, 342_850L),
-    LifeEvent("ev_grad_trip", "毕业旅行", false, "10月18日 — 10月24日 · 大理 & 丽江", GlyphKind.PLANE, FlowerSemanticTone.TRANSIT, 320_000L, 7, 6, 268_000L),
-    LifeEvent("ev_fitness", "健身计划", false, "9月01日 — 进行中 · 力量与体能训练", GlyphKind.FITNESS_DUMBBELL, FlowerSemanticTone.FITNESS_BANK, 150_000L, 30, 5, 89_000L),
-    LifeEvent("ev_pc", "组装电脑", false, "10月02日 — 10月15日 · ITX 桌面主机", GlyphKind.MONITOR_PC, FlowerSemanticTone.SHOPPING_AMBER, 700_000L, 14, 7, 642_000L),
-)
-
-private fun seedPreviewTransactions(): List<Transaction> = listOf(
-    Transaction("tx_1", "瑞幸冰美式", TransactionKind.EXPENSE, "餐饮", "餐饮美食", GlyphKind.COFFEE, FlowerSemanticTone.DINING, "微信支付", "ev_default", null, 1_650L, "09:18", "今天 · 11月18日", isToday = true),
-    Transaction("tx_2", "地铁通勤", TransactionKind.EXPENSE, "交通", "交通出行", GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT, "支付宝", "ev_default", null, 400L, "08:42", "今天 · 11月18日", isToday = true),
-    Transaction("tx_3", "轻食鸡肉沙拉", TransactionKind.EXPENSE, "餐饮", "餐饮美食", GlyphKind.SALAD_BASKET, FlowerSemanticTone.SALAD_WECHAT, "微信支付", "ev_default", null, 2_400L, "12:15", "今天 · 11月18日", isToday = true),
-)
+private fun seedDefaultEvents(): List<LifeEvent> {
+    val today = LocalDate.now()
+    val monthDays = YearMonth.now().lengthOfMonth()
+    return listOf(
+        LifeEvent(
+            id = "ev_default",
+            name = "我的日常",
+            isDefault = true,
+            dateLocationSubtitle = "常驻生活事件 · 每日日常归档",
+            glyph = GlyphKind.DAILY_JOURNAL,
+            tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+            budgetCents = 500_000L,
+            durationDays = monthDays,
+            displayTxCount = 0,
+            spendCents = 0L,
+            elapsedDays = today.dayOfMonth,
+        ),
+    )
+}
 
 private fun defaultPreviewCategories(): List<CategoryRecord> = listOf(
     CategoryRecord("cat_dining", "餐饮", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "DINING", true, 0),

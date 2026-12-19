@@ -425,13 +425,43 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    uiState.recentTransactions.forEachIndexed { idx, tx ->
-                        TransactionRowItem(
-                            transaction = tx,
-                            shape = contiguousGroupItemShape(idx, uiState.recentTransactions.size),
-                            onClick = { onTransactionClick(tx.id) },
+                if (uiState.recentTransactions.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(cs.surfaceContainerLow)
+                            .padding(horizontal = 18.dp, vertical = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_recent_empty_title),
+                            style = TextStyle(
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
                         )
+                        Text(
+                            text = stringResource(R.string.home_recent_empty_sub),
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                color = cs.onSurfaceVariant,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        uiState.recentTransactions.forEachIndexed { idx, tx ->
+                            TransactionRowItem(
+                                transaction = tx,
+                                shape = contiguousGroupItemShape(idx, uiState.recentTransactions.size),
+                                onClick = { onTransactionClick(tx.id) },
+                            )
+                        }
                     }
                 }
 

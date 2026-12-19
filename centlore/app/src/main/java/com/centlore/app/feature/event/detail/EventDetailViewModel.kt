@@ -14,19 +14,19 @@ import kotlinx.coroutines.flow.stateIn
 import java.util.Locale
 
 data class EventDetailUiState(
-    val eventId: String = "ev_grad_trip",
-    val title: String = "毕业旅行",
-    val dateLocationSubtitle: String = "10月18日 — 10月24日 · 大理 & 丽江",
-    val glyph: GlyphKind = GlyphKind.PLANE,
+    val eventId: String = "ev_default",
+    val title: String = "我的日常",
+    val dateLocationSubtitle: String = "常驻生活事件 · 每日日常归档",
+    val glyph: GlyphKind = GlyphKind.DAILY_JOURNAL,
     val tone: FlowerSemanticTone = FlowerSemanticTone.WHITE_TRANSLUCENT,
-    val spendCents: Long = 268_000L,
-    val budgetCents: Long = 320_000L,
-    val dailyAverageText: String = "¥ 382.9",
-    val elapsedDays: Int = 7,
-    val totalDays: Int = 7,
-    val dateProgress: Float = 1f,
-    val txCount: Int = 6,
-    val photoCount: Int = 18,
+    val spendCents: Long = 0L,
+    val budgetCents: Long = 500_000L,
+    val dailyAverageText: String = "¥ 0.0",
+    val elapsedDays: Int = 1,
+    val totalDays: Int = 30,
+    val dateProgress: Float = 0f,
+    val txCount: Int = 0,
+    val photoCount: Int = 0,
     val transactions: List<Transaction> = emptyList(),
 )
 
@@ -34,15 +34,15 @@ class EventDetailViewModel(
     repository: LedgerRepository = LedgerRepository,
 ) : ViewModel() {
 
-    private val boundId = MutableStateFlow("ev_grad_trip")
+    private val boundId = MutableStateFlow("ev_default")
 
     val uiState: StateFlow<EventDetailUiState> = combine(
         repository.snapshot,
         boundId,
     ) { snap, id ->
         val ev = snap.resolvedEvents.firstOrNull { it.id == id }
-            ?: snap.resolvedEvents.firstOrNull { !it.isDefault }
-            ?: snap.resolvedEvents.first()
+            ?: snap.resolvedEvents.firstOrNull()
+            ?: return@combine EventDetailUiState()
 
         val days = ev.durationDays.coerceAtLeast(1)
         val avgYuan = (ev.spendCents.toDouble() / 100.0) / days.toDouble()

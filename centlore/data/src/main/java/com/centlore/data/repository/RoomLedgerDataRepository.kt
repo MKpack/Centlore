@@ -180,12 +180,14 @@ internal class RoomLedgerDataRepository(
 
     override suspend fun seedInitialDataIfEmpty() {
         database.withTransaction {
-            if (accountDao.count() == 0) {
-                accountDao.upsertAll(InitialLedgerSeedData.accounts())
-            }
-            if (eventDao.count() < 5) {
+            // 仅保证默认常驻事件「我的日常」存在，不再注入演示假账户、假事件与假流水
+            if (eventDao.count() == 0) {
                 eventDao.upsertAll(InitialLedgerSeedData.events())
             }
+            // 清理历史版本遗留的演示假账单（外键自动级联清理演示明细）与演示假事件，保留用户真实账户与真实记账记录
+            txDao.deleteByIds(InitialLedgerSeedData.DEMO_TRANSACTION_IDS)
+            eventDao.deleteByIds(InitialLedgerSeedData.DEMO_EVENT_IDS)
+
             val existingCategoryIds = categoryDao.getAllIds().toSet()
             val seedCategories = InitialLedgerSeedData.categories()
             val missingCategories = seedCategories.filterNot { it.id in existingCategoryIds }
@@ -210,12 +212,6 @@ internal class RoomLedgerDataRepository(
                 if (deprecatedId in existingCategoryIds) {
                     categoryDao.setArchived(deprecatedId, archived = true)
                 }
-            }
-            if (txDao.count() < 20) {
-                txDao.insertAll(InitialLedgerSeedData.transactions())
-            }
-            if (itemDao.count() == 0) {
-                itemDao.insertAll(InitialLedgerSeedData.transactionItems())
             }
         }
     }

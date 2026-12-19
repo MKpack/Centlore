@@ -500,6 +500,25 @@ fun StatisticsScreen(
 
                 Spacer(Modifier.height(8.dp))
 
+                if (uiState.slices.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(cs.surfaceContainerLow)
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.stats_empty_period),
+                            style = TextStyle(
+                                fontSize = 13.5.sp,
+                                color = cs.onSurfaceVariant,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                } else {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     uiState.slices.forEachIndexed { idx, item ->
                         val shape = contiguousGroupItemShape(idx, uiState.slices.size)
@@ -587,6 +606,7 @@ fun StatisticsScreen(
                             }
                         }
                     }
+                }
                 }
 
                 Spacer(Modifier.height(110.dp))

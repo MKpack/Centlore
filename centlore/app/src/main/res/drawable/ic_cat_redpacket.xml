@@ -9,13 +9,15 @@
         android:strokeWidth="2.05"
         android:strokeColor="#FF000000"
         android:strokeLineJoin="round" />
-    <!-- 弧形封口盖与圆币扣 -->
+    <!-- 弧形封口折线（左右接圆币） -->
     <path
-        android:pathData="M5.0,8.6 C7.4,11.2 10.0,11.8 12,11.8 C14.0,11.8 16.6,11.2 19.0,8.6"
+        android:pathData="M5.0,8.2 C7.0,10.2 8.4,11.0 9.8,11.4 M19.0,8.2 C17.0,10.2 15.6,11.0 14.2,11.4"
         android:strokeWidth="1.95"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round" />
+    <!-- 中央空心圆币封扣 -->
     <path
-        android:pathData="M12,11.8 m-2.1,0 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0"
-        android:fillColor="#FF000000" />
+        android:pathData="M12,11.8 m-2.3,0 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0"
+        android:strokeWidth="1.95"
+        android:strokeColor="#FF000000" />
 </vector>

@@ -32,8 +32,8 @@ data class LedgerDayGroupUi(
 
 data class LedgerUiState(
     val avatarUri: String? = null,
-    val activeYear: Int = 2026,
-    val activeMonth: Int = 11,
+    val activeYear: Int = LocalDate.now().year,
+    val activeMonth: Int = LocalDate.now().monthValue,
     val selectedDay: Int? = null,
     val selectedFilter: LedgerFilter = LedgerFilter.ALL,
     val searchQuery: String = "",
@@ -52,7 +52,7 @@ class LedgerViewModel(
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(LedgerFilter.ALL)
-    private val activeYearMonth = MutableStateFlow(2026 to 11)
+    private val activeYearMonth = MutableStateFlow(LocalDate.now().let { it.year to it.monthValue })
     private val selectedDay = MutableStateFlow<Int?>(null)
     private val searchQuery = MutableStateFlow("")
 
@@ -71,7 +71,7 @@ class LedgerViewModel(
         val parsedList = snap.transactions.map { tx ->
             val match = MONTH_DAY_REGEX.find(tx.dateGroupLabel)
             val txMonth = match?.groupValues?.get(1)?.toIntOrNull()
-                ?: if (tx.inCurrentMonth) 11 else today.monthValue
+                ?: today.monthValue
             val txDay = match?.groupValues?.get(2)?.toIntOrNull()
                 ?: today.dayOfMonth
             Triple(tx, txMonth, txDay)

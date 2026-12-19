@@ -23,7 +23,7 @@ internal class DataStoreUserPreferencesRepository(
             UserProfileData(
                 nickname = prefs[KEY_NICKNAME] ?: "",
                 avatarUri = prefs[KEY_AVATAR_URI]?.takeIf { it.isNotBlank() },
-                recordedDays = prefs[KEY_RECORDED_DAYS] ?: 128,
+                recordedDays = prefs[KEY_RECORDED_DAYS] ?: 1,
                 defaultEventName = prefs[KEY_DEFAULT_EVENT_NAME] ?: "我的日常",
                 currencyCode = prefs[KEY_CURRENCY_CODE] ?: "CNY",
                 monthlyBudgetCents = prefs[KEY_MONTHLY_BUDGET_CENTS] ?: 500_000L,

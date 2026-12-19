@@ -5,28 +5,23 @@
     android:viewportHeight="24">
     <!-- 弯折吸管 -->
     <path
-        android:pathData="M13,8.5 L14.6,3.2 L17.8,2.6"
+        android:pathData="M12.6,6.0 L14.4,2.6 L17.6,2.2"
         android:strokeWidth="2.0"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
-    <!-- 弧顶杯盖与杯沿 -->
+    <!-- 圆顶奶茶/冷饮穹盖 -->
     <path
-        android:pathData="M5.5,8.8 H18.5"
-        android:strokeWidth="2.05"
-        android:strokeColor="#FF000000"
-        android:strokeLineCap="round" />
-    <!-- 冷饮杯身 -->
-    <path
-        android:pathData="M6.6,8.8 L8.2,19.8 C8.3,20.5 8.9,21 9.6,21 H14.4 C15.1,21 15.7,20.5 15.8,19.8 L17.4,8.8"
-        android:strokeWidth="2.05"
+        android:pathData="M6.2,9.8 C6.4,6.8 8.8,5.4 12,5.4 C15.2,5.4 17.6,6.8 17.8,9.8 M5.0,9.8 H19.0"
+        android:strokeWidth="2.0"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
-    <!-- 杯中冰饮波纹线 -->
+    <!-- 冷饮杯身与冰饮液面 -->
     <path
-        android:pathData="M7.6,14.2 C9.2,13.4 10.6,15.0 12,14.2 C13.4,13.4 14.8,15.0 16.4,14.2"
-        android:strokeWidth="1.85"
+        android:pathData="M6.8,9.8 L8.4,19.8 C8.5,20.5 9.1,21 9.8,21 H14.2 C14.9,21 15.5,20.5 15.6,19.8 L17.2,9.8 M8.0,15.2 H16.0"
+        android:strokeWidth="2.0"
         android:strokeColor="#FF000000"
-        android:strokeLineCap="round" />
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import java.time.LocalDate
+import java.time.YearMonth
 
 data class HomeEventCardModel(
     val id: String,
@@ -35,9 +37,9 @@ data class HomeUiState(
     val monthlyExpenseCents: Long = 0L,
     val monthlyIncomeCents: Long = 0L,
     val monthlyBalanceCents: Long = 0L,
-    val monthDayElapsed: Int = 18,
-    val monthDayTotal: Int = 30,
-    val monthlyTxCount: Int = 42,
+    val monthDayElapsed: Int = LocalDate.now().dayOfMonth,
+    val monthDayTotal: Int = YearMonth.now().lengthOfMonth(),
+    val monthlyTxCount: Int = 0,
     val todayExpenseCents: Long = 0L,
     val recentTransactions: List<Transaction> = emptyList(),
     val dailyPhotoStories: List<MemoryStoryItem> = emptyList(),
@@ -71,8 +73,8 @@ class HomeViewModel(
             monthlyExpenseCents = snap.monthlyExpenseCents,
             monthlyIncomeCents = snap.monthlyIncomeCents,
             monthlyBalanceCents = snap.monthlyBalanceCents,
-            monthDayElapsed = defaultEv?.elapsedDays ?: 18,
-            monthDayTotal = (defaultEv?.durationDays ?: 30).coerceAtLeast(1),
+            monthDayElapsed = defaultEv?.elapsedDays ?: LocalDate.now().dayOfMonth,
+            monthDayTotal = (defaultEv?.durationDays ?: YearMonth.now().lengthOfMonth()).coerceAtLeast(1),
             monthlyTxCount = snap.monthlyTxCount,
             todayExpenseCents = snap.todayExpenseCents,
             recentTransactions = snap.transactions.take(5),

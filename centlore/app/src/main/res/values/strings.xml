@@ -470,4 +470,11 @@
     <string name="stats_drilldown_recent_title">相关账单明细</string>
     <string name="stats_drilldown_photos_title">关联生活影像</string>
     <string name="stats_drilldown_empty">该周期暂无细分消费记录</string>
+
+    <!-- Clean Empty States -->
+    <string name="home_recent_empty_title">还没有记账记录</string>
+    <string name="home_recent_empty_sub">点击右下角 +，记下你的第一笔生活收支</string>
+    <string name="stats_empty_period">该周期暂无收支记录</string>
+    <string name="memories_timeline_empty_title">暂无时间线回忆</string>
+    <string name="memories_timeline_empty_sub">记账时附上生活照片或视频，这里会自动沉淀为你的时光画册</string>
 </resources>

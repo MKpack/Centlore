@@ -3,10 +3,16 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 稳健上升折线与右上箭头 -->
+    <!-- 底部参考轴线 -->
     <path
-        android:pathData="M3.2,17.2 L9.0,11.4 L13.2,15.2 L20.6,7.2 M15.2,7.2 H20.6 V12.6"
-        android:strokeWidth="2.2"
+        android:pathData="M3.2,19.6 H20.8"
+        android:strokeWidth="1.85"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+    <!-- 稳健上升折线与箭头 -->
+    <path
+        android:pathData="M3.8,15.6 L9.0,10.4 L13.0,13.8 L20.2,5.8 M15.0,5.8 H20.2 V11.0"
+        android:strokeWidth="2.15"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />

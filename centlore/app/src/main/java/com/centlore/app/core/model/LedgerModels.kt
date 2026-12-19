@@ -84,7 +84,7 @@ enum class GlyphKind {
 data class UserProfile(
     val nickname: String = "",
     val avatarUri: String? = null,
-    val recordedDays: Int = 128,
+    val recordedDays: Int = 1,
 )
 
 data class Account(
@@ -153,7 +153,7 @@ data class Transaction(
     val eventBadgeLabel: String? = null,
     val amountCents: Long,
     val timeOrDateLabel: String,
-    val dateGroupLabel: String = "今天 · 11月18日",
+    val dateGroupLabel: String = "",
     val isToday: Boolean = false,
     val inCurrentMonth: Boolean = true,
     val note: String = "",

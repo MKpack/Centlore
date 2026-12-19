@@ -29,4 +29,7 @@ internal interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :txId")
     suspend fun deleteById(txId: String)
+
+    @Query("DELETE FROM transactions WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 }

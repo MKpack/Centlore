@@ -69,9 +69,9 @@ data class StatisticsUiState(
     val period: StatsPeriodTab = StatsPeriodTab.MONTH,
     val kind: StatsKindTab = StatsKindTab.EXPENSE,
     val dimension: StatsDimensionTab = StatsDimensionTab.BY_CATEGORY,
-    val activeYear: Int = 2026,
-    val activeMonth: Int = 11,
-    val deltaPercentText: String = "-8.4%",
+    val activeYear: Int = YearMonth.now().year,
+    val activeMonth: Int = YearMonth.now().monthValue,
+    val deltaPercentText: String = "--",
     val totalCents: Long = 0L,
     val trendBars: List<MonthlyBarPoint> = emptyList(),
     val slices: List<CategoryRankSliceUi> = emptyList(),
@@ -86,7 +86,7 @@ class StatisticsViewModel(
     private val periodTab = MutableStateFlow(StatsPeriodTab.MONTH)
     private val kindTab = MutableStateFlow(StatsKindTab.EXPENSE)
     private val dimensionTab = MutableStateFlow(StatsDimensionTab.BY_CATEGORY)
-    private val activeYearMonth = MutableStateFlow(YearMonth.of(2026, 11))
+    private val activeYearMonth = MutableStateFlow(YearMonth.now())
 
     val uiState: StateFlow<StatisticsUiState> = combine(
         repository.snapshot,
@@ -104,7 +104,7 @@ class StatisticsViewModel(
 
         fun resolveMonth(tx: Transaction): Int {
             return STATS_MONTH_REGEX.find(tx.dateGroupLabel)?.groupValues?.get(1)?.toIntOrNull()
-                ?: if (tx.inCurrentMonth) 11 else today.monthValue
+                ?: today.monthValue
         }
 
         val allKindTxs = snap.transactions.filter { it.kind == targetTxKind }
@@ -139,13 +139,23 @@ class StatisticsViewModel(
             }
         } else {
             val years = ((ym.year - 4)..(ym.year + 1)).toList()
-            val ratios = listOf(0.54f, 0.68f, 0.74f, 0.86f, 0.92f, 0.35f)
+            val curYear = today.year
+            val yearTotals = years.map { y ->
+                if (y == curYear) allKindTxs.sumOf { it.amountCents } else 0L
+            }
+            val maxYearCents = yearTotals.maxOrNull()?.coerceAtLeast(1L) ?: 1L
             years.mapIndexed { idx, y ->
+                val cents = yearTotals[idx]
+                val frac = if (cents > 0L) {
+                    (cents.toFloat() / maxYearCents.toFloat()).coerceIn(0.16f, 0.96f)
+                } else {
+                    0.10f
+                }
                 MonthlyBarPoint(
                     year = y,
                     monthOrYearValue = y,
                     label = "${y % 100}年",
-                    heightFraction = ratios.getOrElse(idx) { 0.6f },
+                    heightFraction = frac,
                     isActive = y == ym.year,
                 )
             }
@@ -161,14 +171,14 @@ class StatisticsViewModel(
             .filter { resolveMonth(it) == ym.minusMonths(1).monthValue }
             .sumOf { it.amountCents }
         val deltaText = when {
-            period == StatsPeriodTab.YEAR -> if (kind == StatsKindTab.EXPENSE) "-3.2%" else "+6.5%"
+            period == StatsPeriodTab.YEAR -> "--"
             prevMonthTotal > 0L && rawTotal > 0L -> {
                 val pct = ((rawTotal - prevMonthTotal) * 100.0) / prevMonthTotal
                 val sign = if (pct >= 0) "+" else ""
                 String.format("%s%.1f%%", sign, pct)
             }
             rawTotal == 0L -> "0.0%"
-            else -> if (kind == StatsKindTab.EXPENSE) "-8.4%" else "+4.2%"
+            else -> "--"
         }
 
         StatisticsUiState(
@@ -225,7 +235,7 @@ class StatisticsViewModel(
         }
 
         val nonZeroOrPreset = allMeta.filter { (name, _, _) ->
-            (grouped[name]?.sumOf { it.amountCents } ?: 0L) > 0L || presetOrder.any { it.first == name }
+            (grouped[name]?.sumOf { it.amountCents } ?: 0L) > 0L
         }
         val maxAmount = nonZeroOrPreset.maxOfOrNull { (k, _, _) ->
             grouped[k]?.sumOf { it.amountCents } ?: 0L

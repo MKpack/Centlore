@@ -23,4 +23,7 @@ internal interface LifeEventDao {
 
     @Query("UPDATE life_events SET name = :name WHERE isDefault = 1")
     suspend fun updateDefaultEventName(name: String)
+
+    @Query("DELETE FROM life_events WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 }
