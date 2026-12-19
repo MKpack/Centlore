@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -57,14 +58,17 @@ object CentloreMotion {
 
     // 欢迎页 → 引导步骤 1（配合 OrganicBlob -> Cookie8Sided 共享元素形变，文字与按钮 fastEffects 淡入淡出）
     fun welcomeExit(): ExitTransition = fadeOut(tween(220))
-    fun welcomePopEnter(): EnterTransition = fadeIn(tween(220))
+    fun welcomePopEnter(): EnterTransition =
+        scaleIn(spatialSpring(), initialScale = 0.97f) + fadeIn(tween(220))
     fun fromWelcomeEnter(density: Density): EnterTransition {
         val dy = with(density) { 20.dp.roundToPx() }
         return fadeIn(tween(240)) + slideInVertically(spatialSpring()) { dy }
     }
     fun toWelcomePopExit(density: Density): ExitTransition {
-        val dy = with(density) { 20.dp.roundToPx() }
-        return fadeOut(tween(180)) + slideOutVertically(spatialSpring()) { dy }
+        val dy = with(density) { 28.dp.roundToPx() }
+        return slideOutVertically(spatialSpring()) { dy } +
+            scaleOut(spatialSpring(), targetScale = 0.95f) +
+            fadeOut(tween(180))
     }
 
     // 引导完成 → 05 首页
@@ -77,25 +81,36 @@ object CentloreMotion {
     fun tabEnter(): EnterTransition = fadeIn(tween(160))
     fun tabExit(): ExitTransition = fadeOut(tween(160))
 
-    // 二级页面弹簧推入 / 推出（10 个人与账户、11 主题与外观、08 事件详情）
+    // 二级页面弹簧推入 / M3E 共享轴轻缩回退（释放返回手势或点返回键后触发，不提前透出上层页）
     fun pushEnter(): EnterTransition =
         slideInHorizontally(spatialSpring()) { it } + fadeIn(tween(180))
 
     fun pushExit(): ExitTransition =
-        slideOutHorizontally(spatialSpring()) { -(it * 15) / 100 } + fadeOut(tween(180), targetAlpha = 0.88f)
+        slideOutHorizontally(spatialSpring()) { -(it * 12) / 100 } +
+            scaleOut(spatialSpring(), targetScale = 0.96f) +
+            fadeOut(tween(180), targetAlpha = 0.86f)
 
     fun pushPopEnter(): EnterTransition =
-        slideInHorizontally(spatialSpring()) { -(it * 15) / 100 } + fadeIn(tween(180), initialAlpha = 0.88f)
+        slideInHorizontally(spatialSpring()) { -(it * 8) / 100 } +
+            scaleIn(spatialSpring(), initialScale = 0.96f) +
+            fadeIn(tween(220), initialAlpha = 0.86f)
 
     fun pushPopExit(): ExitTransition =
-        slideOutHorizontally(spatialSpring()) { it } + fadeOut(tween(160))
+        slideOutHorizontally(spatialSpring()) { (it * 32) / 100 } +
+            scaleOut(spatialSpring(), targetScale = 0.94f) +
+            fadeOut(tween(180))
 
     // 09 记一笔全屏面板展开 / 收起
     fun recordSheetEnter(): EnterTransition =
         slideInVertically(spatialSpring()) { it / 3 } + scaleIn(spatialSpring(), initialScale = 0.92f) + fadeIn(tween(180))
 
     fun recordSheetExit(): ExitTransition =
-        slideOutVertically(spatialSpring()) { it / 3 } + fadeOut(tween(160))
+        slideOutVertically(spatialSpring()) { it / 4 } +
+            scaleOut(spatialSpring(), targetScale = 0.94f) +
+            fadeOut(tween(170))
+
+    fun recordSheetUnderlyingPopEnter(): EnterTransition =
+        scaleIn(spatialSpring(), initialScale = 0.97f) + fadeIn(tween(200))
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

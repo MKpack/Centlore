@@ -78,7 +78,7 @@ fun OnboardingFlowRoute(
         }
     }
 
-    BackHandler(enabled = currentStep > 0) {
+    BackHandler(enabled = true) {
         handleBack()
     }
 

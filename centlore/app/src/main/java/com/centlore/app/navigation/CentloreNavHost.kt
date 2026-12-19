@@ -1,5 +1,6 @@
 package com.centlore.app.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -157,7 +158,7 @@ fun CentloreNavHost(
                     val from = initialState.destination.route.orEmpty()
                     val to = targetState.destination.route.orEmpty()
                     when {
-                        from.startsWith("modal/add-tx") -> CentloreMotion.tabEnter()
+                        from.startsWith("modal/add-tx") -> CentloreMotion.recordSheetUnderlyingPopEnter()
                         from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
                             CentloreMotion.tabEnter()
                         else -> CentloreMotion.pushPopEnter()
@@ -392,6 +393,19 @@ fun CentloreNavHost(
                         onSaved = { navController.popBackStack() },
                     )
                 }
+            }
+
+            // 接管系统返回手势，禁用 Navigation Compose 默认的预测性返回提前透视；仅在松手确认后播放 M3E 自定义回退动效
+            BackHandler(enabled = showQuickMenu) {
+                showQuickMenu = false
+            }
+            val canPopBack = backStackEntry != null && navController.previousBackStackEntry != null
+            BackHandler(
+                enabled = canPopBack &&
+                    !showQuickMenu &&
+                    currentRoute != CentloreDestinations.ONBOARDING_FLOW,
+            ) {
+                navController.popBackStack()
             }
 
             // 单一常驻悬浮底部栏：4 个主 Tab 切换期间永不卸载、永不触发重复 sharedBounds 导致右侧 + 按钮抖动/变形
