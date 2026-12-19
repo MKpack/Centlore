@@ -315,13 +315,14 @@ fun InitialBalanceStepContent(
         AddAccountDialog(
             currencySymbol = uiState.currencySymbol,
             onDismiss = onDismissAddDialog,
-            onConfirm = { name, balance, subtitle, glyph, tone ->
+            onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
                 LedgerRepository.addAccount(
                     name = name,
                     initialRawBalance = balance,
                     subtitle = subtitle,
                     glyph = glyph,
                     tone = tone,
+                    isCreditCard = isCreditCard,
                 )
                 onDismissAddDialog()
             },
@@ -338,7 +339,7 @@ fun InitialBalanceStepContent(
                 editingAccount = null
             },
             onDismiss = { editingAccount = null },
-            onConfirm = { name, balance, subtitle, glyph, tone ->
+            onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
                 LedgerRepository.updateAccount(
                     accountId = target.id,
                     name = name,
@@ -346,6 +347,7 @@ fun InitialBalanceStepContent(
                     subtitle = subtitle,
                     glyph = glyph,
                     tone = tone,
+                    isCreditCard = isCreditCard,
                 )
                 editingAccount = null
             },
@@ -682,11 +684,16 @@ private fun ExpressiveAccountSummaryRow(
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val groupedBalance = formatRawInputGrouped(account.onboardingRawInput).ifEmpty { "0" }
-    val amountDisplay = if (currencySymbol.isNotEmpty()) {
-        "$currencySymbol $groupedBalance"
-    } else {
-        groupedBalance
+    val isNegative = account.onboardingBalanceCents < 0L || account.onboardingRawInput.trim().startsWith("-")
+    val absRaw = account.onboardingRawInput.trim().removePrefix("-")
+    val groupedBalance = formatRawInputGrouped(absRaw).ifEmpty { "0" }
+    val amountDisplay = buildString {
+        if (isNegative && groupedBalance != "0") append("-")
+        if (currencySymbol.isNotEmpty()) {
+            append(currencySymbol)
+            append(' ')
+        }
+        append(groupedBalance)
     }
     val amountFontSize = when {
         amountDisplay.length <= 11 -> 17.sp
@@ -759,7 +766,7 @@ private fun ExpressiveAccountSummaryRow(
             style = TextStyle(
                 fontSize = amountFontSize,
                 fontWeight = FontWeight.Bold,
-                color = cs.onSurface,
+                color = if (isNegative && groupedBalance != "0") cs.error else cs.onSurface,
                 fontFeatureSettings = TABULAR_NUMS,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),

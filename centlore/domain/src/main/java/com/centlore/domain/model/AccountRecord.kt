@@ -9,6 +9,7 @@ data class AccountRecord(
     val toneKey: String = "PRIMARY_CONTAINER",
     val balanceCents: Long = 0L,
     val onboardingBalanceCents: Long = balanceCents,
+    val isCreditCard: Boolean = false,
     val showInOnboarding: Boolean = true,
     val sortOrder: Int = 0,
     val createdAtEpochMs: Long = System.currentTimeMillis(),

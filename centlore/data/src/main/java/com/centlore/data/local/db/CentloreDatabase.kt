@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.centlore.data.crypto.DatabasePassphraseProvider
 import com.centlore.data.local.db.dao.AccountDao
 import com.centlore.data.local.db.dao.CategoryDao
@@ -30,7 +32,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         TransactionItemEntity::class,
         TransactionAttachmentEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 internal abstract class CentloreDatabase : RoomDatabase() {
@@ -43,6 +45,12 @@ internal abstract class CentloreDatabase : RoomDatabase() {
 
     companion object {
         private const val DB_NAME = "centlore_encrypted.db"
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE accounts ADD COLUMN isCreditCard INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         fun createEncrypted(
             context: Context,
@@ -59,6 +67,7 @@ internal abstract class CentloreDatabase : RoomDatabase() {
                 DB_NAME,
             )
                 .openHelperFactory(factory)
+                .addMigrations(MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
         }

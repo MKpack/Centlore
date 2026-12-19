@@ -7,17 +7,12 @@ import kotlinx.coroutines.flow.StateFlow
 
 class ProfileViewModel : ViewModel() {
     val snapshot: StateFlow<LedgerSnapshot> = LedgerRepository.snapshot
+    val currencyCode: StateFlow<String> = LedgerRepository.currencyCode
 
-    fun addAccount(name: String, initialRawBalance: String, subtitle: String) {
-        LedgerRepository.addAccount(
-            name = name,
-            initialRawBalance = initialRawBalance,
-            subtitle = subtitle,
-        )
-        fun reorderAccounts(orderedIds: List<String>) {
-        LedgerRepository.reorderAccounts(orderedIds)
+    fun deleteAccount(accountId: String) {
+        LedgerRepository.deleteAccount(accountId)
     }
-}
+
     fun reorderAccounts(orderedIds: List<String>) {
         LedgerRepository.reorderAccounts(orderedIds)
     }

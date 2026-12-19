@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -54,34 +55,40 @@ import com.centlore.app.core.designsystem.component.PaletteBrushIcon
 import com.centlore.app.core.designsystem.component.ReorderableAccountColumn
 import com.centlore.app.core.designsystem.component.SettingsGearIcon
 import com.centlore.app.core.designsystem.component.SplitAmountText
-import com.centlore.app.core.designsystem.component.TicketNotchCard
 import com.centlore.app.core.designsystem.component.dialog.AddAccountDialog
-import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Account
+import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
+import kotlin.math.abs
 
-// 10_个人与账户（对齐 2026-12-12 定稿 10_个人与账户.png）：
-// - 净资产票根：支持隐私小眼睛遮罩 + 右上「+ 添加账户」（弹出 D02 添加账户弹窗）
-// - 我的账户：展示全部已添加账户及当前余额
+// 10_个人与账户：
+// - 单一总资产卡片（已自动扣减信用卡负余额）+ 隐私小眼睛遮罩 + 右上「+ 添加账户」
+// - 我的账户：限高独立上下滚动区域；短按直接弹出编辑/删除抽屉，长按拖动重新排序
 // - 底部 3 栏快捷设置卡：隐私与安全锁 / 备份与导出 / 主题与外观
 @Composable
 fun ProfileRoute(
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
-    onEditAccounts: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onEditAccounts: () -> Unit,
     onOpenThemeSettings: () -> Unit,
     viewModel: ProfileViewModel = viewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
+    val currCode by viewModel.currencyCode.collectAsState()
+    val currencyOpt = SupportedCurrencyOptions.firstOrNull { it.code == currCode }
+        ?: SupportedCurrencyOptions.first()
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingAccount by remember { mutableStateOf<Account?>(null) }
 
     ProfileScreen(
         snapshot = snapshot,
+        currencyCode = currencyOpt.code,
+        currencySymbol = currencyOpt.symbol,
         onBack = onBack,
         onEditProfile = onEditProfile,
-        onEditAccounts = onEditAccounts,
+        onAccountClick = { acc -> editingAccount = acc },
         onReorderAccounts = viewModel::reorderAccounts,
         onOpenThemeSettings = onOpenThemeSettings,
         onAddNewAccountClick = { showAddDialog = true },
@@ -89,16 +96,42 @@ fun ProfileRoute(
 
     if (showAddDialog) {
         AddAccountDialog(
+            currencySymbol = currencyOpt.symbol,
             onDismiss = { showAddDialog = false },
-            onConfirm = { name, balance, subtitle, glyph, tone ->
+            onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
                 com.centlore.app.core.data.LedgerRepository.addAccount(
                     name = name,
                     initialRawBalance = balance,
                     subtitle = subtitle,
                     glyph = glyph,
                     tone = tone,
+                    isCreditCard = isCreditCard,
                 )
                 showAddDialog = false
+            },
+        )
+    }
+
+    editingAccount?.let { target ->
+        AddAccountDialog(
+            currencySymbol = currencyOpt.symbol,
+            editingAccount = target,
+            onDelete = {
+                viewModel.deleteAccount(target.id)
+                editingAccount = null
+            },
+            onDismiss = { editingAccount = null },
+            onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
+                com.centlore.app.core.data.LedgerRepository.updateAccount(
+                    accountId = target.id,
+                    name = name,
+                    initialRawBalance = balance,
+                    subtitle = subtitle,
+                    glyph = glyph,
+                    tone = tone,
+                    isCreditCard = isCreditCard,
+                )
+                editingAccount = null
             },
         )
     }
@@ -107,17 +140,17 @@ fun ProfileRoute(
 @Composable
 fun ProfileScreen(
     snapshot: LedgerSnapshot,
+    currencyCode: String = "CNY",
+    currencySymbol: String = "¥",
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
-    onEditAccounts: () -> Unit,
+    onAccountClick: (Account) -> Unit = {},
     onReorderAccounts: (List<String>) -> Unit = {},
     onOpenThemeSettings: () -> Unit,
     onAddNewAccountClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val isDark = LocalCentloreSemanticPalettes.current.isDark
-    val stubBg = if (isDark) cs.surface.copy(alpha = 0.44f) else Color.White.copy(alpha = 0.62f)
     var isMasked by remember { mutableStateOf(false) }
 
     CentloreCanvas(modifier = modifier) {
@@ -219,96 +252,111 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // 净资产物理票根
-            TicketNotchCard(
-                cornerRadius = 28.dp,
-                notchRadius = 11.dp,
-                upperContent = {
+            // 单一总资产卡片（已扣减全部信用卡负余额）
+            val maskedText = if (currencySymbol.isNotEmpty()) "$currencySymbol ****" else "****"
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(cs.primaryContainer)
+                    .padding(horizontal = 22.dp, vertical = 20.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { isMasked = !isMasked },
+                        ),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = { isMasked = !isMasked },
-                            ),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.profile_net_worth_cny),
-                                style = TextStyle(
-                                    fontSize = 12.5.sp,
-                                    color = cs.onPrimaryContainer.copy(alpha = 0.72f),
-                                ),
-                            )
-                            EyeVisibilityIcon(
-                                masked = isMasked,
-                                tint = cs.onPrimaryContainer.copy(alpha = 0.65f),
-                                size = 15.dp,
-                            )
+                        val headerTitle = if (currencyCode == "NONE") {
+                            stringResource(R.string.profile_total_assets)
+                        } else {
+                            stringResource(R.string.profile_total_assets_currency_format, currencyCode)
                         }
-
                         Text(
-                            text = stringResource(R.string.profile_add_account_btn),
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onAddNewAccountClick,
-                            ),
+                            text = headerTitle,
                             style = TextStyle(
                                 fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.onPrimaryContainer.copy(alpha = 0.72f),
                             ),
+                        )
+                        EyeVisibilityIcon(
+                            masked = isMasked,
+                            tint = cs.onPrimaryContainer.copy(alpha = 0.65f),
+                            size = 15.dp,
                         )
                     }
 
-                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.profile_add_account_btn),
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onAddNewAccountClick,
+                        ),
+                        style = TextStyle(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.primary,
+                        ),
+                    )
+                }
 
-                    if (isMasked) {
-                        Text(
-                            text = "¥ ****",
-                            style = TextStyle(
-                                fontSize = 36.sp,
-                                fontWeight = FontWeight.Black,
-                                color = cs.onPrimaryContainer,
-                            ),
-                        )
+                Spacer(Modifier.height(6.dp))
+
+                if (isMasked) {
+                    Text(
+                        text = maskedText,
+                        style = TextStyle(
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Black,
+                            color = cs.onPrimaryContainer,
+                        ),
+                    )
+                } else {
+                    SplitAmountText(
+                        cents = snapshot.totalAssetsCents,
+                        currencySymbol = currencySymbol,
+                        currencySize = 18.sp,
+                        wholeSize = 38.sp,
+                        decimalSize = 19.sp,
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                val caption = if (snapshot.creditLiabilityCents > 0L) {
+                    val debtFormatted = if (isMasked) {
+                        maskedText
+                    } else if (currencySymbol.isNotEmpty()) {
+                        "$currencySymbol ${formatCentsGrouped(snapshot.creditLiabilityCents)}"
                     } else {
-                        SplitAmountText(
-                            cents = snapshot.netWorthCents,
-                            currencySize = 18.sp,
-                            wholeSize = 38.sp,
-                            decimalSize = 19.sp,
-                        )
+                        formatCentsGrouped(snapshot.creditLiabilityCents)
                     }
-                },
-                lowerContent = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        NetWorthStubPill(
-                            label = stringResource(R.string.profile_total_assets),
-                            valueText = if (isMasked) "¥ ****" else "¥ ${formatCentsGrouped(snapshot.totalAssetsCents)}",
-                            backgroundColor = stubBg,
-                            modifier = Modifier.weight(1f),
-                        )
-                        NetWorthStubPill(
-                            label = stringResource(R.string.profile_pending_liability),
-                            valueText = if (isMasked) "¥ ****" else "¥ ${formatCentsGrouped(snapshot.pendingLiabilityCents)}",
-                            backgroundColor = stubBg,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                },
-            )
+                    stringResource(R.string.profile_total_assets_with_debt_format, debtFormatted)
+                } else {
+                    stringResource(R.string.profile_total_assets_summary_format, snapshot.accounts.size)
+                }
+                Text(
+                    text = caption,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        color = cs.onPrimaryContainer.copy(alpha = 0.66f),
+                        fontFeatureSettings = TABULAR_NUMS,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
 
@@ -325,28 +373,49 @@ fun ProfileScreen(
                 )
                 Text(
                     text = stringResource(R.string.profile_accounts_count_format, snapshot.accounts.size),
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onEditAccounts,
-                    ),
                     style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
                 )
             }
 
             Spacer(Modifier.height(10.dp))
 
-            ReorderableAccountColumn(
-                accounts = snapshot.accounts,
-                onReorder = onReorderAccounts,
-            ) { account, shape, isDragging, guardTap ->
-                AccountContiguousRow(
-                    account = account,
-                    isMasked = isMasked,
-                    shape = shape,
-                    isDragging = isDragging,
-                    onClick = { guardTap { onEditAccounts() } },
-                )
+            // 固定最大高度的独立滚动账户区（约 3.5 行可见，超出后容器内部上下滑动，短按直接编辑，长按拖动排序）
+            if (snapshot.accounts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(cs.surfaceContainerLow)
+                        .padding(horizontal = 16.dp, vertical = 22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.profile_accounts_empty_hint),
+                        style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 236.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    ReorderableAccountColumn(
+                        accounts = snapshot.accounts,
+                        onReorder = onReorderAccounts,
+                    ) { account, shape, isDragging, guardTap ->
+                        AccountContiguousRow(
+                            account = account,
+                            currencySymbol = currencySymbol,
+                            isMasked = isMasked,
+                            shape = shape,
+                            isDragging = isDragging,
+                            onClick = { guardTap { onAccountClick(account) } },
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -417,39 +486,9 @@ private fun ProfileSettingTile(
 }
 
 @Composable
-private fun NetWorthStubPill(
-    label: String,
-    valueText: String,
-    backgroundColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val cs = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(backgroundColor)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(fontSize = 11.sp, color = cs.onPrimaryContainer.copy(alpha = 0.65f)),
-        )
-        Text(
-            text = valueText,
-            style = TextStyle(
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.onPrimaryContainer,
-                fontFeatureSettings = TABULAR_NUMS,
-            ),
-        )
-    }
-}
-
-@Composable
 private fun AccountContiguousRow(
     account: Account,
+    currencySymbol: String,
     isMasked: Boolean,
     shape: RoundedCornerShape,
     isDragging: Boolean = false,
@@ -457,6 +496,20 @@ private fun AccountContiguousRow(
 ) {
     val cs = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val cents = account.currentBalanceCents
+    val isNegative = cents < 0L
+    val formattedBalance = if (isMasked) {
+        if (currencySymbol.isNotEmpty()) "$currencySymbol ****" else "****"
+    } else {
+        buildString {
+            if (isNegative) append("-")
+            if (currencySymbol.isNotEmpty()) {
+                append(currencySymbol)
+                append(' ')
+            }
+            append(formatCentsGrouped(abs(cents)))
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -502,11 +555,11 @@ private fun AccountContiguousRow(
         }
 
         Text(
-            text = if (isMasked) "¥ ****" else "¥ ${formatCentsGrouped(account.currentBalanceCents)}",
+            text = formattedBalance,
             style = TextStyle(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = cs.onSurface,
+                color = if (!isMasked && isNegative) cs.error else cs.onSurface,
                 fontFeatureSettings = TABULAR_NUMS,
             ),
         )

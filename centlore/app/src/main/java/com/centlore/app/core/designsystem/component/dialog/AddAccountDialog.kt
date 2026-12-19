@@ -115,7 +115,14 @@ fun AddAccountDialog(
     editingAccount: Account? = null,
     onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, rawBalance: String, subtitle: String, glyph: GlyphKind, tone: FlowerSemanticTone) -> Unit,
+    onConfirm: (
+        name: String,
+        rawBalance: String,
+        subtitle: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        isCreditCard: Boolean,
+    ) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -129,6 +136,7 @@ fun AddAccountDialog(
     val initialCategory = remember(editingAccount) {
         when {
             editingAccount == null -> AccountCategoryKind.DEBIT_CARD
+            editingAccount.isCreditCard -> AccountCategoryKind.CREDIT_CARD
             OtherPaymentOptions.any { it.glyph == editingAccount.glyph } -> AccountCategoryKind.OTHER_PAYMENT
             editingAccount.onboardingName.contains(creditKeyword) || editingAccount.subtitle.contains(creditKeyword) -> AccountCategoryKind.CREDIT_CARD
             else -> AccountCategoryKind.DEBIT_CARD
@@ -158,7 +166,7 @@ fun AddAccountDialog(
         )
     }
     var rawBalance by remember(editingAccount) {
-        mutableStateOf(editingAccount?.onboardingRawInput.orEmpty())
+        mutableStateOf(editingAccount?.onboardingRawInput?.removePrefix("-").orEmpty())
     }
 
     val activeOptions = if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) {
@@ -329,8 +337,23 @@ fun AddAccountDialog(
             )
             Spacer(Modifier.height(6.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                val columns = if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) 2 else 3
+            val isBankPicker = selectedCategory != AccountCategoryKind.OTHER_PAYMENT
+            val pickerContainerMod = if (isBankPicker) {
+                Modifier
+                    .fillMaxWidth()
+                    .height(172.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cs.surfaceContainerLow.copy(alpha = 0.42f))
+                    .padding(6.dp)
+                    .verticalScroll(rememberScrollState())
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Column(
+                modifier = pickerContainerMod,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                val columns = if (isBankPicker) 3 else 2
                 activeOptions.chunked(columns).forEachIndexed { rowIdx, rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -487,21 +510,31 @@ fun AddAccountDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    val isCredit = selectedCategory == AccountCategoryKind.CREDIT_CARD
+                    val hasNonZeroDebt = isCredit && (rawBalance.toBigDecimalOrNull()?.compareTo(java.math.BigDecimal.ZERO) ?: 0) > 0
                     Text(
                         text = stringResource(
-                            if (selectedCategory == AccountCategoryKind.CREDIT_CARD) {
-                                R.string.account_sheet_field_credit_balance
+                            if (isCredit) {
+                                R.string.account_sheet_field_credit_debt
                             } else {
                                 R.string.account_sheet_field_balance
                             },
                         ),
                         style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
                     )
-                    if (rawBalance.isNotEmpty() && currencySymbol.isNotEmpty()) {
+                    if (rawBalance.isNotEmpty() && (currencySymbol.isNotEmpty() || hasNonZeroDebt)) {
+                        val prefix = buildString {
+                            if (hasNonZeroDebt) append("-")
+                            if (currencySymbol.isNotEmpty()) append(currencySymbol)
+                        }
                         Text(
-                            text = currencySymbol,
+                            text = prefix,
                             modifier = Modifier.padding(start = 10.dp),
-                            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                            style = TextStyle(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasNonZeroDebt) cs.error else cs.primary,
+                            ),
                         )
                     }
                     BasicTextField(
@@ -518,7 +551,7 @@ fun AddAccountDialog(
                         textStyle = TextStyle(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = cs.onSurface,
+                            color = if (hasNonZeroDebt) cs.error else cs.onSurface,
                             fontFeatureSettings = TABULAR_NUMS,
                             textAlign = TextAlign.End,
                         ),
@@ -531,7 +564,13 @@ fun AddAccountDialog(
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                                 if (rawBalance.isEmpty()) {
                                     Text(
-                                        text = stringResource(R.string.account_sheet_field_balance_placeholder),
+                                        text = stringResource(
+                                            if (isCredit) {
+                                                R.string.account_sheet_field_credit_debt_placeholder
+                                            } else {
+                                                R.string.account_sheet_field_balance_placeholder
+                                            },
+                                        ),
                                         maxLines = 1,
                                         style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
                                     )
@@ -588,7 +627,8 @@ fun AddAccountDialog(
                             enabled = canSubmit,
                             role = Role.Button,
                             onClick = {
-                                val fallbackSubtitle = if (selectedCategory == AccountCategoryKind.CREDIT_CARD) {
+                                val isCredit = selectedCategory == AccountCategoryKind.CREDIT_CARD
+                                val fallbackSubtitle = if (isCredit) {
                                     creditSubDefault
                                 } else {
                                     context.getString(activeOption.defaultSubtitleRes)
@@ -600,6 +640,7 @@ fun AddAccountDialog(
                                     resolvedSubtitle,
                                     activeOption.glyph,
                                     activeOption.tone,
+                                    isCredit,
                                 )
                             },
                         ),

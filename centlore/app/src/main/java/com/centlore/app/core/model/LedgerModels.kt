@@ -86,6 +86,7 @@ data class Account(
     val tone: FlowerSemanticTone,
     val onboardingRawInput: String,
     val profileBaseDeltaCents: Long = 0L,
+    val isCreditCard: Boolean = false,
     val showInOnboarding: Boolean = true,
     val trackBalance: Boolean = true,
 ) {
@@ -93,7 +94,7 @@ data class Account(
         get() {
             if (!trackBalance) return 0L
             val cleaned = onboardingRawInput.trim().replace(",", "")
-            if (cleaned.isEmpty() || cleaned == ".") return 0L
+            if (cleaned.isEmpty() || cleaned == "." || cleaned == "-" || cleaned == "-.") return 0L
             return runCatching {
                 java.math.BigDecimal(cleaned).movePointRight(2).toLong()
             }.getOrDefault(0L)

@@ -245,11 +245,27 @@ private fun SplitAmountRowContent(
     wholeColor: Color,
     decimalColor: Color,
 ) {
-    val (whole, dec) = splitCentsFormatted(cents)
+    val isNegative = cents < 0L
+    val (whole, dec) = splitCentsFormatted(kotlin.math.abs(cents))
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.Bottom,
     ) {
+        if (isNegative) {
+            Text(
+                text = "-",
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(end = 2.dp, bottom = 3.dp),
+                style = TextStyle(
+                    fontSize = wholeSize * 0.8f,
+                    fontWeight = FontWeight.Black,
+                    color = wholeColor,
+                    fontFeatureSettings = TABULAR_NUMS,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
         if (currencySymbol.isNotEmpty()) {
             Text(
                 text = currencySymbol,

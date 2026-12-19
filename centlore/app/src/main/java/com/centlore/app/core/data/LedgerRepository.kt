@@ -36,7 +36,7 @@ data class LedgerSnapshot(
     val monthlyBudgetCents: Long = 500_000L,
     val baseMonthRecordCount: Int = 32,
     val historicalRecordCount: Int = 332,
-    val pendingLiabilityCents: Long = 120_000L,
+    val pendingLiabilityCents: Long = 0L,
     val accounts: List<Account> = seedPreviewAccounts(),
     val events: List<LifeEvent> = seedPreviewEvents(),
     val transactions: List<Transaction> = seedPreviewTransactions(),
@@ -46,11 +46,15 @@ data class LedgerSnapshot(
     val onboardingTotalCents: Long
         get() = accounts.filter { it.showInOnboarding }.sumOf { it.onboardingBalanceCents }
 
+    // 总资产 = 全部账户余额之和（信用卡欠款为负，自动扣减）
     val totalAssetsCents: Long
         get() = accounts.sumOf { it.currentBalanceCents }
 
+    val creditLiabilityCents: Long
+        get() = accounts.filter { it.currentBalanceCents < 0L }.sumOf { kotlin.math.abs(it.currentBalanceCents) }
+
     val netWorthCents: Long
-        get() = totalAssetsCents - pendingLiabilityCents
+        get() = totalAssetsCents
 
     val monthlyExpenseCents: Long
         get() = transactions
@@ -283,13 +287,20 @@ object LedgerRepository {
         subtitle: String = "自定义账户",
         glyph: GlyphKind = GlyphKind.ALIPAY_CARD,
         tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+        isCreditCard: Boolean = false,
     ) {
         val trimmed = name.trim()
         val cleaned = initialRawBalance.replace(",", "").trim()
-        if (trimmed.isEmpty() || cleaned.isEmpty() || cleaned == ".") return
-        val cents = parseRawToCents(cleaned)
+        if (trimmed.isEmpty() || cleaned.isEmpty() || cleaned == "." || cleaned == "-") return
+        val absCents = kotlin.math.abs(parseRawToCents(cleaned))
+        val cents = if (isCreditCard && absCents > 0L) -absCents else parseRawToCents(cleaned)
+        val draftValue = if (isCreditCard && absCents > 0L) {
+            "-${cleaned.removePrefix("-")}"
+        } else {
+            cleaned.removePrefix("-")
+        }
         val nextId = "acc_custom_${System.currentTimeMillis()}"
-        onboardingInputDrafts.update { it + (nextId to cleaned) }
+        onboardingInputDrafts.update { it + (nextId to draftValue) }
         container?.let { c ->
             ioScope.launch {
                 c.ledgerRepository.upsertAccount(
@@ -302,6 +313,7 @@ object LedgerRepository {
                         toneKey = tone.name,
                         balanceCents = cents,
                         onboardingBalanceCents = cents,
+                        isCreditCard = isCreditCard,
                         showInOnboarding = true,
                         sortOrder = _snapshot.value.accounts.size,
                     ),
@@ -317,13 +329,20 @@ object LedgerRepository {
         subtitle: String,
         glyph: GlyphKind,
         tone: FlowerSemanticTone,
+        isCreditCard: Boolean = false,
     ) {
         val trimmed = name.trim()
         val cleaned = initialRawBalance.replace(",", "").trim()
-        if (trimmed.isEmpty() || cleaned.isEmpty() || cleaned == ".") return
-        val cents = parseRawToCents(cleaned)
+        if (trimmed.isEmpty() || cleaned.isEmpty() || cleaned == "." || cleaned == "-") return
+        val absCents = kotlin.math.abs(parseRawToCents(cleaned))
+        val cents = if (isCreditCard && absCents > 0L) -absCents else parseRawToCents(cleaned)
+        val draftValue = if (isCreditCard && absCents > 0L) {
+            "-${cleaned.removePrefix("-")}"
+        } else {
+            cleaned.removePrefix("-")
+        }
         val existingIdx = _snapshot.value.accounts.indexOfFirst { it.id == accountId }.coerceAtLeast(0)
-        onboardingInputDrafts.update { it + (accountId to cleaned) }
+        onboardingInputDrafts.update { it + (accountId to draftValue) }
         container?.let { c ->
             ioScope.launch {
                 c.ledgerRepository.upsertAccount(
@@ -336,6 +355,7 @@ object LedgerRepository {
                         toneKey = tone.name,
                         balanceCents = cents,
                         onboardingBalanceCents = cents,
+                        isCreditCard = isCreditCard,
                         showInOnboarding = true,
                         sortOrder = existingIdx,
                     ),
@@ -509,6 +529,7 @@ object LedgerRepository {
                 tone = runCatching { FlowerSemanticTone.valueOf(acc.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
                 onboardingRawInput = rawInput,
                 profileBaseDeltaCents = delta,
+                isCreditCard = acc.isCreditCard,
                 showInOnboarding = acc.showInOnboarding,
                 trackBalance = true,
             )
@@ -582,18 +603,21 @@ object LedgerRepository {
 
     private fun parseRawToCents(raw: String): Long {
         val cleaned = raw.trim().replace(",", "")
-        if (cleaned.isEmpty() || cleaned == ".") return 0L
+        if (cleaned.isEmpty() || cleaned == "." || cleaned == "-" || cleaned == "-.") return 0L
         return runCatching { BigDecimal(cleaned).movePointRight(2).toLong() }.getOrDefault(0L)
     }
 
     private fun formatCentsPlain(cents: Long): String {
-        val whole = cents / 100L
-        val dec = kotlin.math.abs(cents % 100L)
-        return when {
+        val isNeg = cents < 0L
+        val absCents = kotlin.math.abs(cents)
+        val whole = absCents / 100L
+        val dec = absCents % 100L
+        val body = when {
             dec == 0L -> whole.toString()
             dec % 10L == 0L -> "$whole.${dec / 10L}"
             else -> String.format(Locale.US, "%d.%02d", whole, dec)
         }
+        return if (isNeg && absCents > 0L) "-$body" else body
     }
 }
 

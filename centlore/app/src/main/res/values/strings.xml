@@ -116,8 +116,9 @@
     <string name="account_sheet_field_remark">备注 / 尾号</string>
     <string name="account_sheet_field_remark_placeholder">如：工资卡 · 尾号 4821（选填）</string>
     <string name="account_sheet_field_balance">当前余额</string>
-    <string name="account_sheet_field_credit_balance">可用额度/余额</string>
+    <string name="account_sheet_field_credit_debt">当前待还欠款</string>
     <string name="account_sheet_field_balance_placeholder">请输入当前余额（必填）</string>
+    <string name="account_sheet_field_credit_debt_placeholder">无欠款填 0（记为负余额）</string>
     <string name="account_sheet_confirm_add">确认添加</string>
 
     <string name="account_type_debit">银行卡</string>
@@ -284,11 +285,14 @@
     <string name="profile_unnamed_nickname">未设置昵称</string>
     <string name="profile_recorded_summary_format">已记录 %1$d 天 · %2$d 笔账目</string>
     <string name="profile_edit_btn">编辑资料</string>
-    <string name="profile_net_worth_cny">净资产（CNY）</string>
+    <string name="profile_total_assets_currency_format">总资产（%1$s）</string>
+    <string name="profile_total_assets_with_debt_format">已扣减信用卡待还 %1$s</string>
+    <string name="profile_total_assets_summary_format">共 %1$d 个账户 · 实时汇总</string>
     <string name="profile_add_account_btn">+ 添加账户</string>
     <string name="profile_total_assets">总资产</string>
     <string name="profile_pending_liability">待还账单</string>
     <string name="profile_my_accounts">我的账户</string>
+    <string name="profile_accounts_empty_hint">暂未添加账户，点击上方「+ 添加账户」开始</string>
     <string name="profile_accounts_count_format">%1$d 个账户</string>
     <string name="profile_action_security">隐私与安全锁</string>
     <string name="profile_action_backup">备份与导出</string>

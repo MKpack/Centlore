@@ -7,6 +7,6 @@ data class UserProfileData(
     val defaultEventName: String = "我的日常",
     val currencyCode: String = "CNY",
     val monthlyBudgetCents: Long = 500_000L,
-    val pendingLiabilityCents: Long = 120_000L,
+    val pendingLiabilityCents: Long = 0L,
     val onboardingCompleted: Boolean = false,
 )
