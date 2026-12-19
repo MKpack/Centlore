@@ -32,18 +32,24 @@ fun CentloreWavyProgress(
     trackColor: Color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f),
 ) {
     var hasEnteredViewport by remember { mutableStateOf(false) }
-    var isForeground by remember { mutableStateOf(true) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    var isForeground by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
 
     LaunchedEffect(Unit) {
         hasEnteredViewport = true
     }
 
     DisposableEffect(lifecycleOwner) {
+        // 同步当前状态，仅在真正进入后台（ON_STOP）时归零省电；避免导航切页 ON_PAUSE/ON_RESUME 竞态导致波浪永久变平
+        isForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> isForeground = true
-                Lifecycle.Event.ON_PAUSE -> isForeground = false
+                Lifecycle.Event.ON_START,
+                Lifecycle.Event.ON_RESUME,
+                -> isForeground = true
+                Lifecycle.Event.ON_STOP -> isForeground = false
                 else -> Unit
             }
         }

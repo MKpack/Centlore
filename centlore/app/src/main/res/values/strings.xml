@@ -175,9 +175,9 @@
     <string name="home_monthly_income">本月收入</string>
     <string name="home_monthly_balance">本月结余</string>
     <string name="home_today_records">最近记录</string>
-    <string name="home_recent_records_count_format">最近 %1$d 笔</string>
+    <string name="home_view_all_records">全部记录 ›</string>
     <string name="home_daily_photos_title">生活照片记录</string>
-    <string name="home_daily_photos_more">查看回忆 ›</string>
+    <string name="home_daily_photos_more">全部照片 ›</string>
     <string name="home_recent_events">最近事件</string>
     <string name="home_ongoing_events_format">%1$d 个进行中</string>
     <string name="home_event_net_spend">事件累计净支出</string>

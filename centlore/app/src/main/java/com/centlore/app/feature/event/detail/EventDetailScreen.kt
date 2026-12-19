@@ -63,8 +63,10 @@ import com.centlore.app.core.model.LifeEvent
 @Composable
 fun EventDetailRoute(
     eventId: String,
+    initialSubTab: Int = 1,
     onBack: () -> Unit,
     onRecordIntoEvent: (String) -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     viewModel: EventDetailViewModel = viewModel(),
 ) {
     androidx.compose.runtime.LaunchedEffect(eventId) {
@@ -73,21 +75,25 @@ fun EventDetailRoute(
     val uiState by viewModel.uiState.collectAsState()
     EventDetailScreen(
         uiState = uiState,
+        initialSubTab = initialSubTab,
         onBack = onBack,
         onRecordIntoEvent = { onRecordIntoEvent(uiState.eventId) },
+        onTransactionClick = onTransactionClick,
     )
 }
 
 @Composable
 fun EventDetailScreen(
     uiState: EventDetailUiState,
+    initialSubTab: Int = 1,
     onBack: () -> Unit,
     onRecordIntoEvent: () -> Unit,
+    onTransactionClick: (String) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = LocalCentloreSemanticPalettes.current.isDark
     val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.62f)
-    var selectedSubTab by remember { mutableIntStateOf(1) } // 默认选中「账目」
+    var selectedSubTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
 
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -345,6 +351,7 @@ fun EventDetailScreen(
                                 transaction = tx,
                                 shape = contiguousGroupItemShape(idx, uiState.transactions.size),
                                 showEventBadge = false,
+                                onClick = { onTransactionClick(tx.id) },
                             )
                         }
                     }

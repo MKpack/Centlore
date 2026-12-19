@@ -78,9 +78,14 @@ object CentloreMotion {
 
     fun onboardingCompleteExit(): ExitTransition = fadeOut(tween(180))
 
-    // 底部悬浮栏 Tab 切换
-    fun tabEnter(): EnterTransition = fadeIn(tween(160))
-    fun tabExit(): ExitTransition = fadeOut(tween(160))
+    // 底部悬浮栏 Tab 切换（支持左滑/右滑方向感平滑切换）
+    fun tabEnter(forward: Boolean = true): EnterTransition =
+        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { if (forward) (it * 14) / 100 else -(it * 14) / 100 } +
+            fadeIn(tween(180))
+
+    fun tabExit(forward: Boolean = true): ExitTransition =
+        slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { if (forward) -(it * 14) / 100 else (it * 14) / 100 } +
+            fadeOut(tween(160))
 
     // 二级页面推入 / 返回：对称实体水平视差滑动（临界平滑无回弹、不半路淡出或怪异缩小）
     fun pushEnter(): EnterTransition =

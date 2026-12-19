@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,12 +19,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
@@ -127,6 +131,16 @@ fun CentloreNavHost(
     var showQuickMenu by remember { mutableStateOf(startDestination == CentloreDestinations.HOME_QUICK_MENU) }
 
     val globalSnapshot by LedgerRepository.snapshot.collectAsState()
+    val latestActiveTab by rememberUpdatedState(activeMainTab)
+    var tabDragAccumX by remember { mutableFloatStateOf(0f) }
+
+    fun routeTabOrdinal(route: String): Int = when (route) {
+        CentloreDestinations.HOME, CentloreDestinations.HOME_EVENT_VIEW, CentloreDestinations.HOME_QUICK_MENU -> 0
+        CentloreDestinations.LEDGER -> 1
+        CentloreDestinations.STATISTICS -> 2
+        CentloreDestinations.MEMORIES, CentloreDestinations.MEMORIES_TIMELINE -> 3
+        else -> -1
+    }
 
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
@@ -138,7 +152,32 @@ fun CentloreNavHost(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (showQuickMenu) Modifier.blur(14.dp) else Modifier),
+                        .then(if (showQuickMenu) Modifier.blur(14.dp) else Modifier)
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { tabDragAccumX = 0f },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    if (latestActiveTab != null) {
+                                        tabDragAccumX += dragAmount
+                                    }
+                                },
+                                onDragEnd = {
+                                    val curTab = latestActiveTab
+                                    val thresholdPx = 68.dp.toPx()
+                                    if (curTab != null) {
+                                        val tabs = MainTab.entries
+                                        val curIdx = curTab.ordinal
+                                        if (tabDragAccumX <= -thresholdPx && curIdx < tabs.lastIndex) {
+                                            switchMainTab(tabs[curIdx + 1])
+                                        } else if (tabDragAccumX >= thresholdPx && curIdx > 0) {
+                                            switchMainTab(tabs[curIdx - 1])
+                                        }
+                                    }
+                                    tabDragAccumX = 0f
+                                },
+                                onDragCancel = { tabDragAccumX = 0f },
+                            )
+                        },
                 ) {
                     NavHost(
                 navController = navController,
@@ -146,9 +185,11 @@ fun CentloreNavHost(
                 enterTransition = {
                     val from = initialState.destination.route.orEmpty()
                     val to = targetState.destination.route.orEmpty()
+                    val fromIdx = routeTabOrdinal(from)
+                    val toIdx = routeTabOrdinal(to)
                     when {
-                        from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
-                            CentloreMotion.tabEnter()
+                        fromIdx >= 0 && toIdx >= 0 ->
+                            CentloreMotion.tabEnter(forward = toIdx >= fromIdx)
                         from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
                             CentloreMotion.homeReveal()
                         else -> CentloreMotion.pushEnter()
@@ -157,9 +198,11 @@ fun CentloreNavHost(
                 exitTransition = {
                     val from = initialState.destination.route.orEmpty()
                     val to = targetState.destination.route.orEmpty()
+                    val fromIdx = routeTabOrdinal(from)
+                    val toIdx = routeTabOrdinal(to)
                     when {
-                        from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
-                            CentloreMotion.tabExit()
+                        fromIdx >= 0 && toIdx >= 0 ->
+                            CentloreMotion.tabExit(forward = toIdx >= fromIdx)
                         from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
                             CentloreMotion.onboardingCompleteExit()
                         else -> CentloreMotion.pushExit()
@@ -168,18 +211,22 @@ fun CentloreNavHost(
                 popEnterTransition = {
                     val from = initialState.destination.route.orEmpty()
                     val to = targetState.destination.route.orEmpty()
+                    val fromIdx = routeTabOrdinal(from)
+                    val toIdx = routeTabOrdinal(to)
                     when {
-                        from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
-                            CentloreMotion.tabEnter()
+                        fromIdx >= 0 && toIdx >= 0 ->
+                            CentloreMotion.tabEnter(forward = toIdx >= fromIdx)
                         else -> CentloreMotion.pushPopEnter()
                     }
                 },
                 popExitTransition = {
                     val from = initialState.destination.route.orEmpty()
                     val to = targetState.destination.route.orEmpty()
+                    val fromIdx = routeTabOrdinal(from)
+                    val toIdx = routeTabOrdinal(to)
                     when {
-                        from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
-                            CentloreMotion.tabExit()
+                        fromIdx >= 0 && toIdx >= 0 ->
+                            CentloreMotion.tabExit(forward = toIdx >= fromIdx)
                         else -> CentloreMotion.pushPopExit()
                     }
                 },
@@ -231,7 +278,7 @@ fun CentloreNavHost(
                         HomeRoute(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
-                            onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
+                            onEventClick = { id, tab -> navController.navigate(CentloreDestinations.eventDetail(id, tab)) },
                             onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             onScopeEventChanged = { activeHomeScopeEventId = it },
@@ -246,7 +293,7 @@ fun CentloreNavHost(
                         HomeRoute(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
-                            onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
+                            onEventClick = { id, tab -> navController.navigate(CentloreDestinations.eventDetail(id, tab)) },
                             onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             initialEventScopeId = "ev_nanjing",
@@ -262,7 +309,7 @@ fun CentloreNavHost(
                         HomeRoute(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
-                            onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
+                            onEventClick = { id, tab -> navController.navigate(CentloreDestinations.eventDetail(id, tab)) },
                             onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             initialShowQuickMenu = false,
@@ -329,16 +376,25 @@ fun CentloreNavHost(
 
                 composable(
                     route = CentloreDestinations.EVENT_DETAIL,
-                    arguments = listOf(navArgument("eventId") { type = NavType.StringType }),
+                    arguments = listOf(
+                        navArgument("eventId") { type = NavType.StringType },
+                        navArgument("tab") {
+                            type = NavType.IntType
+                            defaultValue = 1
+                        },
+                    ),
                     enterTransition = { CentloreMotion.pushEnter() },
                     popExitTransition = { CentloreMotion.pushPopExit() },
                 ) { entry ->
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         val eventId = entry.arguments?.getString("eventId") ?: "ev_grad_trip"
+                        val initialTab = entry.arguments?.getInt("tab") ?: 1
                         EventDetailRoute(
                             eventId = eventId,
+                            initialSubTab = initialTab,
                             onBack = { navController.popBackStack() },
                             onRecordIntoEvent = { id -> navController.navigate(CentloreDestinations.addTransaction(id)) },
+                            onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                         )
                     }
                 }

@@ -77,7 +77,7 @@ import com.centlore.app.feature.home.components.HomeRecentEventsGrid
 fun HomeRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: (String?) -> Unit,
-    onEventClick: (String) -> Unit,
+    onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     initialEventScopeId: String? = null,
@@ -152,7 +152,7 @@ fun HomeScreen(
     onOpenQuickMenu: () -> Unit,
     onDismissQuickMenu: () -> Unit,
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
-    onEventClick: (String) -> Unit,
+    onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -268,7 +268,8 @@ fun HomeScreen(
                     stubBg = stubBg,
                     pillBg = pillBg,
                     onExitEventScope = onExitEventScope,
-                    onOpenEventDetail = { onEventClick(activeEvent.id) },
+                    onOpenEventRecords = { onEventClick(activeEvent.id, 1) },
+                    onOpenEventPhotos = { onEventClick(activeEvent.id, 0) },
                     onTransactionClick = onTransactionClick,
                 )
             } else {
@@ -404,22 +405,22 @@ fun HomeScreen(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    Box(
-                        modifier = Modifier.widthIn(min = 84.dp),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_recent_records_count_format, uiState.recentTransactions.size),
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = cs.onSurfaceVariant,
-                                fontFeatureSettings = TABULAR_NUMS,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.home_view_all_records),
+                        maxLines = 1,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onEventClick("ev_default", 1) },
+                        ),
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.primary,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -460,7 +461,7 @@ fun HomeScreen(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Button,
-                                onClick = { onSelectTab(MainTab.MEMORIES) },
+                                onClick = { onEventClick("ev_default", 0) },
                             ),
                             style = TextStyle(
                                 fontSize = 12.sp,
@@ -491,7 +492,7 @@ fun HomeScreen(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
                                         role = Role.Button,
-                                        onClick = { onEventClick(story.eventId) },
+                                        onClick = { onEventClick(story.eventId, 0) },
                                     )
                                     .padding(12.dp),
                             ) {
@@ -576,7 +577,7 @@ fun HomeScreen(
 
                 HomeRecentEventsGrid(
                     events = uiState.recentEvents,
-                    onEventClick = onEventClick,
+                    onEventClick = { id -> onEventClick(id, 1) },
                 )
                 }
             }
@@ -617,7 +618,8 @@ private fun HomeEventScopeContent(
     stubBg: Color,
     pillBg: Color,
     @Suppress("UNUSED_PARAMETER") onExitEventScope: () -> Unit,
-    onOpenEventDetail: () -> Unit,
+    onOpenEventRecords: () -> Unit,
+    onOpenEventPhotos: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
@@ -704,8 +706,14 @@ private fun HomeEventScopeContent(
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
         )
         Text(
-            text = stringResource(R.string.home_event_includes_prepaid),
-            style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+            text = stringResource(R.string.home_view_all_records),
+            modifier = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onOpenEventRecords,
+            ),
+            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cs.primary),
         )
     }
 
@@ -737,11 +745,12 @@ private fun HomeEventScopeContent(
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
         )
         Text(
-            text = stringResource(R.string.home_event_view_full_memories),
+            text = stringResource(R.string.home_daily_photos_more),
             modifier = Modifier.clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onOpenEventDetail,
+                role = Role.Button,
+                onClick = onOpenEventPhotos,
             ),
             style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cs.primary),
         )
@@ -776,7 +785,7 @@ private fun HomeEventScopeContent(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onOpenEventDetail,
+                        onClick = onOpenEventPhotos,
                     )
                     .padding(10.dp),
             ) {

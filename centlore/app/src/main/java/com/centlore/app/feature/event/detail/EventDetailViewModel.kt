@@ -48,11 +48,7 @@ class EventDetailViewModel(
         val avgYuan = (ev.spendCents.toDouble() / 100.0) / days.toDouble()
         val avgText = String.format(Locale.US, "¥ %.1f", avgYuan)
 
-        val items = if (ev.isDefault) {
-            snap.transactions.take(6)
-        } else {
-            ev.eventTransactions
-        }
+        val items = ev.eventTransactions
 
         EventDetailUiState(
             eventId = ev.id,

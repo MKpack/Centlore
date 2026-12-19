@@ -258,7 +258,8 @@ fun StatisticsScreen(
                         .pointerInput(uiState.period) {
                             detectHorizontalDragGestures(
                                 onDragStart = { accumulatedDragX = 0f },
-                                onHorizontalDrag = { _, dragAmount ->
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
                                     accumulatedDragX += dragAmount
                                 },
                                 onDragEnd = {

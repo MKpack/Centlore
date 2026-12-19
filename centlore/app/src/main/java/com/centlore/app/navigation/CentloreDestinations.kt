@@ -14,10 +14,11 @@ object CentloreDestinations {
     const val MEMORIES_TIMELINE = "main/memories-timeline" // 08b_回忆_时间线（深链验证用）
     const val RECORD_ROUTE = "modal/add-tx?eventId={eventId}"
 
-    const val EVENT_DETAIL = "event/detail/{eventId}"
+    const val EVENT_DETAIL = "event/detail/{eventId}?tab={tab}"
     const val TRANSACTION_DETAIL = "transaction/detail/{txId}"
     const val PROFILE_ACCOUNTS = "profile/accounts"
     const val THEME_SETTINGS = "profile/theme"
+    const val CATEGORY_MANAGEMENT = "profile/categories"
 
     const val EDIT_PROFILE_STANDALONE = "profile/edit-user"
     const val EDIT_ACCOUNTS_STANDALONE = "profile/edit-accounts"
@@ -27,7 +28,7 @@ object CentloreDestinations {
     fun addTransaction(eventId: String? = null): String =
         if (eventId != null) "modal/add-tx?eventId=$eventId" else "modal/add-tx"
 
-    fun eventDetail(eventId: String): String = "event/detail/$eventId"
+    fun eventDetail(eventId: String, initialTab: Int = 1): String = "event/detail/$eventId?tab=$initialTab"
 
     fun transactionDetail(txId: String): String = "transaction/detail/$txId"
 }
