@@ -122,6 +122,7 @@ fun OnboardingFlowRoute(
                         onSelectCurrency = accountsViewModel::selectCurrency,
                         onRowFocusChanged = accountsViewModel::onRowFocusChanged,
                         onBalanceInputChanged = accountsViewModel::onBalanceInputChanged,
+                        onReorderAccounts = accountsViewModel::reorderAccounts,
                         onDeleteAccount = accountsViewModel::deleteAccount,
                         onOpenAddDialog = accountsViewModel::openAddAccountDialog,
                         onDismissAddDialog = accountsViewModel::dismissAddAccountDialog,

@@ -165,6 +165,8 @@ fun CentloreGlyph(
         GlyphKind.BANK_BOCOM -> R.drawable.ic_bank_bocom
         GlyphKind.BANK_PSBC -> R.drawable.ic_bank_psbc
         GlyphKind.BANK_PINGAN -> R.drawable.ic_bank_pingan
+        GlyphKind.BANK_JSB -> R.drawable.ic_bank_jsb
+        GlyphKind.BANK_JSRCB -> R.drawable.ic_bank_jsrcb
         GlyphKind.DEBIT_CARD -> R.drawable.ic_card_debit
         GlyphKind.CREDIT_CARD -> R.drawable.ic_card_credit
         GlyphKind.WALLET_OTHER -> R.drawable.ic_pay_wallet_other
@@ -414,6 +416,8 @@ fun CentloreGlyph(
             GlyphKind.BANK_BOCOM,
             GlyphKind.BANK_PSBC,
             GlyphKind.BANK_PINGAN,
+            GlyphKind.BANK_JSB,
+            GlyphKind.BANK_JSRCB,
             GlyphKind.DAILY_JOURNAL,
             GlyphKind.SPARKLE_STAR,
             -> Unit

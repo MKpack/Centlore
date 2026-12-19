@@ -14,6 +14,7 @@ interface LedgerDataRepository {
     fun observeAccounts(): Flow<List<AccountRecord>>
     suspend fun upsertAccount(account: AccountRecord)
     suspend fun updateAccountBalance(accountId: String, newBalanceCents: Long)
+    suspend fun reorderAccounts(orderedIds: List<String>)
     suspend fun deleteAccount(accountId: String)
 
     // 表 2：用户专属事件

@@ -27,6 +27,9 @@ internal interface AccountDao {
     @Query("UPDATE accounts SET balanceCents = balanceCents + :deltaCents WHERE id = :accountId")
     suspend fun adjustBalance(accountId: String, deltaCents: Long)
 
+    @Query("UPDATE accounts SET sortOrder = :sortOrder WHERE id = :accountId")
+    suspend fun updateSortOrder(accountId: String, sortOrder: Int)
+
     @Query("DELETE FROM accounts WHERE id = :accountId")
     suspend fun deleteById(accountId: String)
 }

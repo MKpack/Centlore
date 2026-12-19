@@ -344,6 +344,20 @@ object LedgerRepository {
         }
     }
 
+    fun reorderAccounts(orderedIds: List<String>) {
+        if (orderedIds.size <= 1) return
+        val orderMap = orderedIds.withIndex().associate { (idx, id) -> id to idx }
+        _snapshot.update { cur ->
+            val sorted = cur.accounts.sortedBy { orderMap[it.id] ?: Int.MAX_VALUE }
+            cur.copy(accounts = sorted)
+        }
+        container?.let { c ->
+            ioScope.launch {
+                c.ledgerRepository.reorderAccounts(orderedIds)
+            }
+        }
+    }
+
     fun deleteAccount(accountId: String) {
         onboardingInputDrafts.update { it - accountId }
         container?.let { c ->

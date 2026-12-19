@@ -1,6 +1,7 @@
 package com.centlore.app.feature.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -50,10 +51,10 @@ import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LockShieldIcon
 import com.centlore.app.core.designsystem.component.PaletteBrushIcon
+import com.centlore.app.core.designsystem.component.ReorderableAccountColumn
 import com.centlore.app.core.designsystem.component.SettingsGearIcon
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
-import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.dialog.AddAccountDialog
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.theme.centlorePressScale
@@ -81,6 +82,7 @@ fun ProfileRoute(
         onBack = onBack,
         onEditProfile = onEditProfile,
         onEditAccounts = onEditAccounts,
+        onReorderAccounts = viewModel::reorderAccounts,
         onOpenThemeSettings = onOpenThemeSettings,
         onAddNewAccountClick = { showAddDialog = true },
     )
@@ -108,6 +110,7 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
     onEditAccounts: () -> Unit,
+    onReorderAccounts: (List<String>) -> Unit = {},
     onOpenThemeSettings: () -> Unit,
     onAddNewAccountClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -333,15 +336,17 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                snapshot.accounts.forEachIndexed { idx, account ->
-                    AccountContiguousRow(
-                        account = account,
-                        isMasked = isMasked,
-                        shape = contiguousGroupItemShape(idx, snapshot.accounts.size),
-                        onClick = onEditAccounts,
-                    )
-                }
+            ReorderableAccountColumn(
+                accounts = snapshot.accounts,
+                onReorder = onReorderAccounts,
+            ) { account, shape, isDragging, guardTap ->
+                AccountContiguousRow(
+                    account = account,
+                    isMasked = isMasked,
+                    shape = shape,
+                    isDragging = isDragging,
+                    onClick = { guardTap { onEditAccounts() } },
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -447,6 +452,7 @@ private fun AccountContiguousRow(
     account: Account,
     isMasked: Boolean,
     shape: RoundedCornerShape,
+    isDragging: Boolean = false,
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -457,7 +463,12 @@ private fun AccountContiguousRow(
             .fillMaxWidth()
             .centlorePressScale(interaction, pressedScale = 0.985f)
             .clip(shape)
-            .background(cs.surfaceContainerLow)
+            .background(if (isDragging) cs.surfaceContainer else cs.surfaceContainerLow)
+            .border(
+                width = if (isDragging) 1.6.dp else 0.dp,
+                color = if (isDragging) cs.primary else Color.Transparent,
+                shape = shape,
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -477,7 +488,6 @@ private fun AccountContiguousRow(
                 tone = account.tone,
                 size = 42.dp,
                 iconSize = 18.dp,
-                onClick = onClick,
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

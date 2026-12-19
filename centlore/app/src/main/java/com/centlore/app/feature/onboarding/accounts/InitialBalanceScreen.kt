@@ -67,9 +67,9 @@ import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.OnboardingStepTopBar
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
+import com.centlore.app.core.designsystem.component.ReorderableAccountColumn
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
-import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.dialog.AddAccountDialog
 import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
@@ -105,6 +105,7 @@ fun InitialBalanceStandaloneRoute(
                 onSelectCurrency = viewModel::selectCurrency,
                 onRowFocusChanged = viewModel::onRowFocusChanged,
                 onBalanceInputChanged = viewModel::onBalanceInputChanged,
+                onReorderAccounts = viewModel::reorderAccounts,
                 onDeleteAccount = viewModel::deleteAccount,
                 onOpenAddDialog = viewModel::openAddAccountDialog,
                 onDismissAddDialog = viewModel::dismissAddAccountDialog,
@@ -131,6 +132,7 @@ fun InitialBalanceStepContent(
     onSelectCurrency: (String) -> Unit = {},
     onRowFocusChanged: (String, Boolean) -> Unit,
     onBalanceInputChanged: (String, String) -> Unit,
+    onReorderAccounts: (List<String>) -> Unit = {},
     onDeleteAccount: (String) -> Unit = {},
     onOpenAddDialog: () -> Unit,
     onDismissAddDialog: () -> Unit,
@@ -219,23 +221,36 @@ fun InitialBalanceStepContent(
                 )
             }
         } else {
-            // 连续分组只读账户列表（行内不可直接修改，点击任意行进入编辑抽屉修改或删除）
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                uiState.accounts.forEachIndexed { idx, acc ->
-                    val shape = contiguousGroupItemShape(index = idx, count = uiState.accounts.size)
-                    ExpressiveAccountSummaryRow(
-                        account = acc,
-                        currencySymbol = uiState.currencySymbol,
-                        shape = shape,
-                        onClick = {
+            // 连续分组只读账户列表（短按进入编辑抽屉，长按浮起拖动重新排序）
+            ReorderableAccountColumn(
+                accounts = uiState.accounts,
+                onReorder = onReorderAccounts,
+            ) { acc, shape, isDragging, guardTap ->
+                ExpressiveAccountSummaryRow(
+                    account = acc,
+                    currencySymbol = uiState.currencySymbol,
+                    shape = shape,
+                    isDragging = isDragging,
+                    onClick = {
+                        guardTap {
                             focusManager.clearFocus()
                             editingAccount = acc
-                        },
-                    )
-                }
+                        }
+                    },
+                )
+            }
+            if (uiState.accounts.size > 1) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.account_reorder_hint),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
             }
         }
 
@@ -661,6 +676,7 @@ private fun ExpressiveAccountSummaryRow(
     account: Account,
     currencySymbol: String,
     shape: Shape,
+    isDragging: Boolean = false,
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -680,7 +696,12 @@ private fun ExpressiveAccountSummaryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(cs.surfaceContainerLow)
+            .background(if (isDragging) cs.surfaceContainer else cs.surfaceContainerLow)
+            .border(
+                width = if (isDragging) 1.6.dp else 0.dp,
+                color = if (isDragging) cs.primary else Color.Transparent,
+                shape = shape,
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

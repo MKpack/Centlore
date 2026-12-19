@@ -14,5 +14,11 @@ class ProfileViewModel : ViewModel() {
             initialRawBalance = initialRawBalance,
             subtitle = subtitle,
         )
+        fun reorderAccounts(orderedIds: List<String>) {
+        LedgerRepository.reorderAccounts(orderedIds)
+    }
+}
+    fun reorderAccounts(orderedIds: List<String>) {
+        LedgerRepository.reorderAccounts(orderedIds)
     }
 }

@@ -82,7 +82,7 @@ private data class InstitutionOption(
     val isCustom: Boolean = false,
 )
 
-// 8 家主流银行官方矢量 Logo + 其他银行自定义
+// 10 家主流及区域银行官方矢量 Logo + 其他银行自定义
 private val BankInstitutionOptions = listOf(
     InstitutionOption(R.string.bank_cmb, R.string.bank_cmb, R.string.account_type_debit_sub, GlyphKind.BANK_CMB, FlowerSemanticTone.FITNESS_BANK),
     InstitutionOption(R.string.bank_icbc, R.string.bank_icbc_full, R.string.account_type_debit_sub, GlyphKind.BANK_ICBC, FlowerSemanticTone.DINING),
@@ -92,6 +92,8 @@ private val BankInstitutionOptions = listOf(
     InstitutionOption(R.string.bank_bocom, R.string.bank_bocom, R.string.account_type_debit_sub, GlyphKind.BANK_BOCOM, FlowerSemanticTone.TRANSIT),
     InstitutionOption(R.string.bank_psbc, R.string.bank_psbc, R.string.account_type_debit_sub, GlyphKind.BANK_PSBC, FlowerSemanticTone.SALAD_WECHAT),
     InstitutionOption(R.string.bank_pingan, R.string.bank_pingan, R.string.account_type_debit_sub, GlyphKind.BANK_PINGAN, FlowerSemanticTone.SHOPPING_AMBER),
+    InstitutionOption(R.string.bank_jsb, R.string.bank_jsb, R.string.account_type_debit_sub, GlyphKind.BANK_JSB, FlowerSemanticTone.TRANSIT),
+    InstitutionOption(R.string.bank_jsrcb, R.string.bank_jsrcb, R.string.account_type_debit_sub, GlyphKind.BANK_JSRCB, FlowerSemanticTone.FITNESS_BANK),
     InstitutionOption(R.string.bank_other, R.string.bank_other, R.string.bank_other_sub, GlyphKind.BANK_HALL, FlowerSemanticTone.NEUTRAL, isCustom = true),
 )
 
@@ -427,6 +429,9 @@ fun AddAccountDialog(
                                     )
                                 }
                             }
+                        }
+                        repeat(columns - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }

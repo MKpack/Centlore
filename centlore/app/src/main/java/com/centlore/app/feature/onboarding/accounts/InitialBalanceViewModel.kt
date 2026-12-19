@@ -76,6 +76,10 @@ class InitialBalanceViewModel(
         initialValue = InitialBalanceUiState(),
     )
 
+    fun reorderAccounts(orderedIds: List<String>) {
+        repository.reorderAccounts(orderedIds)
+    }
+
     fun deleteAccount(accountId: String) {
         if (activeId.value == accountId) activeId.value = null
         if (editingId.value == accountId) editingId.value = null

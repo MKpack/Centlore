@@ -40,6 +40,14 @@ internal class RoomLedgerDataRepository(
         accountDao.updateBalance(accountId, newBalanceCents)
     }
 
+    override suspend fun reorderAccounts(orderedIds: List<String>) {
+        database.withTransaction {
+            orderedIds.forEachIndexed { index, accountId ->
+                accountDao.updateSortOrder(accountId, index)
+            }
+        }
+    }
+
     override suspend fun deleteAccount(accountId: String) {
         accountDao.deleteById(accountId)
     }

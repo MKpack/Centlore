@@ -85,6 +85,7 @@
     <string name="initial_balance_add_account_cta">添加账户（银行卡 / 信用卡 / 其他支付方式）</string>
     <string name="initial_balance_status_empty">暂未添加账户 · 精确至分</string>
     <string name="initial_balance_status_added">已添加 %1$d 个账户 · 精确至分</string>
+    <string name="account_reorder_hint">点击账户可编辑，长按拖动可调整排序</string>
 
     <string name="currency_picker_title">选择默认币种</string>
     <string name="currency_picker_subtitle">切换后将同步更新金额前缀符号，也可选择纯净无符号模式</string>
@@ -138,6 +139,8 @@
     <string name="bank_bocom">交通银行</string>
     <string name="bank_psbc">邮储银行</string>
     <string name="bank_pingan">平安银行</string>
+    <string name="bank_jsb">江苏银行</string>
+    <string name="bank_jsrcb">农商银行</string>
     <string name="bank_other">其他银行</string>
     <string name="bank_other_sub">银行账户</string>
 

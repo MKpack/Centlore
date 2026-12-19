@@ -49,6 +49,8 @@ enum class GlyphKind {
     BANK_BOCOM,
     BANK_PSBC,
     BANK_PINGAN,
+    BANK_JSB,
+    BANK_JSRCB,
     CASH_WALLET,
     DAILY_JOURNAL,
     SPARKLE_STAR,
@@ -64,7 +66,9 @@ enum class GlyphKind {
             this == BANK_BOC ||
             this == BANK_BOCOM ||
             this == BANK_PSBC ||
-            this == BANK_PINGAN
+            this == BANK_PINGAN ||
+            this == BANK_JSB ||
+            this == BANK_JSRCB
 }
 
 data class UserProfile(
