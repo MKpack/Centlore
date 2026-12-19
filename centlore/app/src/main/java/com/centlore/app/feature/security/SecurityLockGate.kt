@@ -31,12 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import androidx.fragment.app.FragmentActivity
 import com.centlore.app.CentloreApplication
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -94,12 +96,17 @@ fun ProtectedPageGate(
             container.biometricAuthenticator.checkAvailability() == BiometricAvailability.AVAILABLE
     }
 
+    val bioTitle = stringResource(R.string.security_unlock_title_format, destination.displayName)
+    val bioSubtitle = stringResource(R.string.security_biometric_subtitle)
+    val keyBiometric = stringResource(R.string.security_key_biometric)
+    val keyDelete = stringResource(R.string.common_delete)
+
     fun triggerBiometric() {
         val host = activity ?: return
         container.biometricAuthenticator.authenticate(
             activity = host,
-            title = "解锁「${destination.displayName}」",
-            subtitle = "验证生物识别信息或改用数字密码",
+            title = bioTitle,
+            subtitle = bioSubtitle,
             onSuccess = {
                 scope.launch {
                     container.verifyPageAccessUseCase.unlockWithBiometric(destination)
@@ -131,7 +138,7 @@ fun ProtectedPageGate(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
             ) {
-                CircleIconButton(onClick = onCancel, contentDescription = "返回") {
+                CircleIconButton(onClick = onCancel, contentDescription = stringResource(R.string.common_back)) {
                     ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                 }
             }
@@ -139,7 +146,7 @@ fun ProtectedPageGate(
             Spacer(Modifier.height(36.dp))
 
             Text(
-                text = "输入数字密码",
+                text = stringResource(R.string.security_enter_pin),
                 style = TextStyle(
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Black,
@@ -149,7 +156,7 @@ fun ProtectedPageGate(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "验证身份以访问「${destination.displayName}」",
+                text = stringResource(R.string.security_verify_access_format, destination.displayName),
                 style = TextStyle(fontSize = 13.5.sp, color = cs.onSurfaceVariant),
             )
 
@@ -183,7 +190,7 @@ fun ProtectedPageGate(
                 listOf("1", "2", "3"),
                 listOf("4", "5", "6"),
                 listOf("7", "8", "9"),
-                listOf(if (biometricAvailable) "指纹" else "", "0", "删除"),
+                listOf(if (biometricAvailable) keyBiometric else "", "0", keyDelete),
             )
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -213,8 +220,8 @@ fun ProtectedPageGate(
                                             onClick = {
                                                 errorMessage = null
                                                 when (key) {
-                                                    "指纹" -> triggerBiometric()
-                                                    "删除" -> if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
+                                                    keyBiometric -> triggerBiometric()
+                                                    keyDelete -> if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
                                                     else -> {
                                                         if (pinInput.length < settings.pinLength) {
                                                             val next = pinInput + key
@@ -227,11 +234,11 @@ fun ProtectedPageGate(
                                                                         }
                                                                         is PinVerificationResult.InvalidPin -> {
                                                                             pinInput = ""
-                                                                            errorMessage = "密码错误，还可重试 ${res.remainingAttempts} 次"
+                                                                            errorMessage = context.getString(R.string.security_pin_wrong_format, res.remainingAttempts)
                                                                         }
                                                                         is PinVerificationResult.LockedOut -> {
                                                                             pinInput = ""
-                                                                            errorMessage = "尝试次数过多，请 ${res.retryAfterSeconds} 秒后再试"
+                                                                            errorMessage = context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds)
                                                                         }
                                                                         PinVerificationResult.PinNotConfigured -> {
                                                                             needsUnlock = false

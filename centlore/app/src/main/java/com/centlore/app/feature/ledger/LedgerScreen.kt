@@ -29,12 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.BatchCheckBoxIcon
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
@@ -129,7 +131,7 @@ fun LedgerScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                text = "账目",
+                                text = stringResource(R.string.ledger_title),
                                 style = TextStyle(
                                     fontSize = 26.sp,
                                     fontWeight = FontWeight.Black,
@@ -150,13 +152,13 @@ fun LedgerScreen(
                         ) {
                             CircleIconButton(
                                 onClick = { searchOpen = !searchOpen },
-                                contentDescription = "搜索账目",
+                                contentDescription = stringResource(R.string.ledger_search_desc),
                             ) {
                                 SearchGlassIcon(tint = cs.onSurface, size = 18.dp)
                             }
                             CircleIconButton(
                                 onClick = { /* 批量归集预留 */ },
-                                contentDescription = "批量归集",
+                                contentDescription = stringResource(R.string.ledger_batch_desc),
                             ) {
                                 BatchCheckBoxIcon(tint = cs.onSurface, size = 18.dp)
                             }
@@ -173,7 +175,7 @@ fun LedgerScreen(
                         OutlinedTextField(
                             value = searchQueryValue,
                             onValueChange = onSearchQueryChanged,
-                            placeholder = { Text("搜索账目标题或分类...") },
+                            placeholder = { Text(stringResource(R.string.ledger_search_placeholder)) },
                             singleLine = true,
                             shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
@@ -183,7 +185,7 @@ fun LedgerScreen(
                     }
 
                     ConnectedExpressiveFilterGroup(
-                        options = LedgerFilter.entries.map { it.label },
+                        options = LedgerFilter.entries.map { stringResource(it.labelRes) },
                         selectedIndex = uiState.selectedFilter.ordinal,
                         onSelect = onSelectFilter,
                     )
@@ -199,11 +201,11 @@ fun LedgerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        SummaryStripCell("月支出", "¥ ${formatCentsGrouped(uiState.monthlyExpenseCents)}", cs.onSurface)
+                        SummaryStripCell(stringResource(R.string.ledger_summary_expense), "¥ ${formatCentsGrouped(uiState.monthlyExpenseCents)}", cs.onSurface)
                         Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
-                        SummaryStripCell("月收入", "¥ ${formatCentsGrouped(uiState.monthlyIncomeCents)}", cs.primary)
+                        SummaryStripCell(stringResource(R.string.ledger_summary_income), "¥ ${formatCentsGrouped(uiState.monthlyIncomeCents)}", cs.primary)
                         Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
-                        SummaryStripCell("共记录", "${uiState.monthlyTxCount} 笔", cs.onSurface)
+                        SummaryStripCell(stringResource(R.string.ledger_summary_count_label), stringResource(R.string.common_tx_count_format, uiState.monthlyTxCount), cs.onSurface)
                     }
 
                     Spacer(Modifier.height(18.dp))

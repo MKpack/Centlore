@@ -9,7 +9,7 @@
 ### 1. 生活事件驱动记账（Life-Event Bookkeeping）
 - 除了默认常驻的「我的日常」账本外，支持随时创建独立生活事件（如「毕业旅行」「健身计划」「组装电脑」），独立跟踪事件预算、日均花销与专属流水。
 - **二维正交归类**：每一笔账单同时关联「所属生活事件」与「消费分类（预置通勤、餐饮等，支持用户持续新增自定义分类）」，既能按月看全局消费结构，也能按事件复盘专项花销。
-- **精细账单与多账户管理**：支持主账单下挂载多条点单/商品明细与多张本地关联小票/照片；账户支持追踪余额 / 仅记流水双模式、多币种符号切换（含无符号模式）、同银行多卡备注/尾号区分，以及 8 家主流银行专属几何矢量 Logo 与自定义银行扩展。
+- **精细账单与多账户管理**：支持主账单下挂载多条点单/商品明细与多张本地关联小票/照片；添加账户须填写初始余额并实时计入总资产，支持多币种符号切换（含无符号模式）、同银行多卡备注/尾号区分，以及 8 家主流银行专属几何矢量 Logo 与自定义银行扩展。
 
 ### 2. Material 3 Expressive 视觉与动态主题系统
 - 采用 Jetpack Compose + `MaterialExpressiveTheme` + `MotionScheme.expressive()` 物理弹簧动效体系。
@@ -59,6 +59,7 @@ centlore/
 
 - **语言与构建**：Kotlin `2.0.21` · Gradle Kotlin DSL · KSP `2.0.21-1.0.28` · JVM 17
 - **UI 框架**：Jetpack Compose · Material 3 Expressive (`1.5.0-alpha04`) · `androidx.graphics:graphics-shapes` · Navigation Compose
+- **国际化（i18n）**：全量界面文案与 UI 枚举统一收敛至 `app/src/main/res/values/strings.xml`（`@StringRes` / `stringResource`），后续仅需补充 `res/values-en/strings.xml` 即可无缝支持英文模式
 - **本地存储与加密**：Room `2.6.1` · `net.zetetic:sqlcipher-android:4.6.1` · Jetpack DataStore `1.1.1` · Android Keystore
 - **身份安全**：AndroidX Biometric `1.1.0` · PBKDF2WithHmacSHA256
 

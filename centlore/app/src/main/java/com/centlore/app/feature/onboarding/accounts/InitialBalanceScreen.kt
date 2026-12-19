@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -64,6 +65,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
@@ -119,7 +121,7 @@ fun InitialBalanceStandaloneRoute(
                 modifier = Modifier.weight(1f),
             )
             ExpressivePrimaryPillButton(
-                text = "保存修改",
+                text = stringResource(R.string.common_save_changes),
                 onClick = {
                     focusManager.clearFocus()
                     onSaved()
@@ -160,7 +162,7 @@ fun InitialBalanceStepContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "填写初始余额",
+                text = stringResource(R.string.initial_balance_title),
                 style = TextStyle(
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Black,
@@ -171,7 +173,7 @@ fun InitialBalanceStepContent(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "按需添加常用账户，留空余额则仅作支付渠道记流水",
+                text = stringResource(R.string.initial_balance_subtitle),
                 style = TextStyle(
                     fontSize = 13.sp,
                     color = cs.onSurfaceVariant,
@@ -182,12 +184,10 @@ fun InitialBalanceStepContent(
             Spacer(Modifier.height(18.dp))
 
             // 对称柔美波浪框包裹总资产数字
-            val trackedCount = uiState.accounts.count { it.onboardingRawInput.isNotBlank() && it.trackBalance }
             WavyScallopAssetFrame(
                 totalBalanceCents = uiState.totalBalanceCents,
                 currencyCode = uiState.currencyCode,
                 currencySymbol = uiState.currencySymbol,
-                trackedCount = trackedCount,
                 totalAccountCount = uiState.accounts.size,
                 onOpenCurrencyPicker = { showCurrencyPicker = true },
             )
@@ -207,7 +207,7 @@ fun InitialBalanceStepContent(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "还没有添加任何账户",
+                    text = stringResource(R.string.initial_balance_empty_title),
                     style = TextStyle(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -216,7 +216,7 @@ fun InitialBalanceStepContent(
                     ),
                 )
                 Text(
-                    text = "点击下方添加银行卡、信用卡或微信 / 支付宝等支付方式，也可以直接继续稍后再设。",
+                    text = stringResource(R.string.initial_balance_empty_desc),
                     textAlign = TextAlign.Center,
                     style = TextStyle(
                         fontSize = 12.5.sp,
@@ -226,29 +226,21 @@ fun InitialBalanceStepContent(
                 )
             }
         } else {
-            // 连续分组账户输入列表（每行支持实时改余额 + 编辑 + 删除）
+            // 连续分组只读账户列表（行内不可直接修改，点击任意行进入编辑抽屉修改或删除）
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 uiState.accounts.forEachIndexed { idx, acc ->
                     val shape = contiguousGroupItemShape(index = idx, count = uiState.accounts.size)
-                    ExpressiveAccountInputRow(
+                    ExpressiveAccountSummaryRow(
                         account = acc,
+                        currencySymbol = uiState.currencySymbol,
                         shape = shape,
-                        isActive = uiState.activeAccountId == acc.id,
-                        isEditingNow = uiState.editingAccountId == acc.id,
-                        onFocusChanged = { focused -> onRowFocusChanged(acc.id, focused) },
-                        onValueChange = { onBalanceInputChanged(acc.id, it) },
-                        onEditClick = {
+                        onClick = {
                             focusManager.clearFocus()
                             editingAccount = acc
                         },
-                        onDeleteClick = {
-                            focusManager.clearFocus()
-                            onDeleteAccount(acc.id)
-                        },
-                        onDone = { focusManager.clearFocus() },
                     )
                 }
             }
@@ -295,7 +287,7 @@ fun InitialBalanceStepContent(
             }
             Spacer(Modifier.width(10.dp))
             Text(
-                text = "添加账户（银行卡 / 信用卡 / 其他支付方式）",
+                text = stringResource(R.string.initial_balance_add_account_cta),
                 style = TextStyle(
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -326,11 +318,15 @@ fun InitialBalanceStepContent(
         )
     }
 
-    // 编辑已有账户抽屉
+    // 编辑已有账户抽屉（含删除该账户操作）
     editingAccount?.let { target ->
         AddAccountDialog(
             currencySymbol = uiState.currencySymbol,
             editingAccount = target,
+            onDelete = {
+                onDeleteAccount(target.id)
+                editingAccount = null
+            },
             onDismiss = { editingAccount = null },
             onConfirm = { name, balance, subtitle, glyph, tone ->
                 LedgerRepository.updateAccount(
@@ -365,7 +361,6 @@ private fun WavyScallopAssetFrame(
     totalBalanceCents: Long,
     currencyCode: String,
     currencySymbol: String,
-    trackedCount: Int,
     totalAccountCount: Int,
     onOpenCurrencyPicker: () -> Unit,
 ) {
@@ -410,7 +405,7 @@ private fun WavyScallopAssetFrame(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "初始总资产",
+                    text = stringResource(R.string.initial_balance_total_assets),
                     style = TextStyle(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -433,7 +428,11 @@ private fun WavyScallopAssetFrame(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    val badgeText = if (currencyCode == "NONE") "无符号" else "$currencyCode $currencySymbol"
+                    val badgeText = if (currencyCode == "NONE") {
+                        stringResource(R.string.currency_none)
+                    } else {
+                        "$currencyCode $currencySymbol"
+                    }
                     Text(
                         text = badgeText,
                         style = TextStyle(
@@ -462,10 +461,10 @@ private fun WavyScallopAssetFrame(
 
             Spacer(Modifier.height(5.dp))
 
-            val statusLabel = when {
-                totalAccountCount == 0 -> "暂未添加账户 · 精确至分"
-                trackedCount == 0 -> "已添加 $totalAccountCount 个账户 · 均仅记流水"
-                else -> "已追踪 $trackedCount / $totalAccountCount 个账户 · 精确至分"
+            val statusLabel = if (totalAccountCount == 0) {
+                stringResource(R.string.initial_balance_status_empty)
+            } else {
+                stringResource(R.string.initial_balance_status_added, totalAccountCount)
             }
             Text(
                 text = statusLabel,
@@ -544,7 +543,7 @@ private fun CurrencyPickerBottomSheet(
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = "选择默认币种",
+                text = stringResource(R.string.currency_picker_title),
                 style = TextStyle(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
@@ -555,7 +554,7 @@ private fun CurrencyPickerBottomSheet(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "切换后将同步更新金额前缀符号，也可选择纯净无符号模式",
+                text = stringResource(R.string.currency_picker_subtitle),
                 style = TextStyle(
                     fontSize = 12.5.sp,
                     color = cs.onSurfaceVariant,
@@ -622,7 +621,7 @@ private fun CurrencyPickerBottomSheet(
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = opt.label,
+                                            text = stringResource(opt.labelRes),
                                             style = TextStyle(
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -631,7 +630,7 @@ private fun CurrencyPickerBottomSheet(
                                             ),
                                         )
                                         Text(
-                                            text = if (opt.code == "NONE") "纯数字" else opt.code,
+                                            text = if (opt.code == "NONE") stringResource(R.string.currency_pure_number) else opt.code,
                                             style = TextStyle(
                                                 fontSize = 11.sp,
                                                 color = if (isSelected) cs.onPrimaryContainer.copy(alpha = 0.72f) else cs.onSurfaceVariant,
@@ -665,226 +664,90 @@ private fun CurrencyPickerBottomSheet(
 }
 
 @Composable
-private fun ExpressiveAccountInputRow(
+private fun ExpressiveAccountSummaryRow(
     account: Account,
+    currencySymbol: String,
     shape: Shape,
-    isActive: Boolean,
-    isEditingNow: Boolean,
-    onFocusChanged: (Boolean) -> Unit,
-    onValueChange: (String) -> Unit,
-    onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit,
-    onDone: () -> Unit,
+    onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val bgColor by animateColorAsState(
-        targetValue = if (isActive) cs.surface else cs.surfaceContainerLow,
-        animationSpec = tween(150),
-        label = "acc_row_bg",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (isActive) cs.primary else Color.Transparent,
-        animationSpec = tween(150),
-        label = "acc_row_border",
-    )
-
-    // 同步本地输入态：编辑期间直接同步驱动 BasicTextField，杜绝经过 Flow.combine 异步回流导致光标回跳
-    var localRawInput by remember(account.id) { mutableStateOf(account.onboardingRawInput) }
-    androidx.compose.runtime.LaunchedEffect(account.onboardingRawInput, isEditingNow) {
-        if (!isEditingNow && localRawInput != account.onboardingRawInput) {
-            localRawInput = account.onboardingRawInput
-        }
+    val groupedBalance = formatRawInputGrouped(account.onboardingRawInput).ifEmpty { "0" }
+    val amountDisplay = if (currencySymbol.isNotEmpty()) {
+        "$currencySymbol $groupedBalance"
+    } else {
+        groupedBalance
     }
-
-    // 下方输入框严格按用户填写原样展示（非编辑态仅加千分位逗号，绝不强行补 .00）
-    val shownText = when {
-        isEditingNow -> localRawInput
-        localRawInput.isBlank() -> ""
-        else -> formatRawInputGrouped(localRawInput)
-    }
-    val inputFontSize = when {
-        shownText.length <= 10 -> 17.sp
-        shownText.length <= 13 -> 15.sp
+    val amountFontSize = when {
+        amountDisplay.length <= 11 -> 17.sp
+        amountDisplay.length <= 14 -> 15.sp
         else -> 13.5.sp
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(bgColor)
-            .border(1.8.dp, borderColor, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(cs.surfaceContainerLow)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f),
         ) {
-            Row(
-                modifier = Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onEditClick,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FlowerDiscIcon(
-                    glyph = account.glyph,
-                    tone = account.tone,
-                    size = 38.dp,
-                    iconSize = 18.dp,
+            FlowerDiscIcon(
+                glyph = account.glyph,
+                tone = account.tone,
+                size = 38.dp,
+                iconSize = 18.dp,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = account.onboardingName,
+                    maxLines = 1,
+                    style = TextStyle(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (account.subtitle.isNotBlank()) {
                     Text(
-                        text = account.onboardingName,
+                        text = account.subtitle,
                         maxLines = 1,
                         style = TextStyle(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.onSurface,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                    if (account.subtitle.isNotBlank() && account.subtitle != "不计入总资产") {
-                        Text(
-                            text = account.subtitle,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontSize = 11.5.sp,
-                                color = cs.onSurfaceVariant,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
-                }
-            }
-
-            BasicTextField(
-                value = shownText,
-                onValueChange = { raw ->
-                    val cleaned = raw.replace(",", "")
-                    if (cleaned.isEmpty()) {
-                        localRawInput = ""
-                        onValueChange("")
-                    } else {
-                        val normalized = if (cleaned.startsWith(".")) "0$cleaned" else cleaned
-                        if (Regex("^\\d{0,12}(\\.\\d{0,2})?$").matches(normalized)) {
-                            localRawInput = cleaned
-                            onValueChange(cleaned)
-                        }
-                    }
-                },
-                singleLine = true,
-                cursorBrush = SolidColor(cs.primary),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { onDone() }),
-                textStyle = TextStyle(
-                    fontSize = inputFontSize,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.End,
-                    color = cs.onSurface,
-                    fontFeatureSettings = TABULAR_NUMS,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-                    .onFocusChanged { onFocusChanged(it.isFocused) },
-                decorationBox = { inner ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (shownText.isEmpty() && !isEditingNow) {
-                            Text(
-                                text = "不填则仅记流水",
-                                style = TextStyle(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = cs.onSurfaceVariant.copy(alpha = 0.65f),
-                                ),
-                            )
-                        } else {
-                            inner()
-                        }
-                    }
-                },
-            )
-        }
-
-        Spacer(Modifier.height(9.dp))
-        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.42f), thickness = 0.7.dp)
-        Spacer(Modifier.height(7.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = if (account.onboardingRawInput.isNotBlank()) "已计入初始总资产" else "仅作支付渠道记流水",
-                style = TextStyle(
-                    fontSize = 11.sp,
-                    color = cs.onSurfaceVariant.copy(alpha = 0.8f),
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(cs.surfaceContainer)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onEditClick,
-                        )
-                        .padding(horizontal = 11.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "编辑",
-                        style = TextStyle(
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.primary,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(cs.errorContainer.copy(alpha = 0.75f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onDeleteClick,
-                        )
-                        .padding(horizontal = 11.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "删除",
-                        style = TextStyle(
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.error,
+                            color = cs.onSurfaceVariant,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
                 }
             }
         }
+
+        Spacer(Modifier.width(12.dp))
+
+        Text(
+            text = amountDisplay,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                fontSize = amountFontSize,
+                fontWeight = FontWeight.Bold,
+                color = cs.onSurface,
+                fontFeatureSettings = TABULAR_NUMS,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
     }
 }
 
@@ -927,7 +790,7 @@ private fun InitialBalanceStepPreview() {
                     modifier = Modifier.weight(1f),
                 )
                 ExpressivePrimaryPillButton(
-                    text = "继续",
+                    text = stringResource(R.string.common_continue),
                     onClick = {},
                     modifier = Modifier.padding(bottom = 22.dp),
                 )

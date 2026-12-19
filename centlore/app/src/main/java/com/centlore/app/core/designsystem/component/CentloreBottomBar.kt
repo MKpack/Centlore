@@ -47,19 +47,22 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.theme.centloreSharedRecordFab
 
-enum class MainTab(val label: String) {
-    HOME("首页"),
-    LEDGER("账目"),
-    STATS("统计"),
-    MEMORIES("回忆"),
+enum class MainTab(@StringRes val labelRes: Int) {
+    HOME(R.string.nav_home),
+    LEDGER(R.string.nav_ledger),
+    STATS(R.string.nav_statistics),
+    MEMORIES(R.string.nav_memories),
 }
 
 // M3 Expressive 脱离边缘悬浮胶囊导航栏（首页 | 账目 | 统计 | 回忆）+ 右侧 60dp 超椭圆 + FAB（轻点记一笔 / 长按呼出模板菜单 05d）
@@ -135,6 +138,7 @@ fun CentloreBottomBar(
 
             val fabInteraction = remember { MutableInteractionSource() }
             val fabShape = RoundedCornerShape(20.dp)
+            val addRecordDesc = stringResource(R.string.nav_add_record)
             Box(
                 modifier = Modifier
                     .centloreSharedRecordFab()
@@ -160,7 +164,7 @@ fun CentloreBottomBar(
                             }
                         },
                     )
-                    .semantics { contentDescription = "记一笔" },
+                    .semantics { contentDescription = addRecordDesc },
                 contentAlignment = Alignment.Center,
             ) {
                 PlusGlyphIcon(
@@ -210,7 +214,7 @@ private fun FloatingTabPill(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = tab.label,
+                    text = stringResource(tab.labelRes),
                     maxLines = 1,
                     style = TextStyle(
                         fontSize = 13.sp,

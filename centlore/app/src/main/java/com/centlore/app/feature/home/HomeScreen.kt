@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -107,7 +109,7 @@ fun HomeRoute(
 
     if (showEventSelector) {
         SelectEventBottomSheet(
-            title = "切换首页视角",
+            title = stringResource(R.string.home_switch_scope_title),
             events = uiState.allEvents,
             selectedEventId = uiState.selectedScopeEventId ?: "ev_default",
             includeAllOption = false,
@@ -239,7 +241,7 @@ fun HomeScreen(
                                 ),
                             ) {
                                 Text(
-                                    text = "本月支出",
+                                    text = stringResource(R.string.home_monthly_expense),
                                     style = TextStyle(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
@@ -261,7 +263,7 @@ fun HomeScreen(
                                     .padding(horizontal = 11.dp, vertical = 4.dp),
                             ) {
                                 Text(
-                                    text = "第 ${uiState.monthDayElapsed} / ${uiState.monthDayTotal} 天",
+                                    text = stringResource(R.string.common_day_progress_format, uiState.monthDayElapsed, uiState.monthDayTotal),
                                     style = TextStyle(
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
@@ -306,13 +308,13 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             HomeStubPill(
-                                label = "本月收入",
+                                label = stringResource(R.string.home_monthly_income),
                                 valueText = if (uiState.isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(uiState.monthlyIncomeCents)}",
                                 backgroundColor = stubBg,
                                 modifier = Modifier.weight(1f),
                             )
                             HomeStubPill(
-                                label = "本月结余",
+                                label = stringResource(R.string.home_monthly_balance),
                                 valueText = if (uiState.isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(uiState.monthlyBalanceCents)}",
                                 backgroundColor = stubBg,
                                 modifier = Modifier.weight(1f),
@@ -332,7 +334,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(
-                        text = "今日记录",
+                        text = stringResource(R.string.home_today_records),
                         style = TextStyle(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
@@ -378,7 +380,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(
-                        text = "最近事件",
+                        text = stringResource(R.string.home_recent_events),
                         style = TextStyle(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
@@ -387,7 +389,7 @@ fun HomeScreen(
                         ),
                     )
                     Text(
-                        text = "${uiState.recentEvents.size} 个进行中",
+                        text = stringResource(R.string.home_ongoing_events_format, uiState.recentEvents.size),
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -454,7 +456,7 @@ private fun HomeEventScopeContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "事件累计净支出",
+                    text = stringResource(R.string.home_event_net_spend),
                     style = TextStyle(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -468,7 +470,7 @@ private fun HomeEventScopeContent(
                         .padding(horizontal = 11.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "第 ${event.elapsedDays} / ${event.durationDays} 天",
+                        text = stringResource(R.string.common_day_progress_format, event.elapsedDays, event.durationDays),
                         style = TextStyle(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -496,13 +498,13 @@ private fun HomeEventScopeContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 HomeStubPill(
-                    label = "起止日期",
+                    label = stringResource(R.string.home_event_date_range),
                     valueText = event.dateRangeShort,
                     backgroundColor = stubBg,
                     modifier = Modifier.weight(1f),
                 )
                 HomeStubPill(
-                    label = "日均支出",
+                    label = stringResource(R.string.home_event_daily_avg),
                     valueText = "¥ ${formatCentsGrouped(dailyAvgCents)}",
                     backgroundColor = stubBg,
                     modifier = Modifier.weight(1f),
@@ -521,11 +523,11 @@ private fun HomeEventScopeContent(
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
-            text = "事件最近记录",
+            text = stringResource(R.string.home_event_recent_records),
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
         )
         Text(
-            text = "含跨月预付",
+            text = stringResource(R.string.home_event_includes_prepaid),
             style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
         )
     }
@@ -553,11 +555,11 @@ private fun HomeEventScopeContent(
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
-            text = "精选影像",
+            text = stringResource(R.string.home_event_featured_photos),
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
         )
         Text(
-            text = "查看完整回忆 →",
+            text = stringResource(R.string.home_event_view_full_memories),
             modifier = Modifier.clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -571,15 +573,15 @@ private fun HomeEventScopeContent(
 
     val photoLabels = if (event.id == "ev_nanjing") {
         listOf(
-            Triple("玄武湖日落", Color(0xFF2D656D), Color(0xFF9EB5AD)),
-            Triple("梧桐大道", Color(0xFF5C7564), Color(0xFFB1C4B1)),
-            Triple("秦淮夜色", Color(0xFF8C624A), Color(0xFFD9AE8E)),
+            Triple(stringResource(R.string.home_sample_photo_xuanwu), Color(0xFF2D656D), Color(0xFF9EB5AD)),
+            Triple(stringResource(R.string.home_sample_photo_wutong), Color(0xFF5C7564), Color(0xFFB1C4B1)),
+            Triple(stringResource(R.string.home_sample_photo_qinhuai), Color(0xFF8C624A), Color(0xFFD9AE8E)),
         )
     } else {
         listOf(
-            Triple("洱海日出", Color(0xFF2D656D), Color(0xFF9EB5AD)),
-            Triple("苍山云海", Color(0xFF5C7564), Color(0xFFB1C4B1)),
-            Triple("古城夜色", Color(0xFF8C624A), Color(0xFFD9AE8E)),
+            Triple(stringResource(R.string.home_sample_photo_erhai), Color(0xFF2D656D), Color(0xFF9EB5AD)),
+            Triple(stringResource(R.string.home_sample_photo_cangshan), Color(0xFF5C7564), Color(0xFFB1C4B1)),
+            Triple(stringResource(R.string.home_sample_photo_oldtown), Color(0xFF8C624A), Color(0xFFD9AE8E)),
         )
     }
     Row(

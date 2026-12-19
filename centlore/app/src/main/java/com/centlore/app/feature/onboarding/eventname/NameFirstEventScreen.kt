@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
@@ -39,9 +41,9 @@ import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 
-// 04_创建你的默认事件（严格复刻 04_default_event.html）：
-// - 步骤 3/3 标签 + 30sp 极粗标题 + 副说明
-// - 居中 124dp Cookie8Sided 默认事件星芒花盘徽章（点击可触发弹簧轻转反馈）
+// 04_创建你的默认事件：
+// - 无步骤标签，直接展示 30sp 极粗标题 + 副说明
+// - 居中 124dp Cookie8Sided 默认事件日录手账徽章（点击可触发弹簧轻转反馈）
 // - 带外部标签的 20dp 圆角输入框 + 3 枚推荐胶囊（我的日常 / 生活点滴 / 日常开销）
 @Composable
 fun NameFirstEventStepContent(
@@ -61,18 +63,7 @@ fun NameFirstEventStepContent(
             .padding(top = 20.dp),
     ) {
         Text(
-            text = "第 3 步 · 共 3 步",
-            style = TextStyle(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
-                color = cs.primary,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-            ),
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "创建你的默认事件",
+            text = stringResource(R.string.default_event_title),
             style = TextStyle(
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Black,
@@ -83,7 +74,7 @@ fun NameFirstEventStepContent(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "每一笔日常花销都会先归入这里，未来也可以随时新建旅行、健身等独立事件。",
+            text = stringResource(R.string.default_event_subtitle),
             style = TextStyle(
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
@@ -98,10 +89,10 @@ fun NameFirstEventStepContent(
             contentAlignment = Alignment.Center,
         ) {
             FlowerDiscIcon(
-                glyph = GlyphKind.SPARKLE_STAR,
+                glyph = GlyphKind.DAILY_JOURNAL,
                 tone = FlowerSemanticTone.PRIMARY_CONTAINER,
                 size = 124.dp,
-                iconSize = 42.dp,
+                iconSize = 54.dp,
                 onClick = {},
             )
         }
@@ -109,10 +100,10 @@ fun NameFirstEventStepContent(
         Spacer(Modifier.height(36.dp))
 
         LabeledExpressiveInputField(
-            label = "默认事件名称",
+            label = stringResource(R.string.default_event_field_label),
             value = eventNameValue,
             onValueChange = onEventNameChanged,
-            placeholder = "我的日常",
+            placeholder = stringResource(R.string.default_event_default_name),
             onDone = {
                 focusManager.clearFocus()
                 if (eventNameValue.trim().isNotEmpty()) onSubmit()
@@ -121,11 +112,16 @@ fun NameFirstEventStepContent(
 
         Spacer(Modifier.height(18.dp))
 
+        val suggestionPills = listOf(
+            stringResource(R.string.default_event_suggestion_1),
+            stringResource(R.string.default_event_suggestion_2),
+            stringResource(R.string.default_event_suggestion_3),
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            uiState.suggestions.forEach { pill ->
+            suggestionPills.forEach { pill ->
                 val active = eventNameValue.trim() == pill
                 Box(
                     modifier = Modifier
@@ -172,7 +168,7 @@ private fun NameFirstEventPreview() {
                     modifier = Modifier.weight(1f),
                 )
                 ExpressivePrimaryPillButton(
-                    text = "开始记账",
+                    text = stringResource(R.string.onboarding_finish_cta),
                     onClick = {},
                     modifier = Modifier.padding(bottom = 22.dp),
                 )

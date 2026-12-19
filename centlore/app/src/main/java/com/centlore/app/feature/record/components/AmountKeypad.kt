@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 
@@ -119,7 +121,7 @@ fun AmountKeypad(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (hasOperator) "=" else "完成",
+                    text = if (hasOperator) "=" else stringResource(R.string.common_done),
                     style = TextStyle(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -211,6 +213,7 @@ private fun BackspaceKey(
     val cs = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
+    val backspaceDesc = stringResource(R.string.common_backspace)
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -223,7 +226,7 @@ private fun BackspaceKey(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .semantics { contentDescription = "退格" },
+            .semantics { contentDescription = backspaceDesc },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(20.dp)) {

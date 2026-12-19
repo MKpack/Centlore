@@ -13,7 +13,7 @@ internal object InitialLedgerSeedData {
 
     // 表 2：初始专属事件
     fun events(now: Long = System.currentTimeMillis()): List<LifeEventEntity> = listOf(
-        LifeEventEntity("ev_default", "我的日常", true, "常驻生活事件 · 每日日常归档", "SPARKLE_STAR", "PRIMARY_CONTAINER", 500_000L, 30, now),
+        LifeEventEntity("ev_default", "我的日常", true, "常驻生活事件 · 每日日常归档", "DAILY_JOURNAL", "PRIMARY_CONTAINER", 500_000L, 30, now),
         LifeEventEntity("ev_grad_trip", "毕业旅行", false, "10月18日 — 10月24日 · 大理 & 丽江", "PLANE", "TRANSIT", 320_000L, 7, now + 1),
         LifeEventEntity("ev_fitness", "健身计划", false, "9月01日 — 进行中 · 力量与体能训练", "FITNESS_DUMBBELL", "FITNESS_BANK", 150_000L, 30, now + 2),
         LifeEventEntity("ev_pc", "组装电脑", false, "10月02日 — 10月15日 · ITX 桌面主机", "MONITOR_PC", "SHOPPING_AMBER", 700_000L, 14, now + 3),

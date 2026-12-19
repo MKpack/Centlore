@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -110,12 +112,12 @@ fun MemoriesRoute(
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("新建生活事件", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.memories_new_event_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(16) },
-                    label = { Text("事件名称（如：京都秋游）") },
+                    label = { Text(stringResource(R.string.memories_new_event_hint)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                 )
@@ -128,11 +130,11 @@ fun MemoriesRoute(
                         showCreateDialog = false
                     },
                 ) {
-                    Text("创建", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_create), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("取消") }
+                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -173,7 +175,7 @@ fun MemoriesScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = "回忆",
+                            text = stringResource(R.string.memories_title),
                             style = TextStyle(
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Black,
@@ -205,7 +207,7 @@ fun MemoriesScreen(
                                         .padding(horizontal = 12.dp, vertical = 5.dp),
                                 ) {
                                     Text(
-                                        text = m.label,
+                                        text = stringResource(m.labelRes),
                                         style = TextStyle(
                                             fontSize = 12.sp,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -225,7 +227,7 @@ fun MemoriesScreen(
                         if (uiState.mode == MemoriesMode.BY_EVENT) {
                             CircleIconButton(
                                 onClick = onOpenCreateEvent,
-                                contentDescription = "新建事件",
+                                contentDescription = stringResource(R.string.memories_new_event),
                             ) {
                                 PlusGlyphIcon(tint = cs.primary, size = 18.dp, strokeWidthDp = 2.4.dp)
                             }
@@ -357,7 +359,7 @@ private fun WalletStackedEventsView(
                             ),
                         )
                         Text(
-                            text = "${ev.photoCount} 张影像",
+                            text = stringResource(R.string.common_photo_memory_count_format, ev.photoCount),
                             style = TextStyle(fontSize = 11.sp, color = subColor),
                         )
                     }
@@ -409,7 +411,7 @@ private fun WalletStackedEventsView(
                                     .padding(horizontal = 11.dp, vertical = 4.dp),
                             ) {
                                 Text(
-                                    text = "${featured.photoCount} 张影像",
+                                    text = stringResource(R.string.common_photo_memory_count_format, featured.photoCount),
                                     style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
                                 )
                             }
@@ -449,7 +451,7 @@ private fun WalletStackedEventsView(
                                 ),
                             )
                             Text(
-                                text = "共 ${featured.displayTxCount} 笔账目",
+                                text = stringResource(R.string.memories_total_tx_format, featured.displayTxCount),
                                 modifier = Modifier.padding(bottom = 3.dp),
                                 style = TextStyle(fontSize = 12.sp, color = Color.White.copy(alpha = 0.78f)),
                             )
@@ -485,7 +487,7 @@ private fun WalletStackedEventsView(
                                     .padding(horizontal = 14.dp, vertical = 8.dp),
                             ) {
                                 Text(
-                                    text = "展开回忆 →",
+                                    text = stringResource(R.string.memories_expand_cta),
                                     style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White),
                                 )
                             }
@@ -527,8 +529,8 @@ private fun TimelineFullFrameMemoryView(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChipPill("全部回忆", selected = !mediaOnly, onClick = { onSetMediaOnly(false) })
-                FilterChipPill("仅看影像", selected = mediaOnly, onClick = { onSetMediaOnly(true) })
+                FilterChipPill(stringResource(R.string.memories_filter_all), selected = !mediaOnly, onClick = { onSetMediaOnly(false) })
+                FilterChipPill(stringResource(R.string.memories_filter_media_only), selected = mediaOnly, onClick = { onSetMediaOnly(true) })
             }
 
             Row(
@@ -551,7 +553,7 @@ private fun TimelineFullFrameMemoryView(
                     size = 14.dp,
                 )
                 Text(
-                    text = if (hideAmount) "显示金额" else "隐藏金额",
+                    text = stringResource(if (hideAmount) R.string.memories_show_amount else R.string.memories_hide_amount),
                     style = TextStyle(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -797,7 +799,13 @@ private fun TimelineFullFrameMemoryView(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        val labels = listOf("8月", "9月", "10月", story.monthTickLabel, "12月")
+                        val labels = listOf(
+                            stringResource(R.string.common_month_format, 8),
+                            stringResource(R.string.common_month_format, 9),
+                            stringResource(R.string.common_month_format, 10),
+                            story.monthTickLabel,
+                            stringResource(R.string.common_month_format, 12),
+                        )
                         labels.forEachIndexed { idx, lbl ->
                             val isHighlighted = idx == 3
                             Text(

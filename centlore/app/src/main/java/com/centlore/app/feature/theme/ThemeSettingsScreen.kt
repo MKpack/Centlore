@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +64,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
@@ -122,11 +124,12 @@ fun ThemeSettingsScreen(
     val cs = MaterialTheme.colorScheme
     val isDark = LocalCentloreSemanticPalettes.current.isDark
 
+    val presetTitle = stringResource(settings.preset.titleRes)
     val activeTagLabel = when {
-        settings.useDynamicColor -> "壁纸动态 · Material You"
-        settings.useCustomSeed -> "自定义主题 · ${settings.hexLabel}"
-        settings.preset == CentlorePalettePreset.NORDIC_TEAL -> "当前默认 · ${settings.preset.title}"
-        else -> "当前主题 · ${settings.preset.title}"
+        settings.useDynamicColor -> stringResource(R.string.theme_badge_dynamic)
+        settings.useCustomSeed -> stringResource(R.string.theme_badge_custom_format, settings.hexLabel)
+        settings.preset == CentlorePalettePreset.NORDIC_TEAL -> stringResource(R.string.theme_badge_default_format, presetTitle)
+        else -> stringResource(R.string.theme_badge_current_format, presetTitle)
     }
 
     val tagPillBg = if (isDark) cs.surface.copy(alpha = 0.56f) else Color.White.copy(alpha = 0.72f)
@@ -152,13 +155,13 @@ fun ThemeSettingsScreen(
             ) {
                 CircleIconButton(
                     onClick = onBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.common_back),
                 ) {
                     ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                 }
 
                 Text(
-                    text = "主题与外观",
+                    text = stringResource(R.string.theme_title),
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -200,7 +203,7 @@ fun ThemeSettingsScreen(
                         }
 
                         Text(
-                            text = "实时预览",
+                            text = stringResource(R.string.theme_preview_label),
                             style = TextStyle(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Normal,
@@ -231,7 +234,7 @@ fun ThemeSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "HCT 70 / 20 / 10 色阶已生效",
+                            text = stringResource(R.string.theme_preview_hct_active),
                             style = TextStyle(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -255,7 +258,7 @@ fun ThemeSettingsScreen(
                                 .padding(horizontal = 12.dp, vertical = 5.dp),
                         ) {
                             Text(
-                                text = "记一笔",
+                                text = stringResource(R.string.nav_add_record),
                                 style = TextStyle(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
@@ -272,7 +275,7 @@ fun ThemeSettingsScreen(
 
             // 显示模式（浅色 / 深色 / 跟随系统）
             Text(
-                text = "显示模式",
+                text = stringResource(R.string.theme_section_mode),
                 modifier = Modifier.padding(horizontal = 2.dp),
                 style = TextStyle(
                     fontSize = 14.sp,
@@ -285,7 +288,7 @@ fun ThemeSettingsScreen(
             Spacer(Modifier.height(10.dp))
 
             ConnectedExpressiveFilterGroup(
-                options = AppearanceMode.entries.map { it.label },
+                options = AppearanceMode.entries.map { stringResource(it.labelRes) },
                 selectedIndex = settings.appearanceMode.ordinal,
                 onSelect = { idx -> onSelectMode(AppearanceMode.entries[idx]) },
             )
@@ -301,7 +304,7 @@ fun ThemeSettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "精选主题色",
+                    text = stringResource(R.string.theme_section_presets),
                     style = TextStyle(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -310,7 +313,7 @@ fun ThemeSettingsScreen(
                     ),
                 )
                 Text(
-                    text = "6 套 HCT 调色板",
+                    text = stringResource(R.string.theme_presets_count),
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -451,7 +454,7 @@ private fun PaletteSwatchCard(
         }
 
         Text(
-            text = preset.title,
+            text = stringResource(preset.titleRes),
             style = TextStyle(
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -461,7 +464,7 @@ private fun PaletteSwatchCard(
         )
 
         Text(
-            text = preset.tag,
+            text = stringResource(preset.tagRes),
             style = TextStyle(
                 fontSize = 10.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -520,7 +523,7 @@ private fun CustomSeedAndDynamicCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "自定义主题色",
+                text = stringResource(R.string.theme_section_custom),
                 style = TextStyle(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -609,7 +612,7 @@ private fun CustomSeedAndDynamicCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "跟随壁纸动态取色",
+                    text = stringResource(R.string.theme_section_dynamic),
                     style = TextStyle(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,

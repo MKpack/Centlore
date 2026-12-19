@@ -60,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -192,7 +194,7 @@ fun AvatarCropScreen(
             }
 
             Text(
-                text = "裁剪头像",
+                text = stringResource(R.string.avatar_crop_title),
                 style = TextStyle(
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -220,7 +222,7 @@ fun AvatarCropScreen(
                     .padding(horizontal = 13.dp, vertical = 7.dp),
             ) {
                 Text(
-                    text = "复位",
+                    text = stringResource(R.string.avatar_crop_reset),
                     style = TextStyle(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -316,7 +318,7 @@ fun AvatarCropScreen(
 
                     Image(
                         bitmap = bmp.asImageBitmap(),
-                        contentDescription = "待裁剪头像原图",
+                        contentDescription = stringResource(R.string.avatar_crop_image_desc),
                         contentScale = ContentScale.FillBounds,
                         modifier = Modifier
                             .requiredSize(width = drawWidthDp, height = drawHeightDp)
@@ -329,7 +331,7 @@ fun AvatarCropScreen(
                     )
                 } else {
                     Text(
-                        text = "无法读取所选图片",
+                        text = stringResource(R.string.avatar_crop_load_error),
                         style = TextStyle(fontSize = 14.sp, color = darkOnSurfaceVariant),
                     )
                 }
@@ -393,9 +395,9 @@ fun AvatarCropScreen(
 
                 Text(
                     text = if (zoom > 1.02f) {
-                        String.format(java.util.Locale.US, "双指缩放或拖动 · %.1fx（双击还原）", zoom)
+                        stringResource(R.string.avatar_crop_hint_zoomed, zoom)
                     } else {
-                        "双指放大或双击图片，拖动选取局部区域"
+                        stringResource(R.string.avatar_crop_hint_default)
                     },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -434,7 +436,7 @@ fun AvatarCropScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "重新选图",
+                    text = stringResource(R.string.avatar_crop_repick),
                     style = TextStyle(
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -487,7 +489,7 @@ fun AvatarCropScreen(
                     )
                 } else {
                     Text(
-                        text = "确定",
+                        text = stringResource(R.string.common_confirm),
                         style = TextStyle(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,

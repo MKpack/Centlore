@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
@@ -81,7 +83,7 @@ fun ProfileSetupStandaloneRoute(
                 modifier = Modifier.weight(1f),
             )
             ExpressivePrimaryPillButton(
-                text = "保存修改",
+                text = stringResource(R.string.common_save_changes),
                 enabled = viewModel.nicknameInput.trim().isNotEmpty(),
                 onClick = {
                     focusManager.clearFocus()
@@ -137,7 +139,7 @@ fun ProfileSetupStepContent(
             .padding(top = 20.dp),
     ) {
         Text(
-            text = "设置你的信息",
+            text = stringResource(R.string.profile_setup_title),
             style = TextStyle(
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Black,
@@ -148,7 +150,7 @@ fun ProfileSetupStepContent(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "设置你的昵称与头像，开启专属的日常账本。",
+            text = stringResource(R.string.profile_setup_subtitle),
             style = TextStyle(
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
@@ -168,7 +170,7 @@ fun ProfileSetupStepContent(
                 frameKind = AvatarFrameKind.COOKIE_FLOWER,
                 customShapeOverride = morphedAvatarShape,
                 showCameraBadge = true,
-                contentDescriptionText = "点击头像从相册选取并裁剪",
+                contentDescriptionText = stringResource(R.string.profile_setup_avatar_hint),
                 onClick = {
                     photoPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -178,7 +180,7 @@ fun ProfileSetupStepContent(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "点击头像从相册选取并裁剪",
+                text = stringResource(R.string.profile_setup_avatar_hint),
                 style = TextStyle(
                     fontSize = 12.5.sp,
                     color = cs.onSurfaceVariant,
@@ -190,10 +192,10 @@ fun ProfileSetupStepContent(
         Spacer(Modifier.height(40.dp))
 
         LabeledExpressiveInputField(
-            label = "你的昵称",
+            label = stringResource(R.string.profile_setup_nickname_label),
             value = nicknameValue,
             onValueChange = onNicknameChanged,
-            placeholder = "请输入你的昵称（最多 50 字）",
+            placeholder = stringResource(R.string.profile_setup_nickname_placeholder),
             showClearButton = nicknameValue.isNotEmpty(),
             onDone = {
                 focusManager.clearFocus()
@@ -209,7 +211,13 @@ fun ProfileSetupStepContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (nicknameValue.trim().isEmpty()) "填写昵称后即可继续（不可跳过）" else "支持中英文与符号",
+                text = stringResource(
+                    if (nicknameValue.trim().isEmpty()) {
+                        R.string.profile_setup_nickname_required_hint
+                    } else {
+                        R.string.profile_setup_nickname_allowed_hint
+                    },
+                ),
                 style = TextStyle(
                     fontSize = 12.sp,
                     color = cs.onSurfaceVariant.copy(alpha = 0.8f),
@@ -217,7 +225,7 @@ fun ProfileSetupStepContent(
                 ),
             )
             Text(
-                text = "${nicknameValue.length} / $MAX_NICKNAME_LENGTH",
+                text = stringResource(R.string.profile_setup_nickname_counter, nicknameValue.length, MAX_NICKNAME_LENGTH),
                 style = TextStyle(
                     fontSize = 11.5.sp,
                     color = if (nicknameValue.length >= MAX_NICKNAME_LENGTH) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.7f),
@@ -263,7 +271,7 @@ private fun ProfileSetupPreview() {
                     modifier = Modifier.weight(1f),
                 )
                 ExpressivePrimaryPillButton(
-                    text = "继续",
+                    text = stringResource(R.string.common_continue),
                     onClick = {},
                     modifier = Modifier.padding(bottom = 22.dp),
                 )

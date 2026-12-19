@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.TrashCanIcon
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
@@ -75,7 +77,7 @@ fun DeleteConfirmDialog(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = "删除这笔记录?",
+                text = stringResource(R.string.delete_tx_title),
                 style = TextStyle(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
@@ -87,7 +89,7 @@ fun DeleteConfirmDialog(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "删除后将从账目、统计与所属事件中移除，账户余额会同步回退。",
+                text = stringResource(R.string.delete_tx_desc),
                 textAlign = TextAlign.Center,
                 style = TextStyle(
                     fontSize = 13.sp,
@@ -175,7 +177,7 @@ fun DeleteConfirmDialog(
                         .padding(horizontal = 18.dp, vertical = 11.dp),
                 ) {
                     Text(
-                        text = "取消",
+                        text = stringResource(R.string.common_cancel),
                         style = TextStyle(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -200,7 +202,7 @@ fun DeleteConfirmDialog(
                         .padding(horizontal = 24.dp, vertical = 11.dp),
                 ) {
                     Text(
-                        text = "删除",
+                        text = stringResource(R.string.common_delete),
                         style = TextStyle(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,

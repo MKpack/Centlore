@@ -1,7 +1,9 @@
 package com.centlore.app.feature.memories
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.MemoryStoryItem
@@ -12,9 +14,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-enum class MemoriesMode(val label: String) {
-    BY_EVENT("按事件"),
-    BY_TIMELINE("按时间线"),
+enum class MemoriesMode(@StringRes val labelRes: Int) {
+    BY_EVENT(R.string.memories_mode_by_event),
+    BY_TIMELINE(R.string.memories_mode_timeline),
 }
 
 data class MemoriesUiState(

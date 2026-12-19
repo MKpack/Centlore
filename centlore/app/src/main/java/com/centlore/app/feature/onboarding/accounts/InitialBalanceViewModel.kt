@@ -1,7 +1,9 @@
 package com.centlore.app.feature.onboarding.accounts
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.Account
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,17 +15,17 @@ import kotlinx.coroutines.flow.stateIn
 data class CurrencyDisplayOption(
     val code: String,
     val symbol: String,
-    val label: String,
+    @StringRes val labelRes: Int,
 )
 
 val SupportedCurrencyOptions = listOf(
-    CurrencyDisplayOption("CNY", "¥", "人民币"),
-    CurrencyDisplayOption("USD", "$", "美元"),
-    CurrencyDisplayOption("HKD", "HK$", "港币"),
-    CurrencyDisplayOption("EUR", "€", "欧元"),
-    CurrencyDisplayOption("GBP", "£", "英镑"),
-    CurrencyDisplayOption("JPY", "¥", "日元"),
-    CurrencyDisplayOption("NONE", "", "无符号"),
+    CurrencyDisplayOption("CNY", "¥", R.string.currency_cny),
+    CurrencyDisplayOption("USD", "$", R.string.currency_usd),
+    CurrencyDisplayOption("HKD", "HK$", R.string.currency_hkd),
+    CurrencyDisplayOption("EUR", "€", R.string.currency_eur),
+    CurrencyDisplayOption("GBP", "£", R.string.currency_gbp),
+    CurrencyDisplayOption("JPY", "¥", R.string.currency_jpy),
+    CurrencyDisplayOption("NONE", "", R.string.currency_none),
 )
 
 data class InitialBalanceUiState(
@@ -118,11 +120,10 @@ class InitialBalanceViewModel(
     fun confirmAddAccount() {
         val name = draftName.value.trim()
         val bal = draftBalance.value.trim()
+        if (name.isEmpty() || bal.isEmpty() || bal == ".") return
         addDialogVisible.value = false
         draftName.value = ""
         draftBalance.value = ""
-        if (name.isNotEmpty()) {
-            repository.addAccount(name = name, initialRawBalance = bal.ifEmpty { "0.00" })
-        }
+        repository.addAccount(name = name, initialRawBalance = bal)
     }
 }

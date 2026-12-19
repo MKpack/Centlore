@@ -121,8 +121,35 @@ object LedgerRepository {
     private val _currencyCode = MutableStateFlow("CNY")
     val currencyCode: StateFlow<String> = _currencyCode.asStateFlow()
 
+    // null 表示启动时 DataStore 尚未完成首次读取；读取完成后变为 true/false，防止冷启动闪现欢迎页
+    private val _onboardingCompleted = MutableStateFlow<Boolean?>(null)
+    val onboardingCompleted: StateFlow<Boolean?> = _onboardingCompleted.asStateFlow()
+
+    private val _startupReady = MutableStateFlow(false)
+    val startupReady: StateFlow<Boolean> = _startupReady.asStateFlow()
+
     fun setCurrencyCode(code: String) {
         _currencyCode.value = code
+        container?.let { c ->
+            ioScope.launch { c.userPreferencesRepository.updateCurrencyCode(code) }
+        }
+    }
+
+    fun completeOnboarding(defaultEventName: String? = null) {
+        val trimmedEvent = defaultEventName?.trim()?.take(16)
+        if (!trimmedEvent.isNullOrEmpty()) {
+            _snapshot.update { it.copy(defaultEventName = trimmedEvent) }
+        }
+        _onboardingCompleted.value = true
+        container?.let { c ->
+            ioScope.launch {
+                if (!trimmedEvent.isNullOrEmpty()) {
+                    c.userPreferencesRepository.updateDefaultEventName(trimmedEvent)
+                    c.ledgerRepository.updateDefaultEventName(trimmedEvent)
+                }
+                c.userPreferencesRepository.setOnboardingCompleted(true)
+            }
+        }
     }
 
     fun bindPersistence(dataContainer: CentloreDataContainer) {
@@ -133,9 +160,12 @@ object LedgerRepository {
             dataContainer.ledgerRepository.seedInitialDataIfEmpty()
         }
 
-        // 实时订阅 DataStore 主题配置（唯一数据源）
+        // 实时订阅 DataStore 主题配置与首次启动完成状态（统一等待首帧就绪，避免闪屏或错跳）
         ioScope.launch {
-            dataContainer.userPreferencesRepository.observeThemeConfig().collect { cfg ->
+            combine(
+                dataContainer.userPreferencesRepository.observeThemeConfig(),
+                dataContainer.userPreferencesRepository.observeUserProfile(),
+            ) { cfg, profile -> cfg to profile }.collect { (cfg, profile) ->
                 _themeSettings.value = CentloreThemeSettings(
                     appearanceMode = runCatching { AppearanceMode.valueOf(cfg.appearanceModeKey) }
                         .getOrDefault(AppearanceMode.LIGHT),
@@ -145,6 +175,9 @@ object LedgerRepository {
                     customHue = cfg.customHue,
                     useDynamicColor = cfg.useDynamicColor,
                 )
+                _currencyCode.value = profile.currencyCode
+                _onboardingCompleted.value = profile.onboardingCompleted
+                _startupReady.value = true
             }
         }
 
@@ -246,16 +279,15 @@ object LedgerRepository {
 
     fun addAccount(
         name: String,
-        initialRawBalance: String = "",
+        initialRawBalance: String,
         subtitle: String = "自定义账户",
         glyph: GlyphKind = GlyphKind.ALIPAY_CARD,
         tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
     ) {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
         val cleaned = initialRawBalance.replace(",", "").trim()
-        val trackBalance = cleaned.isNotEmpty()
-        val cents = if (trackBalance) parseRawToCents(cleaned) else 0L
+        if (trimmed.isEmpty() || cleaned.isEmpty() || cleaned == ".") return
+        val cents = parseRawToCents(cleaned)
         val nextId = "acc_custom_${System.currentTimeMillis()}"
         onboardingInputDrafts.update { it + (nextId to cleaned) }
         container?.let { c ->
@@ -265,7 +297,7 @@ object LedgerRepository {
                         id = nextId,
                         name = trimmed,
                         onboardingName = trimmed,
-                        subtitle = subtitle.trim().ifEmpty { if (trackBalance) "自定义账户" else "不计入总资产" },
+                        subtitle = subtitle.trim().ifEmpty { "自定义账户" },
                         glyphKey = glyph.name,
                         toneKey = tone.name,
                         balanceCents = cents,
@@ -287,10 +319,9 @@ object LedgerRepository {
         tone: FlowerSemanticTone,
     ) {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
         val cleaned = initialRawBalance.replace(",", "").trim()
-        val trackBalance = cleaned.isNotEmpty()
-        val cents = if (trackBalance) parseRawToCents(cleaned) else 0L
+        if (trimmed.isEmpty() || cleaned.isEmpty() || cleaned == ".") return
+        val cents = parseRawToCents(cleaned)
         val existingIdx = _snapshot.value.accounts.indexOfFirst { it.id == accountId }.coerceAtLeast(0)
         onboardingInputDrafts.update { it + (accountId to cleaned) }
         container?.let { c ->
@@ -300,7 +331,7 @@ object LedgerRepository {
                         id = accountId,
                         name = trimmed,
                         onboardingName = trimmed,
-                        subtitle = subtitle.trim().ifEmpty { if (trackBalance) "自定义账户" else "不计入总资产" },
+                        subtitle = subtitle.trim().ifEmpty { "自定义账户" },
                         glyphKey = glyph.name,
                         toneKey = tone.name,
                         balanceCents = cents,
@@ -449,8 +480,7 @@ object LedgerRepository {
 
         val uiAccounts = accounts.map { acc ->
             val draft = drafts[acc.id]
-            val rawInput = draft ?: if (acc.onboardingBalanceCents > 0L) formatCentsPlain(acc.onboardingBalanceCents) else ""
-            val track = rawInput.isNotBlank() || (acc.subtitle != "不计入总资产" && acc.onboardingBalanceCents > 0L)
+            val rawInput = draft ?: formatCentsPlain(acc.onboardingBalanceCents)
             val delta = acc.balanceCents - parseRawToCents(rawInput)
             val resolvedGlyph = when {
                 acc.id == "cmb" && acc.glyphKey == "BANK_HALL" -> GlyphKind.BANK_CMB
@@ -466,7 +496,7 @@ object LedgerRepository {
                 onboardingRawInput = rawInput,
                 profileBaseDeltaCents = delta,
                 showInOnboarding = acc.showInOnboarding,
-                trackBalance = track,
+                trackBalance = true,
             )
         }
 
@@ -502,7 +532,11 @@ object LedgerRepository {
                 name = ev.name,
                 isDefault = ev.isDefault,
                 dateLocationSubtitle = ev.dateLocationSubtitle,
-                glyph = runCatching { GlyphKind.valueOf(ev.glyphKey) }.getOrDefault(GlyphKind.SPARKLE_STAR),
+                glyph = if (ev.isDefault) {
+                    GlyphKind.DAILY_JOURNAL
+                } else {
+                    runCatching { GlyphKind.valueOf(ev.glyphKey) }.getOrDefault(GlyphKind.DAILY_JOURNAL)
+                },
                 tone = runCatching { FlowerSemanticTone.valueOf(ev.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
                 budgetCents = ev.budgetCents,
                 durationDays = ev.durationDays,
@@ -616,7 +650,7 @@ private fun defaultMemoryStories(): List<MemoryStoryItem> = listOf(
 private fun seedPreviewAccounts(): List<Account> = emptyList()
 
 private fun seedPreviewEvents(): List<LifeEvent> = listOf(
-    LifeEvent("ev_default", "我的日常", true, "常驻生活事件 · 每日日常归档", GlyphKind.SPARKLE_STAR, FlowerSemanticTone.PRIMARY_CONTAINER, 500_000L, 30, 42, 342_850L),
+    LifeEvent("ev_default", "我的日常", true, "常驻生活事件 · 每日日常归档", GlyphKind.DAILY_JOURNAL, FlowerSemanticTone.PRIMARY_CONTAINER, 500_000L, 30, 42, 342_850L),
     LifeEvent("ev_grad_trip", "毕业旅行", false, "10月18日 — 10月24日 · 大理 & 丽江", GlyphKind.PLANE, FlowerSemanticTone.TRANSIT, 320_000L, 7, 6, 268_000L),
     LifeEvent("ev_fitness", "健身计划", false, "9月01日 — 进行中 · 力量与体能训练", GlyphKind.FITNESS_DUMBBELL, FlowerSemanticTone.FITNESS_BANK, 150_000L, 30, 5, 89_000L),
     LifeEvent("ev_pc", "组装电脑", false, "10月02日 — 10月15日 · ITX 桌面主机", GlyphKind.MONITOR_PC, FlowerSemanticTone.SHOPPING_AMBER, 700_000L, 14, 7, 642_000L),

@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.WelcomeEchoBlobShape
@@ -148,7 +150,7 @@ fun WelcomeScreen(
                                 .background(cs.primary.copy(alpha = 0.55f)),
                         )
                         VerticalSerifColumn(
-                            text = "庄子",
+                            text = stringResource(R.string.welcome_quote_author),
                             fontSizeSp = 13f,
                             gapDp = 4,
                             color = cs.onSurfaceVariant,
@@ -156,7 +158,7 @@ fun WelcomeScreen(
                         )
                     }
                     VerticalSerifColumn(
-                        text = "岁计有余",
+                        text = stringResource(R.string.welcome_quote_line_2),
                         fontSizeSp = 18f,
                         gapDp = 7,
                         color = cs.onSurface,
@@ -164,7 +166,7 @@ fun WelcomeScreen(
                         modifier = Modifier.padding(top = 22.dp),
                     )
                     VerticalSerifColumn(
-                        text = "日计不足",
+                        text = stringResource(R.string.welcome_quote_line_1),
                         fontSizeSp = 18f,
                         gapDp = 7,
                         color = cs.onSurface,
@@ -179,13 +181,13 @@ fun WelcomeScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 ExpressivePrimaryPillButton(
-                    text = "开始记录",
+                    text = stringResource(R.string.welcome_start_cta),
                     onClick = onStartRecord,
                     heightDp = 60,
                     trailingArrowCircle = true,
                 )
                 Text(
-                    text = "从备份恢复",
+                    text = stringResource(R.string.welcome_restore_backup),
                     modifier = Modifier
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

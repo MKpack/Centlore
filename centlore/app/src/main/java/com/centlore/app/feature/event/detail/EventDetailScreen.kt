@@ -31,12 +31,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
@@ -103,11 +105,11 @@ fun EventDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    CircleIconButton(onClick = onBack, contentDescription = "返回") {
+                    CircleIconButton(onClick = onBack, contentDescription = stringResource(R.string.common_back)) {
                         ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                     }
                     Text(
-                        text = "事件详情",
+                        text = stringResource(R.string.event_detail_title),
                         style = TextStyle(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
@@ -115,7 +117,7 @@ fun EventDetailScreen(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    CircleIconButton(onClick = {}, contentDescription = "更多操作") {
+                    CircleIconButton(onClick = {}, contentDescription = stringResource(R.string.common_more_actions)) {
                         VerticalMoreDotsIcon(tint = cs.onSurface)
                     }
                 }
@@ -179,14 +181,14 @@ fun EventDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             EventStatStubPill(
-                                label = "持续时长",
-                                value = "${uiState.elapsedDays} / ${uiState.totalDays} 天",
+                                label = stringResource(R.string.event_detail_duration),
+                                value = stringResource(R.string.common_duration_days_format, uiState.elapsedDays, uiState.totalDays),
                                 backgroundColor = stubBg,
                                 modifier = Modifier.weight(1f),
                             )
                             EventStatStubPill(
-                                label = "影像回忆",
-                                value = "${uiState.photoCount} 张",
+                                label = stringResource(R.string.event_detail_photos),
+                                value = stringResource(R.string.common_photo_count_format, uiState.photoCount),
                                 backgroundColor = stubBg,
                                 modifier = Modifier.weight(1f),
                             )
@@ -198,7 +200,11 @@ fun EventDetailScreen(
 
                 // 回忆 | 账目 | 统计 三视图切换
                 ConnectedExpressiveFilterGroup(
-                    options = listOf("回忆", "账目", "统计"),
+                    options = listOf(
+                        stringResource(R.string.event_detail_tab_memories),
+                        stringResource(R.string.event_detail_tab_ledger),
+                        stringResource(R.string.event_detail_tab_stats),
+                    ),
                     selectedIndex = selectedSubTab,
                     onSelect = { selectedSubTab = it },
                 )
@@ -207,9 +213,9 @@ fun EventDetailScreen(
 
                 // 影像缩略图横排（回忆 / 账目 视图展示）
                 val photoCards = listOf(
-                    Triple("洱海日出", Color(0xFF2D656D), Color(0xFF9EB5AD)),
-                    Triple("苍山云海", Color(0xFF5C7564), Color(0xFFB1C4B1)),
-                    Triple("+${(uiState.photoCount - 3).coerceAtLeast(1)} 张影像", Color(0xFF8C624A), Color(0xFFD9AE8E)),
+                    Triple(stringResource(R.string.home_sample_photo_erhai), Color(0xFF2D656D), Color(0xFF9EB5AD)),
+                    Triple(stringResource(R.string.home_sample_photo_cangshan), Color(0xFF5C7564), Color(0xFFB1C4B1)),
+                    Triple(stringResource(R.string.common_more_photos_format, (uiState.photoCount - 3).coerceAtLeast(1)), Color(0xFF8C624A), Color(0xFFD9AE8E)),
                 )
                 if (selectedSubTab == 0) {
                     // 回忆视图：两行完整影像网格
@@ -231,9 +237,9 @@ fun EventDetailScreen(
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf(
-                                Triple("野生菌火锅", Color(0xFF7B5038), Color(0xFFC99B7B)),
-                                Triple("玉龙雪山", Color(0xFF395970), Color(0xFF99B4C6)),
-                                Triple("环海单车", Color(0xFF426B5C), Color(0xFF95B8A8)),
+                                Triple(stringResource(R.string.event_detail_sample_hotpot), Color(0xFF7B5038), Color(0xFFC99B7B)),
+                                Triple(stringResource(R.string.event_detail_sample_snow), Color(0xFF395970), Color(0xFF99B4C6)),
+                                Triple(stringResource(R.string.event_detail_sample_bike), Color(0xFF426B5C), Color(0xFF95B8A8)),
                             ).forEach { (lbl, c1, c2) ->
                                 Box(
                                     modifier = Modifier
@@ -312,7 +318,7 @@ fun EventDetailScreen(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                            text = "事件账目",
+                            text = stringResource(R.string.event_detail_records_title),
                             style = TextStyle(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
@@ -321,7 +327,7 @@ fun EventDetailScreen(
                             ),
                         )
                         Text(
-                            text = "按时间倒序",
+                            text = stringResource(R.string.event_detail_sort_desc),
                             style = TextStyle(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
@@ -362,7 +368,7 @@ fun EventDetailScreen(
                     .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
             ) {
                 ExpressivePrimaryPillButton(
-                    text = "记一笔到此事件",
+                    text = stringResource(R.string.event_detail_record_cta),
                     onClick = onRecordIntoEvent,
                     heightDp = 56,
                     leadingPlus = true,

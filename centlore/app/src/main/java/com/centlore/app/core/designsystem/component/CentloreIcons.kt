@@ -168,6 +168,8 @@ fun CentloreGlyph(
         GlyphKind.DEBIT_CARD -> R.drawable.ic_card_debit
         GlyphKind.CREDIT_CARD -> R.drawable.ic_card_credit
         GlyphKind.WALLET_OTHER -> R.drawable.ic_pay_wallet_other
+        GlyphKind.DAILY_JOURNAL -> R.drawable.ic_event_daily
+        GlyphKind.SPARKLE_STAR -> R.drawable.ic_sparkle_filled
         else -> null
     }
     if (vectorDrawableRes != null) {
@@ -412,6 +414,8 @@ fun CentloreGlyph(
             GlyphKind.BANK_BOCOM,
             GlyphKind.BANK_PSBC,
             GlyphKind.BANK_PINGAN,
+            GlyphKind.DAILY_JOURNAL,
+            GlyphKind.SPARKLE_STAR,
             -> Unit
 
             GlyphKind.CASH_WALLET -> {
@@ -423,21 +427,6 @@ fun CentloreGlyph(
                     style = stroke,
                 )
                 drawCircle(tint, radius = 2.5f * u, center = Offset(12f * u, 12f * u), style = stroke)
-            }
-
-            GlyphKind.SPARKLE_STAR -> {
-                val star = Path().apply {
-                    moveTo(12f * u, 3f * u)
-                    lineTo(14.3f * u, 9.7f * u)
-                    lineTo(21f * u, 12f * u)
-                    lineTo(14.3f * u, 14.3f * u)
-                    lineTo(12f * u, 21f * u)
-                    lineTo(9.7f * u, 14.3f * u)
-                    lineTo(3f * u, 12f * u)
-                    lineTo(9.7f * u, 9.7f * u)
-                    close()
-                }
-                drawPath(star, color = tint, style = stroke)
             }
         }
     }

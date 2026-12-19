@@ -16,8 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.OnboardingStepTopBar
@@ -65,8 +67,14 @@ fun OnboardingFlowRoute(
         focusManager.clearFocus()
         when (currentStep) {
             0 -> if (profileViewModel.nicknameInput.trim().isNotEmpty()) currentStep = 1
-            1 -> currentStep = 2
-            else -> if (eventNameViewModel.eventNameInput.trim().isNotEmpty()) onCompleteToHome()
+            1 -> if (accountsState.accounts.isNotEmpty()) currentStep = 2
+            else -> {
+                val finalEventName = eventNameViewModel.eventNameInput.trim()
+                if (finalEventName.isNotEmpty()) {
+                    com.centlore.app.core.data.LedgerRepository.completeOnboarding(finalEventName)
+                    onCompleteToHome()
+                }
+            }
         }
     }
 
@@ -76,7 +84,7 @@ fun OnboardingFlowRoute(
 
     val canAdvance = when (currentStep) {
         0 -> profileViewModel.nicknameInput.trim().isNotEmpty()
-        1 -> true
+        1 -> accountsState.accounts.isNotEmpty()
         else -> eventNameViewModel.eventNameInput.trim().isNotEmpty()
     }
 
@@ -134,7 +142,9 @@ fun OnboardingFlowRoute(
             }
 
             ExpressivePrimaryPillButton(
-                text = if (currentStep < 2) "继续" else "开始记账",
+                text = stringResource(
+                    if (currentStep < 2) R.string.common_continue else R.string.onboarding_finish_cta,
+                ),
                 enabled = canAdvance,
                 onClick = ::handleAdvance,
                 modifier = Modifier.padding(bottom = 22.dp),

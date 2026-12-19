@@ -26,12 +26,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.model.QuickTemplateItem
@@ -73,7 +75,7 @@ fun QuickRecordFabMenuOverlay(
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(
-                    text = "长按快捷模板 · 轻触一键入账（支持 3 秒撤销）",
+                    text = stringResource(R.string.quick_menu_hint_top),
                     style = TextStyle(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -167,7 +169,7 @@ fun QuickRecordFabMenuOverlay(
             ) {
                 PencilEditIcon(tint = cs.onPrimaryContainer, size = 16.dp)
                 Text(
-                    text = "打开完整记一笔",
+                    text = stringResource(R.string.quick_menu_open_full),
                     style = TextStyle(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -193,7 +195,7 @@ fun QuickRecordFabMenuOverlay(
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                 ) {
                     Text(
-                        text = "轻点 + 直接记账 · 长按 + 呼出模板",
+                        text = stringResource(R.string.quick_menu_hint_bottom),
                         style = TextStyle(
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,

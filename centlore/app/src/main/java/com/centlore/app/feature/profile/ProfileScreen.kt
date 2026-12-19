@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.data.LedgerSnapshot
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -61,7 +63,7 @@ import com.centlore.app.core.model.Account
 
 // 10_个人与账户（对齐 2026-12-12 定稿 10_个人与账户.png）：
 // - 净资产票根：支持隐私小眼睛遮罩 + 右上「+ 添加账户」（弹出 D02 添加账户弹窗）
-// - 我的账户：未追踪余额账户展示「仅记流水」胶囊标识
+// - 我的账户：展示全部已添加账户及当前余额
 // - 底部 3 栏快捷设置卡：隐私与安全锁 / 备份与导出 / 主题与外观
 @Composable
 fun ProfileRoute(
@@ -132,11 +134,11 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                CircleIconButton(onClick = onBack, contentDescription = "返回") {
+                CircleIconButton(onClick = onBack, contentDescription = stringResource(R.string.common_back)) {
                     ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                 }
                 Text(
-                    text = "我与账户",
+                    text = stringResource(R.string.profile_title),
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -144,7 +146,7 @@ fun ProfileScreen(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                CircleIconButton(onClick = onOpenThemeSettings, contentDescription = "主题与外观") {
+                CircleIconButton(onClick = onOpenThemeSettings, contentDescription = stringResource(R.string.profile_action_theme)) {
                     SettingsGearIcon(tint = cs.onSurface, size = 18.dp)
                 }
             }
@@ -168,12 +170,12 @@ fun ProfileScreen(
                         avatarUri = snapshot.userProfile.avatarUri,
                         size = 54.dp,
                         frameKind = AvatarFrameKind.COOKIE_FLOWER,
-                        contentDescriptionText = "编辑个人头像",
+                        contentDescriptionText = stringResource(R.string.profile_edit_avatar_desc),
                         onClick = onEditProfile,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = snapshot.userProfile.nickname.ifBlank { "未设置昵称" },
+                            text = snapshot.userProfile.nickname.ifBlank { stringResource(R.string.profile_unnamed_nickname) },
                             style = TextStyle(
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -182,7 +184,7 @@ fun ProfileScreen(
                             ),
                         )
                         Text(
-                            text = "已记录 ${snapshot.userProfile.recordedDays} 天 · ${snapshot.totalRecordedTxCount} 笔账目",
+                            text = stringResource(R.string.profile_recorded_summary_format, snapshot.userProfile.recordedDays, snapshot.totalRecordedTxCount),
                             style = TextStyle(
                                 fontSize = 12.sp,
                                 color = cs.onSurfaceVariant,
@@ -206,7 +208,7 @@ fun ProfileScreen(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        text = "编辑资料",
+                        text = stringResource(R.string.profile_edit_btn),
                         style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface),
                     )
                 }
@@ -235,7 +237,7 @@ fun ProfileScreen(
                             ),
                         ) {
                             Text(
-                                text = "净资产（CNY）",
+                                text = stringResource(R.string.profile_net_worth_cny),
                                 style = TextStyle(
                                     fontSize = 12.5.sp,
                                     color = cs.onPrimaryContainer.copy(alpha = 0.72f),
@@ -249,7 +251,7 @@ fun ProfileScreen(
                         }
 
                         Text(
-                            text = "+ 添加账户",
+                            text = stringResource(R.string.profile_add_account_btn),
                             modifier = Modifier.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -290,13 +292,13 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         NetWorthStubPill(
-                            label = "总资产",
+                            label = stringResource(R.string.profile_total_assets),
                             valueText = if (isMasked) "¥ ****" else "¥ ${formatCentsGrouped(snapshot.totalAssetsCents)}",
                             backgroundColor = stubBg,
                             modifier = Modifier.weight(1f),
                         )
                         NetWorthStubPill(
-                            label = "待还账单",
+                            label = stringResource(R.string.profile_pending_liability),
                             valueText = if (isMasked) "¥ ****" else "¥ ${formatCentsGrouped(snapshot.pendingLiabilityCents)}",
                             backgroundColor = stubBg,
                             modifier = Modifier.weight(1f),
@@ -315,11 +317,11 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Text(
-                    text = "我的账户",
+                    text = stringResource(R.string.profile_my_accounts),
                     style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
                 )
                 Text(
-                    text = "${snapshot.accounts.size} 个账户",
+                    text = stringResource(R.string.profile_accounts_count_format, snapshot.accounts.size),
                     modifier = Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -350,19 +352,19 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ProfileSettingTile(
-                    label = "隐私与安全锁",
+                    label = stringResource(R.string.profile_action_security),
                     icon = { LockShieldIcon(tint = cs.primary, size = 20.dp) },
                     onClick = { /* 后续接入隐私锁配置页 */ },
                     modifier = Modifier.weight(1f),
                 )
                 ProfileSettingTile(
-                    label = "备份与导出",
+                    label = stringResource(R.string.profile_action_backup),
                     icon = { DownloadExportIcon(tint = cs.primary, size = 20.dp) },
                     onClick = { /* 后续接入加密备份导出 */ },
                     modifier = Modifier.weight(1f),
                 )
                 ProfileSettingTile(
-                    label = "主题与外观",
+                    label = stringResource(R.string.profile_action_theme),
                     icon = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenThemeSettings,
                     modifier = Modifier.weight(1f),
@@ -489,32 +491,14 @@ private fun AccountContiguousRow(
             }
         }
 
-        if (!account.trackBalance) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(cs.surfaceContainer)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = "仅记流水",
-                    style = TextStyle(
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = cs.onSurfaceVariant,
-                    ),
-                )
-            }
-        } else {
-            Text(
-                text = if (isMasked) "¥ ****" else "¥ ${formatCentsGrouped(account.currentBalanceCents)}",
-                style = TextStyle(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onSurface,
-                    fontFeatureSettings = TABULAR_NUMS,
-                ),
-            )
-        }
+        Text(
+            text = if (isMasked) "¥ ****" else "¥ ${formatCentsGrouped(account.currentBalanceCents)}",
+            style = TextStyle(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.onSurface,
+                fontFeatureSettings = TABULAR_NUMS,
+            ),
+        )
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -105,7 +107,7 @@ fun StatisticsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "统计",
+                            text = stringResource(R.string.stats_title),
                             style = TextStyle(
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Black,
@@ -138,7 +140,7 @@ fun StatisticsScreen(
                                         .padding(horizontal = 14.dp, vertical = 5.dp),
                                 ) {
                                     Text(
-                                        text = tab.label,
+                                        text = stringResource(tab.labelRes),
                                         style = TextStyle(
                                             fontSize = 12.5.sp,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -273,7 +275,7 @@ fun StatisticsScreen(
 
                 // 按分类 | 按事件 总额守恒双维度切换
                 ConnectedExpressiveFilterGroup(
-                    options = StatsDimensionTab.entries.map { it.label },
+                    options = StatsDimensionTab.entries.map { stringResource(it.labelRes) },
                     selectedIndex = uiState.dimension.ordinal,
                     onSelect = onSelectDimension,
                 )
@@ -288,7 +290,13 @@ fun StatisticsScreen(
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(
-                        text = if (uiState.dimension == StatsDimensionTab.BY_CATEGORY) "分类构成" else "事件构成",
+                        text = stringResource(
+                            if (uiState.dimension == StatsDimensionTab.BY_CATEGORY) {
+                                R.string.stats_breakdown_category
+                            } else {
+                                R.string.stats_breakdown_event
+                            },
+                        ),
                         style = TextStyle(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
@@ -297,7 +305,7 @@ fun StatisticsScreen(
                         ),
                     )
                     Text(
-                        text = "与按事件总额一致 · ¥ ${formatCentsGrouped(uiState.totalCents)}",
+                        text = stringResource(R.string.stats_total_reconcile_format, formatCentsGrouped(uiState.totalCents)),
                         style = TextStyle(
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,

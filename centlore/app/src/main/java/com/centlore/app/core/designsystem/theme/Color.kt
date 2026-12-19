@@ -1,6 +1,7 @@
 package com.centlore.app.core.designsystem.theme
 
 import android.annotation.SuppressLint
+import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -8,27 +9,28 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.centlore.app.R
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.SchemeTonalSpot
 
-enum class AppearanceMode(val label: String) {
-    LIGHT("浅色"),
-    DARK("深色"),
-    SYSTEM("跟随系统"),
+enum class AppearanceMode(@StringRes val labelRes: Int) {
+    LIGHT(R.string.theme_mode_light),
+    DARK(R.string.theme_mode_dark),
+    SYSTEM(R.string.theme_mode_system),
 }
 
 // 6 套精选 HCT 70/20/10 主题色板（严格对齐 v3.2 README.md 与 11_theme_settings.html）
 enum class CentlorePalettePreset(
-    val title: String,
-    val tag: String,
+    @StringRes val titleRes: Int,
+    @StringRes val tagRes: Int,
     val swatchContainer: Color,
     val swatchPrimary: Color,
     val lightScheme: ColorScheme,
     val darkScheme: ColorScheme,
 ) {
     NORDIC_TEAL(
-        title = "晨雾青瓷",
-        tag = "默认推荐",
+        titleRes = R.string.theme_preset_teal,
+        tagRes = R.string.theme_preset_teal_sub,
         swatchContainer = Color(0xFFCBEBE6),
         swatchPrimary = Color(0xFF0E6E67),
         lightScheme = lightColorScheme(
@@ -64,8 +66,8 @@ enum class CentlorePalettePreset(
     ),
 
     WARM_TERRACOTTA(
-        title = "暖阳陶土",
-        tag = "温暖活力",
+        titleRes = R.string.theme_preset_terracotta,
+        tagRes = R.string.theme_preset_terracotta_sub,
         swatchContainer = Color(0xFFFFE0CE),
         swatchPrimary = Color(0xFFD64B27),
         lightScheme = lightColorScheme(
@@ -101,8 +103,8 @@ enum class CentlorePalettePreset(
     ),
 
     COBALT_SALT(
-        title = "海盐钴蓝",
-        tag = "理性克制",
+        titleRes = R.string.theme_preset_cobalt,
+        tagRes = R.string.theme_preset_cobalt_sub,
         swatchContainer = Color(0xFFD6E4FF),
         swatchPrimary = Color(0xFF1D5BD6),
         lightScheme = lightColorScheme(
@@ -138,8 +140,8 @@ enum class CentlorePalettePreset(
     ),
 
     POMELO_GROVE(
-        title = "林间青柚",
-        tag = "自然松弛",
+        titleRes = R.string.theme_preset_olive,
+        tagRes = R.string.theme_preset_olive_sub,
         swatchContainer = Color(0xFFC9F0B6),
         swatchPrimary = Color(0xFF3A6B2C),
         lightScheme = lightColorScheme(
@@ -175,8 +177,8 @@ enum class CentlorePalettePreset(
     ),
 
     FIG_PLUM(
-        title = "无花果梅",
-        tag = "艺术精致",
+        titleRes = R.string.theme_preset_plum,
+        tagRes = R.string.theme_preset_plum_sub,
         swatchContainer = Color(0xFFFFD9E7),
         swatchPrimary = Color(0xFFA62B66),
         lightScheme = lightColorScheme(
@@ -212,8 +214,8 @@ enum class CentlorePalettePreset(
     ),
 
     AMBER_GOLD(
-        title = "琥珀暖金",
-        tag = "柔和复古",
+        titleRes = R.string.theme_preset_amber,
+        tagRes = R.string.theme_preset_amber_sub,
         swatchContainer = Color(0xFFFFE6BA),
         swatchPrimary = Color(0xFFB36B00),
         lightScheme = lightColorScheme(

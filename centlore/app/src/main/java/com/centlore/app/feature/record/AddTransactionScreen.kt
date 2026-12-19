@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -50,6 +51,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
@@ -132,7 +134,7 @@ fun AddTransactionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    CircleIconButton(onClick = onClose, contentDescription = "关闭") {
+                    CircleIconButton(onClick = onClose, contentDescription = stringResource(R.string.common_close)) {
                         CloseCrossIcon(tint = cs.onSurface, size = 18.dp)
                     }
 
@@ -158,7 +160,7 @@ fun AddTransactionScreen(
                                     .padding(horizontal = 14.dp, vertical = 7.dp),
                             ) {
                                 Text(
-                                    text = k.label,
+                                    text = stringResource(k.labelRes),
                                     style = TextStyle(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -261,9 +263,9 @@ fun AddTransactionScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val quickPills = listOf(
-                        listOf("地铁 ¥4", "4.00", "1", "地铁通勤"),
-                        listOf("早咖 ¥15", "15.00", "0", "早咖冰美式"),
-                        listOf("食堂午饭 ¥18", "18.00", "0", "食堂午饭"),
+                        listOf(stringResource(R.string.record_quick_subway_label), "4.00", "1", stringResource(R.string.record_quick_subway_note)),
+                        listOf(stringResource(R.string.record_quick_coffee_label), "15.00", "0", stringResource(R.string.record_quick_coffee_note)),
+                        listOf(stringResource(R.string.record_quick_lunch_label), "18.00", "0", stringResource(R.string.record_quick_lunch_note)),
                     )
                     quickPills.forEach { entry ->
                         val pillText = entry[0]
@@ -370,7 +372,7 @@ fun AddTransactionScreen(
                             decorationBox = { inner ->
                                 if (noteValue.isEmpty()) {
                                     Text(
-                                        text = "添加备注...",
+                                        text = stringResource(R.string.record_note_placeholder),
                                         style = TextStyle(
                                             fontSize = 13.5.sp,
                                             color = cs.onSurfaceVariant,
@@ -457,7 +459,7 @@ fun AddTransactionScreen(
     if (eventMenuExpanded) {
         val snap = com.centlore.app.core.data.LedgerRepository.snapshot.collectAsState().value
         SelectEventBottomSheet(
-            title = "记到哪个事件",
+            title = stringResource(R.string.select_event_default_title),
             events = snap.resolvedEvents,
             selectedEventId = uiState.selectedEventId,
             includeAllOption = false,

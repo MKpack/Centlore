@@ -50,6 +50,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.theme.CentloreMotion
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
@@ -129,7 +131,7 @@ fun MonthMicroBadge(
                 ),
             )
             Text(
-                text = "月",
+                text = stringResource(R.string.common_month_unit),
                 modifier = Modifier.padding(start = 1.dp, bottom = 0.5.dp),
                 style = TextStyle(
                     fontSize = 11.sp,
@@ -275,7 +277,7 @@ fun OnboardingStepTopBar(
     ) {
         CircleIconButton(
             onClick = onBack,
-            contentDescription = "返回",
+            contentDescription = stringResource(R.string.common_back),
         ) {
             ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
         }

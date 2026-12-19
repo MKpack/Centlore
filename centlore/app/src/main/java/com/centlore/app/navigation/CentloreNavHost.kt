@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalDensity
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -70,7 +69,7 @@ fun CentloreNavHost(
         }
         if (currentRoute == target) return
         navController.navigate(target) {
-            popUpTo(navController.graph.findStartDestination().id) {
+            popUpTo(CentloreDestinations.HOME) {
                 saveState = true
             }
             launchSingleTop = true
@@ -142,7 +141,11 @@ fun CentloreNavHost(
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         WelcomeScreen(
                             onStartRecord = { navController.navigate(CentloreDestinations.ONBOARDING_FLOW) },
-                            onRestoreBackup = { navController.navigate(CentloreDestinations.HOME) },
+                            onRestoreBackup = {
+                                navController.navigate(CentloreDestinations.HOME) {
+                                    popUpTo(CentloreDestinations.WELCOME) { inclusive = true }
+                                }
+                            },
                         )
                     }
                 }

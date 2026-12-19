@@ -1,9 +1,12 @@
 package com.centlore.app.core.model
 
-enum class TransactionKind(val label: String) {
-    EXPENSE("支出"),
-    INCOME("收入"),
-    TRANSFER("转账"),
+import androidx.annotation.StringRes
+import com.centlore.app.R
+
+enum class TransactionKind(@StringRes val labelRes: Int) {
+    EXPENSE(R.string.tx_kind_expense),
+    INCOME(R.string.tx_kind_income),
+    TRANSFER(R.string.tx_kind_transfer),
 }
 
 enum class FlowerSemanticTone {
@@ -47,6 +50,7 @@ enum class GlyphKind {
     BANK_PSBC,
     BANK_PINGAN,
     CASH_WALLET,
+    DAILY_JOURNAL,
     SPARKLE_STAR,
     ;
 

@@ -25,6 +25,7 @@ internal class DataStoreUserPreferencesRepository(
                 avatarUri = prefs[KEY_AVATAR_URI]?.takeIf { it.isNotBlank() },
                 recordedDays = prefs[KEY_RECORDED_DAYS] ?: 128,
                 defaultEventName = prefs[KEY_DEFAULT_EVENT_NAME] ?: "我的日常",
+                currencyCode = prefs[KEY_CURRENCY_CODE] ?: "CNY",
                 monthlyBudgetCents = prefs[KEY_MONTHLY_BUDGET_CENTS] ?: 500_000L,
                 pendingLiabilityCents = prefs[KEY_PENDING_LIABILITY_CENTS] ?: 120_000L,
                 onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
@@ -56,6 +57,10 @@ internal class DataStoreUserPreferencesRepository(
         context.centloreUserDataStore.edit { it[KEY_DEFAULT_EVENT_NAME] = name.take(16) }
     }
 
+    override suspend fun updateCurrencyCode(code: String) {
+        context.centloreUserDataStore.edit { it[KEY_CURRENCY_CODE] = code }
+    }
+
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         context.centloreUserDataStore.edit { it[KEY_ONBOARDING_COMPLETED] = completed }
     }
@@ -83,6 +88,7 @@ internal class DataStoreUserPreferencesRepository(
         private val KEY_AVATAR_URI = stringPreferencesKey("user_avatar_uri")
         private val KEY_RECORDED_DAYS = intPreferencesKey("user_recorded_days")
         private val KEY_DEFAULT_EVENT_NAME = stringPreferencesKey("default_event_name")
+        private val KEY_CURRENCY_CODE = stringPreferencesKey("currency_code")
         private val KEY_MONTHLY_BUDGET_CENTS = longPreferencesKey("monthly_budget_cents")
         private val KEY_PENDING_LIABILITY_CENTS = longPreferencesKey("pending_liability_cents")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

@@ -11,6 +11,7 @@ interface UserPreferencesRepository {
     suspend fun updateNickname(nickname: String)
     suspend fun updateAvatarUri(uri: String?)
     suspend fun updateDefaultEventName(name: String)
+    suspend fun updateCurrencyCode(code: String)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData)
 }

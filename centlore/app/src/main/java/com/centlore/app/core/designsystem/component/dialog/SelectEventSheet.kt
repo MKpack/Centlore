@@ -34,12 +34,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
@@ -53,7 +55,7 @@ import com.centlore.app.core.model.LifeEvent
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectEventBottomSheet(
-    title: String = "记到哪个事件",
+    title: String? = null,
     events: List<LifeEvent>,
     selectedEventId: String?,
     includeAllOption: Boolean = false,
@@ -62,6 +64,7 @@ fun SelectEventBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val resolvedTitle = title ?: stringResource(R.string.select_event_default_title)
     var creatingNew by remember { mutableStateOf(false) }
     var newEventName by remember { mutableStateOf("") }
 
@@ -86,7 +89,7 @@ fun SelectEventBottomSheet(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Text(
-                    text = title,
+                    text = resolvedTitle,
                     style = TextStyle(
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Black,
@@ -95,7 +98,7 @@ fun SelectEventBottomSheet(
                     ),
                 )
                 Text(
-                    text = "${events.size} 个事件",
+                    text = stringResource(R.string.select_event_count_format, events.size),
                     style = TextStyle(
                         fontSize = 12.5.sp,
                         color = cs.onSurfaceVariant,
@@ -109,10 +112,10 @@ fun SelectEventBottomSheet(
             if (includeAllOption) {
                 val allSelected = selectedEventId == null
                 EventSheetRow(
-                    glyph = GlyphKind.SPARKLE_STAR,
+                    glyph = GlyphKind.DAILY_JOURNAL,
                     tone = FlowerSemanticTone.PRIMARY_CONTAINER,
-                    title = "全部账目",
-                    subtitle = "月度总览 · 汇总全部事件收支",
+                    title = stringResource(R.string.select_event_all_title),
+                    subtitle = stringResource(R.string.select_event_all_subtitle),
                     selected = allSelected,
                     onClick = { onSelectEvent(null) },
                 )
@@ -120,12 +123,13 @@ fun SelectEventBottomSheet(
 
             events.forEach { ev ->
                 val isSelected = selectedEventId == ev.id
+                val formattedWhole = formatWholeGrouped(ev.spendCents / 100L)
                 val sub = if (ev.isDefault) {
-                    "默认事件 · 本月 ¥ ${formatWholeGrouped(ev.spendCents / 100L)}"
+                    stringResource(R.string.select_event_default_sub_format, formattedWhole)
                 } else if (ev.photoCount > 0) {
-                    "¥ ${formatWholeGrouped(ev.spendCents / 100L)} · ${ev.photoCount} 张影像"
+                    stringResource(R.string.select_event_photos_sub_format, formattedWhole, ev.photoCount)
                 } else {
-                    "¥ ${formatWholeGrouped(ev.spendCents / 100L)} · 进行中"
+                    stringResource(R.string.select_event_ongoing_sub_format, formattedWhole)
                 }
                 EventSheetRow(
                     glyph = ev.glyph,
@@ -146,7 +150,7 @@ fun SelectEventBottomSheet(
                     OutlinedTextField(
                         value = newEventName,
                         onValueChange = { newEventName = it.take(16) },
-                        placeholder = { Text("输入新事件名称（如：京都秋游）") },
+                        placeholder = { Text(stringResource(R.string.select_event_new_placeholder)) },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f),
@@ -159,7 +163,7 @@ fun SelectEventBottomSheet(
                             creatingNew = false
                         },
                     ) {
-                        Text("创建", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.common_create), fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
@@ -191,7 +195,7 @@ fun SelectEventBottomSheet(
                     PlusGlyphIcon(tint = cs.primary, size = 16.dp, strokeWidthDp = 2.4.dp)
                     Spacer(Modifier.size(6.dp))
                     Text(
-                        text = "新建事件",
+                        text = stringResource(R.string.memories_new_event),
                         style = TextStyle(
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,

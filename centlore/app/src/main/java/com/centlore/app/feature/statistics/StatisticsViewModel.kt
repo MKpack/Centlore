@@ -1,7 +1,9 @@
 package com.centlore.app.feature.statistics
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
@@ -13,14 +15,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlin.math.roundToInt
 
-enum class StatsPeriodTab(val label: String) {
-    MONTH("月"),
-    YEAR("年"),
+enum class StatsPeriodTab(@StringRes val labelRes: Int) {
+    MONTH(R.string.stats_period_month),
+    YEAR(R.string.stats_period_year),
 }
 
-enum class StatsDimensionTab(val label: String) {
-    BY_CATEGORY("按分类"),
-    BY_EVENT("按事件"),
+enum class StatsDimensionTab(@StringRes val labelRes: Int) {
+    BY_CATEGORY(R.string.stats_dim_category),
+    BY_EVENT(R.string.stats_dim_event),
 }
 
 data class MonthlyBarPoint(

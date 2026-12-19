@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -105,7 +107,7 @@ fun EventListScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = "事件",
+                            text = stringResource(R.string.event_list_title),
                             style = TextStyle(
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Black,
@@ -130,7 +132,7 @@ fun EventListScreen(
                         ) {
                             PlusGlyphIcon(tint = cs.primary, size = 12.dp, strokeWidthDp = 2.6.dp)
                             Text(
-                                text = "新建事件",
+                                text = stringResource(R.string.memories_new_event),
                                 style = TextStyle(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -201,7 +203,7 @@ fun EventListScreen(
                                                     .padding(horizontal = 7.dp, vertical = 2.dp),
                                             ) {
                                                 Text(
-                                                    text = "常驻",
+                                                    text = stringResource(R.string.event_badge_permanent),
                                                     style = TextStyle(
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.SemiBold,
@@ -213,7 +215,7 @@ fun EventListScreen(
                                     }
                                     Spacer(Modifier.height(3.dp))
                                     Text(
-                                        text = "${ev.subtitle} · ${ev.txCount} 笔",
+                                        text = stringResource(R.string.event_list_subtitle_count_format, ev.subtitle, ev.txCount),
                                         style = TextStyle(
                                             fontSize = 11.5.sp,
                                             color = cs.onSurfaceVariant,
@@ -250,23 +252,23 @@ fun EventListScreen(
         AlertDialog(
             onDismissRequest = onDismissCreateDialog,
             containerColor = cs.surface,
-            title = { Text("新建生活事件", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.memories_new_event_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = uiState.draftEventName,
                     onValueChange = onDraftChanged,
                     singleLine = true,
-                    placeholder = { Text("例如：川西自驾、猫咪领养") },
+                    placeholder = { Text(stringResource(R.string.event_list_new_placeholder)) },
                 )
             },
             confirmButton = {
                 TextButton(onClick = onConfirmCreate) {
-                    Text("创建", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_create), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissCreateDialog) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )

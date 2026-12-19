@@ -1,10 +1,12 @@
 package com.centlore.app.feature.ledger
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
@@ -14,11 +16,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-enum class LedgerFilter(val label: String, val targetKind: TransactionKind?) {
-    ALL("全部", null),
-    EXPENSE("支出", TransactionKind.EXPENSE),
-    INCOME("收入", TransactionKind.INCOME),
-    TRANSFER("转账", TransactionKind.TRANSFER),
+enum class LedgerFilter(@StringRes val labelRes: Int, val targetKind: TransactionKind?) {
+    ALL(R.string.tx_kind_all, null),
+    EXPENSE(R.string.tx_kind_expense, TransactionKind.EXPENSE),
+    INCOME(R.string.tx_kind_income, TransactionKind.INCOME),
+    TRANSFER(R.string.tx_kind_transfer, TransactionKind.TRANSFER),
 }
 
 data class LedgerDayGroupUi(

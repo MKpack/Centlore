@@ -1,3 +1,337 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- ========================================================= -->
+    <!-- App & Common Actions                                      -->
+    <!-- ========================================================= -->
     <string name="app_name">centlore</string>
+    <string name="common_back">返回</string>
+    <string name="common_close">关闭</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_confirm">确定</string>
+    <string name="common_delete">删除</string>
+    <string name="common_create">创建</string>
+    <string name="common_save_changes">保存修改</string>
+    <string name="common_continue">继续</string>
+    <string name="common_done">完成</string>
+    <string name="common_backspace">退格</string>
+    <string name="common_more_actions">更多操作</string>
+    <string name="common_month_format">%1$d月</string>
+    <string name="common_month_unit">月</string>
+    <string name="common_day_progress_format">第 %1$d / %2$d 天</string>
+    <string name="common_duration_days_format">%1$d / %2$d 天</string>
+    <string name="common_tx_count_format">%1$d 笔</string>
+    <string name="common_photo_count_format">%1$d 张</string>
+    <string name="common_photo_memory_count_format">%1$d 张影像</string>
+    <string name="common_more_photos_format">+%1$d 张影像</string>
+
+    <!-- ========================================================= -->
+    <!-- Bottom Navigation & Core Tabs                             -->
+    <!-- ========================================================= -->
+    <string name="nav_home">首页</string>
+    <string name="nav_ledger">账目</string>
+    <string name="nav_statistics">统计</string>
+    <string name="nav_memories">回忆</string>
+    <string name="nav_add_record">记一笔</string>
+    <string name="nav_profile_accounts">我与账户</string>
+
+    <!-- ========================================================= -->
+    <!-- Transaction Kinds & Core Models                           -->
+    <!-- ========================================================= -->
+    <string name="tx_kind_all">全部</string>
+    <string name="tx_kind_expense">支出</string>
+    <string name="tx_kind_income">收入</string>
+    <string name="tx_kind_transfer">转账</string>
+    <string name="event_type_default">默认常驻</string>
+    <string name="event_type_phased">阶段性事件</string>
+    <string name="event_badge_permanent">常驻</string>
+
+    <!-- ========================================================= -->
+    <!-- 01 Welcome                                                -->
+    <!-- ========================================================= -->
+    <string name="welcome_quote_author">庄子</string>
+    <string name="welcome_quote_line_1">日计不足</string>
+    <string name="welcome_quote_line_2">岁计有余</string>
+    <string name="welcome_start_cta">开始记录</string>
+    <string name="welcome_restore_backup">从备份恢复</string>
+
+    <!-- ========================================================= -->
+    <!-- 02 Profile Setup & 02a Avatar Crop                        -->
+    <!-- ========================================================= -->
+    <string name="profile_setup_title">设置你的信息</string>
+    <string name="profile_setup_subtitle">设置你的昵称与头像，开启专属的日常账本。</string>
+    <string name="profile_setup_avatar_hint">点击头像从相册选取并裁剪</string>
+    <string name="profile_setup_nickname_label">你的昵称</string>
+    <string name="profile_setup_nickname_placeholder">请输入你的昵称（最多 50 字）</string>
+    <string name="profile_setup_nickname_required_hint">填写昵称后即可继续（不可跳过）</string>
+    <string name="profile_setup_nickname_allowed_hint">支持中英文与符号</string>
+    <string name="profile_setup_nickname_counter">%1$d / %2$d</string>
+
+    <string name="avatar_crop_title">裁剪头像</string>
+    <string name="avatar_crop_reset">复位</string>
+    <string name="avatar_crop_image_desc">待裁剪头像原图</string>
+    <string name="avatar_crop_load_error">无法读取所选图片</string>
+    <string name="avatar_crop_hint_zoomed">双指缩放或拖动 · %1$.1fx（双击还原）</string>
+    <string name="avatar_crop_hint_default">双指放大或双击图片，拖动选取局部区域</string>
+    <string name="avatar_crop_repick">重新选图</string>
+
+    <!-- ========================================================= -->
+    <!-- 03 Initial Balance & Currency Picker                      -->
+    <!-- ========================================================= -->
+    <string name="initial_balance_title">填写初始余额</string>
+    <string name="initial_balance_subtitle">按需添加常用账户并填写初始余额，总资产自动精确汇总</string>
+    <string name="initial_balance_total_assets">初始总资产</string>
+    <string name="initial_balance_empty_title">还没有添加任何账户</string>
+    <string name="initial_balance_empty_desc">请至少添加一个常用账户（银行卡、信用卡或微信 / 支付宝等），完成后即可进入下一步。</string>
+    <string name="initial_balance_add_account_cta">添加账户（银行卡 / 信用卡 / 其他支付方式）</string>
+    <string name="initial_balance_status_empty">暂未添加账户 · 精确至分</string>
+    <string name="initial_balance_status_added">已添加 %1$d 个账户 · 精确至分</string>
+
+    <string name="currency_picker_title">选择默认币种</string>
+    <string name="currency_picker_subtitle">切换后将同步更新金额前缀符号，也可选择纯净无符号模式</string>
+    <string name="currency_cny">人民币</string>
+    <string name="currency_usd">美元</string>
+    <string name="currency_hkd">港币</string>
+    <string name="currency_eur">欧元</string>
+    <string name="currency_gbp">英镑</string>
+    <string name="currency_jpy">日元</string>
+    <string name="currency_none">无符号</string>
+    <string name="currency_pure_number">纯数字</string>
+
+    <!-- ========================================================= -->
+    <!-- D02 Add / Edit Account Sheet & Banks                      -->
+    <!-- ========================================================= -->
+    <string name="account_sheet_add_title">添加账户</string>
+    <string name="account_sheet_edit_title">编辑账户</string>
+    <string name="account_sheet_delete">删除账户</string>
+    <string name="account_sheet_subtitle">选择账户类型与所属机构，支持备注区分同银行多张卡</string>
+    <string name="account_sheet_section_type">账户类型</string>
+    <string name="account_sheet_section_other_channel">选择支付方式（可自选或自定义）</string>
+    <string name="account_sheet_section_bank">选择所属银行（未列出可选「其他银行」自填）</string>
+    <string name="account_sheet_section_info">账户信息</string>
+    <string name="account_sheet_field_name">账户名称</string>
+    <string name="account_sheet_field_name_placeholder_other">如：Apple Pay / 校园卡</string>
+    <string name="account_sheet_field_name_placeholder_bank">输入银行名称</string>
+    <string name="account_sheet_field_name_placeholder">输入账户名称</string>
+    <string name="account_sheet_field_remark">备注 / 尾号</string>
+    <string name="account_sheet_field_remark_placeholder">如：工资卡 · 尾号 4821（选填）</string>
+    <string name="account_sheet_field_balance">当前余额</string>
+    <string name="account_sheet_field_credit_balance">可用额度/余额</string>
+    <string name="account_sheet_field_balance_placeholder">请输入当前余额（必填）</string>
+    <string name="account_sheet_confirm_add">确认添加</string>
+
+    <string name="account_type_debit">银行卡</string>
+    <string name="account_type_debit_sub">储蓄卡</string>
+    <string name="account_type_credit">信用卡</string>
+    <string name="account_type_credit_sub">信用卡</string>
+    <string name="account_type_other">其他支付方式</string>
+    <string name="account_type_other_sub">支付账户</string>
+    <string name="account_credit_suffix_format">%1$s信用卡</string>
+
+    <string name="bank_cmb">招商银行</string>
+    <string name="bank_icbc">工商银行</string>
+    <string name="bank_icbc_full">中国工商银行</string>
+    <string name="bank_ccb">建设银行</string>
+    <string name="bank_ccb_full">中国建设银行</string>
+    <string name="bank_abc">农业银行</string>
+    <string name="bank_abc_full">中国农业银行</string>
+    <string name="bank_boc">中国银行</string>
+    <string name="bank_bocom">交通银行</string>
+    <string name="bank_psbc">邮储银行</string>
+    <string name="bank_pingan">平安银行</string>
+    <string name="bank_other">其他银行</string>
+    <string name="bank_other_sub">银行账户</string>
+
+    <string name="payment_wechat">微信支付</string>
+    <string name="payment_wechat_sub">零钱支付</string>
+    <string name="payment_alipay">支付宝</string>
+    <string name="payment_alipay_sub">余额宝</string>
+    <string name="payment_cash">现金钱包</string>
+    <string name="payment_cash_sub">随身备用</string>
+    <string name="payment_custom">其他方式</string>
+    <string name="payment_custom_sub">自定义账户</string>
+
+    <!-- ========================================================= -->
+    <!-- 04 Name First Default Event                               -->
+    <!-- ========================================================= -->
+    <string name="default_event_title">创建你的默认事件</string>
+    <string name="default_event_subtitle">每一笔日常花销都会先归入这里，未来也可以随时新建旅行、健身等独立事件。</string>
+    <string name="default_event_field_label">默认事件名称</string>
+    <string name="default_event_default_name">我的日常</string>
+    <string name="default_event_suggestion_1">我的日常</string>
+    <string name="default_event_suggestion_2">生活点滴</string>
+    <string name="default_event_suggestion_3">日常开销</string>
+    <string name="onboarding_finish_cta">开始记账</string>
+
+    <!-- ========================================================= -->
+    <!-- 05 Home & 05d Quick Record Menu                           -->
+    <!-- ========================================================= -->
+    <string name="home_switch_scope_title">切换首页视角</string>
+    <string name="home_monthly_expense">本月支出</string>
+    <string name="home_monthly_income">本月收入</string>
+    <string name="home_monthly_balance">本月结余</string>
+    <string name="home_today_records">今日记录</string>
+    <string name="home_recent_events">最近事件</string>
+    <string name="home_ongoing_events_format">%1$d 个进行中</string>
+    <string name="home_event_net_spend">事件累计净支出</string>
+    <string name="home_event_date_range">起止日期</string>
+    <string name="home_event_daily_avg">日均支出</string>
+    <string name="home_event_recent_records">事件最近记录</string>
+    <string name="home_event_includes_prepaid">含跨月预付</string>
+    <string name="home_event_featured_photos">精选影像</string>
+    <string name="home_event_view_full_memories">查看完整回忆 →</string>
+    <string name="home_sample_photo_xuanwu">玄武湖日落</string>
+    <string name="home_sample_photo_wutong">梧桐大道</string>
+    <string name="home_sample_photo_qinhuai">秦淮夜色</string>
+    <string name="home_sample_photo_erhai">洱海日出</string>
+    <string name="home_sample_photo_cangshan">苍山云海</string>
+    <string name="home_sample_photo_oldtown">古城夜色</string>
+
+    <string name="quick_menu_hint_top">长按快捷模板 · 轻触一键入账（支持 3 秒撤销）</string>
+    <string name="quick_menu_open_full">打开完整记一笔</string>
+    <string name="quick_menu_hint_bottom">轻点 + 直接记账 · 长按 + 呼出模板</string>
+
+    <!-- ========================================================= -->
+    <!-- 06 Ledger & D01 Delete Confirm                            -->
+    <!-- ========================================================= -->
+    <string name="ledger_title">账目</string>
+    <string name="ledger_search_desc">搜索账目</string>
+    <string name="ledger_batch_desc">批量归集</string>
+    <string name="ledger_search_placeholder">搜索账目标题或分类…</string>
+    <string name="ledger_summary_expense">月支出</string>
+    <string name="ledger_summary_income">月收入</string>
+    <string name="ledger_summary_count_label">共记录</string>
+
+    <string name="delete_tx_title">删除这笔记录?</string>
+    <string name="delete_tx_desc">删除后将从账目、统计与所属事件中移除，账户余额会同步回退。</string>
+
+    <!-- ========================================================= -->
+    <!-- 07 Statistics                                             -->
+    <!-- ========================================================= -->
+    <string name="stats_title">统计</string>
+    <string name="stats_period_month">月</string>
+    <string name="stats_period_year">年</string>
+    <string name="stats_dim_category">按分类</string>
+    <string name="stats_dim_event">按事件</string>
+    <string name="stats_breakdown_category">分类构成</string>
+    <string name="stats_breakdown_event">事件构成</string>
+    <string name="stats_total_reconcile_format">与按事件总额一致 · ¥ %1$s</string>
+    <string name="stats_month_headline">2026年11月 · 总支出</string>
+    <string name="stats_year_headline">2026年 · 年度总支出</string>
+    <string name="stats_month_delta">较上月 -8.4%</string>
+    <string name="stats_year_delta">较去年 -3.2%</string>
+
+    <!-- ========================================================= -->
+    <!-- 08 Memories, Event Detail, Event List & D03 Select Event  -->
+    <!-- ========================================================= -->
+    <string name="memories_title">回忆</string>
+    <string name="memories_mode_by_event">按事件</string>
+    <string name="memories_mode_timeline">按时间线</string>
+    <string name="memories_new_event">新建事件</string>
+    <string name="memories_new_event_dialog_title">新建生活事件</string>
+    <string name="memories_new_event_hint">事件名称（如：京都秋游）</string>
+    <string name="memories_total_tx_format">共 %1$d 笔账目</string>
+    <string name="memories_expand_cta">展开回忆 →</string>
+    <string name="memories_filter_all">全部回忆</string>
+    <string name="memories_filter_media_only">仅看影像</string>
+    <string name="memories_show_amount">显示金额</string>
+    <string name="memories_hide_amount">隐藏金额</string>
+
+    <string name="event_detail_title">事件详情</string>
+    <string name="event_detail_duration">持续时长</string>
+    <string name="event_detail_photos">影像回忆</string>
+    <string name="event_detail_tab_memories">回忆</string>
+    <string name="event_detail_tab_ledger">账目</string>
+    <string name="event_detail_tab_stats">统计</string>
+    <string name="event_detail_records_title">事件账目</string>
+    <string name="event_detail_sort_desc">按时间倒序</string>
+    <string name="event_detail_record_cta">记一笔到此事件</string>
+    <string name="event_detail_sample_hotpot">野生菌火锅</string>
+    <string name="event_detail_sample_snow">玉龙雪山</string>
+    <string name="event_detail_sample_bike">环海单车</string>
+
+    <string name="event_list_title">事件</string>
+    <string name="event_list_subtitle_count_format">%1$s · %2$d 笔</string>
+    <string name="event_list_new_placeholder">例如：川西自驾、猫咪领养</string>
+
+    <string name="select_event_default_title">记到哪个事件</string>
+    <string name="select_event_count_format">%1$d 个事件</string>
+    <string name="select_event_all_title">全部账目</string>
+    <string name="select_event_all_subtitle">月度总览 · 汇总全部事件收支</string>
+    <string name="select_event_default_sub_format">默认事件 · 本月 ¥ %1$s</string>
+    <string name="select_event_photos_sub_format">¥ %1$s · %2$d 张影像</string>
+    <string name="select_event_ongoing_sub_format">¥ %1$s · 进行中</string>
+    <string name="select_event_new_placeholder">输入新事件名称（如：京都秋游）</string>
+
+    <!-- ========================================================= -->
+    <!-- 09 Add Record                                             -->
+    <!-- ========================================================= -->
+    <string name="record_note_placeholder">添加备注…</string>
+    <string name="record_quick_subway_label">地铁 ¥4</string>
+    <string name="record_quick_subway_note">地铁通勤</string>
+    <string name="record_quick_coffee_label">早咖 ¥15</string>
+    <string name="record_quick_coffee_note">早咖冰美式</string>
+    <string name="record_quick_lunch_label">食堂午饭 ¥18</string>
+    <string name="record_quick_lunch_note">食堂午饭</string>
+
+    <!-- ========================================================= -->
+    <!-- 10 Profile & Accounts                                     -->
+    <!-- ========================================================= -->
+    <string name="profile_title">我与账户</string>
+    <string name="profile_edit_avatar_desc">编辑个人头像</string>
+    <string name="profile_unnamed_nickname">未设置昵称</string>
+    <string name="profile_recorded_summary_format">已记录 %1$d 天 · %2$d 笔账目</string>
+    <string name="profile_edit_btn">编辑资料</string>
+    <string name="profile_net_worth_cny">净资产（CNY）</string>
+    <string name="profile_add_account_btn">+ 添加账户</string>
+    <string name="profile_total_assets">总资产</string>
+    <string name="profile_pending_liability">待还账单</string>
+    <string name="profile_my_accounts">我的账户</string>
+    <string name="profile_accounts_count_format">%1$d 个账户</string>
+    <string name="profile_action_security">隐私与安全锁</string>
+    <string name="profile_action_backup">备份与导出</string>
+    <string name="profile_action_theme">主题与外观</string>
+
+    <!-- ========================================================= -->
+    <!-- 11 Theme Settings                                         -->
+    <!-- ========================================================= -->
+    <string name="theme_title">主题与外观</string>
+    <string name="theme_preview_label">实时预览</string>
+    <string name="theme_preview_hct_active">HCT 70 / 20 / 10 色阶已生效</string>
+    <string name="theme_section_mode">显示模式</string>
+    <string name="theme_section_presets">精选主题色</string>
+    <string name="theme_presets_count">6 套 HCT 调色板</string>
+    <string name="theme_section_custom">自定义主题色</string>
+    <string name="theme_section_dynamic">跟随壁纸动态取色</string>
+    <string name="theme_badge_dynamic">壁纸动态 · Material You</string>
+    <string name="theme_badge_custom_format">自定义主题 · %1$s</string>
+    <string name="theme_badge_default_format">当前默认 · %1$s</string>
+    <string name="theme_badge_current_format">当前主题 · %1$s</string>
+
+    <string name="theme_mode_light">浅色</string>
+    <string name="theme_mode_dark">深色</string>
+    <string name="theme_mode_system">跟随系统</string>
+
+    <string name="theme_preset_teal">晨雾青瓷</string>
+    <string name="theme_preset_teal_sub">默认推荐</string>
+    <string name="theme_preset_terracotta">暖阳陶土</string>
+    <string name="theme_preset_terracotta_sub">温暖活力</string>
+    <string name="theme_preset_cobalt">海盐钴蓝</string>
+    <string name="theme_preset_cobalt_sub">理性克制</string>
+    <string name="theme_preset_olive">林间青柚</string>
+    <string name="theme_preset_olive_sub">自然松弛</string>
+    <string name="theme_preset_plum">无花果梅</string>
+    <string name="theme_preset_plum_sub">艺术精致</string>
+    <string name="theme_preset_amber">琥珀暖金</string>
+    <string name="theme_preset_amber_sub">柔和复古</string>
+
+    <!-- ========================================================= -->
+    <!-- Security Lock Gate                                        -->
+    <!-- ========================================================= -->
+    <string name="security_unlock_title_format">解锁「%1$s」</string>
+    <string name="security_biometric_subtitle">验证生物识别信息或改用数字密码</string>
+    <string name="security_enter_pin">输入数字密码</string>
+    <string name="security_verify_access_format">验证身份以访问「%1$s」</string>
+    <string name="security_key_biometric">指纹</string>
+    <string name="security_pin_wrong_format">密码错误，还可重试 %1$d 次</string>
+    <string name="security_pin_locked_format">尝试次数过多，请 %1$d 秒后再试</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.centlore.app.core.designsystem.component.dialog
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
@@ -54,20 +58,20 @@ import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 
 private enum class AccountCategoryKind(
-    val label: String,
-    val defaultSubtitle: String,
+    @StringRes val labelRes: Int,
+    @StringRes val defaultSubtitleRes: Int,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
 ) {
-    DEBIT_CARD("银行卡", "储蓄卡", GlyphKind.DEBIT_CARD, FlowerSemanticTone.TRANSIT),
-    CREDIT_CARD("信用卡", "信用卡", GlyphKind.CREDIT_CARD, FlowerSemanticTone.DINING),
-    OTHER_PAYMENT("其他支付方式", "支付账户", GlyphKind.WALLET_OTHER, FlowerSemanticTone.SALAD_WECHAT),
+    DEBIT_CARD(R.string.account_type_debit, R.string.account_type_debit_sub, GlyphKind.DEBIT_CARD, FlowerSemanticTone.TRANSIT),
+    CREDIT_CARD(R.string.account_type_credit, R.string.account_type_credit_sub, GlyphKind.CREDIT_CARD, FlowerSemanticTone.DINING),
+    OTHER_PAYMENT(R.string.account_type_other, R.string.account_type_other_sub, GlyphKind.WALLET_OTHER, FlowerSemanticTone.SALAD_WECHAT),
 }
 
 private data class InstitutionOption(
-    val shortName: String,
-    val defaultAccountName: String,
-    val defaultSubtitle: String,
+    @StringRes val shortNameRes: Int,
+    @StringRes val defaultAccountNameRes: Int,
+    @StringRes val defaultSubtitleRes: Int,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
     val isCustom: Boolean = false,
@@ -75,23 +79,23 @@ private data class InstitutionOption(
 
 // 8 家主流银行官方矢量 Logo + 其他银行自定义
 private val BankInstitutionOptions = listOf(
-    InstitutionOption("招商银行", "招商银行", "储蓄卡", GlyphKind.BANK_CMB, FlowerSemanticTone.FITNESS_BANK),
-    InstitutionOption("工商银行", "中国工商银行", "储蓄卡", GlyphKind.BANK_ICBC, FlowerSemanticTone.DINING),
-    InstitutionOption("建设银行", "中国建设银行", "储蓄卡", GlyphKind.BANK_CCB, FlowerSemanticTone.TRANSIT),
-    InstitutionOption("农业银行", "中国农业银行", "储蓄卡", GlyphKind.BANK_ABC, FlowerSemanticTone.SALAD_WECHAT),
-    InstitutionOption("中国银行", "中国银行", "储蓄卡", GlyphKind.BANK_BOC, FlowerSemanticTone.FITNESS_BANK),
-    InstitutionOption("交通银行", "交通银行", "储蓄卡", GlyphKind.BANK_BOCOM, FlowerSemanticTone.TRANSIT),
-    InstitutionOption("邮储银行", "邮储银行", "储蓄卡", GlyphKind.BANK_PSBC, FlowerSemanticTone.SALAD_WECHAT),
-    InstitutionOption("平安银行", "平安银行", "储蓄卡", GlyphKind.BANK_PINGAN, FlowerSemanticTone.SHOPPING_AMBER),
-    InstitutionOption("其他银行", "", "银行账户", GlyphKind.BANK_HALL, FlowerSemanticTone.NEUTRAL, isCustom = true),
+    InstitutionOption(R.string.bank_cmb, R.string.bank_cmb, R.string.account_type_debit_sub, GlyphKind.BANK_CMB, FlowerSemanticTone.FITNESS_BANK),
+    InstitutionOption(R.string.bank_icbc, R.string.bank_icbc_full, R.string.account_type_debit_sub, GlyphKind.BANK_ICBC, FlowerSemanticTone.DINING),
+    InstitutionOption(R.string.bank_ccb, R.string.bank_ccb_full, R.string.account_type_debit_sub, GlyphKind.BANK_CCB, FlowerSemanticTone.TRANSIT),
+    InstitutionOption(R.string.bank_abc, R.string.bank_abc_full, R.string.account_type_debit_sub, GlyphKind.BANK_ABC, FlowerSemanticTone.SALAD_WECHAT),
+    InstitutionOption(R.string.bank_boc, R.string.bank_boc, R.string.account_type_debit_sub, GlyphKind.BANK_BOC, FlowerSemanticTone.FITNESS_BANK),
+    InstitutionOption(R.string.bank_bocom, R.string.bank_bocom, R.string.account_type_debit_sub, GlyphKind.BANK_BOCOM, FlowerSemanticTone.TRANSIT),
+    InstitutionOption(R.string.bank_psbc, R.string.bank_psbc, R.string.account_type_debit_sub, GlyphKind.BANK_PSBC, FlowerSemanticTone.SALAD_WECHAT),
+    InstitutionOption(R.string.bank_pingan, R.string.bank_pingan, R.string.account_type_debit_sub, GlyphKind.BANK_PINGAN, FlowerSemanticTone.SHOPPING_AMBER),
+    InstitutionOption(R.string.bank_other, R.string.bank_other, R.string.bank_other_sub, GlyphKind.BANK_HALL, FlowerSemanticTone.NEUTRAL, isCustom = true),
 )
 
 // 其他支付方式（微信支付、支付宝、现金钱包 + 自定义其他支付方式，与银行厂商保持完全统一的展示位）
 private val OtherPaymentOptions = listOf(
-    InstitutionOption("微信支付", "微信支付", "零钱支付", GlyphKind.WECHAT_BUBBLE, FlowerSemanticTone.SALAD_WECHAT),
-    InstitutionOption("支付宝", "支付宝", "余额宝", GlyphKind.ALIPAY_CARD, FlowerSemanticTone.TRANSIT),
-    InstitutionOption("现金钱包", "现金钱包", "随身备用", GlyphKind.CASH_WALLET, FlowerSemanticTone.SHOPPING_AMBER),
-    InstitutionOption("其他方式", "", "自定义账户", GlyphKind.SPARKLE_STAR, FlowerSemanticTone.NEUTRAL, isCustom = true),
+    InstitutionOption(R.string.payment_wechat, R.string.payment_wechat, R.string.payment_wechat_sub, GlyphKind.WECHAT_BUBBLE, FlowerSemanticTone.SALAD_WECHAT),
+    InstitutionOption(R.string.payment_alipay, R.string.payment_alipay, R.string.payment_alipay_sub, GlyphKind.ALIPAY_CARD, FlowerSemanticTone.TRANSIT),
+    InstitutionOption(R.string.payment_cash, R.string.payment_cash, R.string.payment_cash_sub, GlyphKind.CASH_WALLET, FlowerSemanticTone.SHOPPING_AMBER),
+    InstitutionOption(R.string.payment_custom, R.string.payment_custom, R.string.payment_custom_sub, GlyphKind.SPARKLE_STAR, FlowerSemanticTone.NEUTRAL, isCustom = true),
 )
 
 // D02_添加/编辑账户底部抽屉（M3 Expressive ModalBottomSheet）：
@@ -103,18 +107,23 @@ private val OtherPaymentOptions = listOf(
 fun AddAccountDialog(
     currencySymbol: String = "¥",
     editingAccount: Account? = null,
+    onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     onConfirm: (name: String, rawBalance: String, subtitle: String, glyph: GlyphKind, tone: FlowerSemanticTone) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isEditing = editingAccount != null
+    val creditKeyword = stringResource(R.string.account_type_credit)
+    val debitSubDefault = stringResource(R.string.account_type_debit_sub)
+    val creditSubDefault = stringResource(R.string.account_type_credit_sub)
 
     val initialCategory = remember(editingAccount) {
         when {
             editingAccount == null -> AccountCategoryKind.DEBIT_CARD
             OtherPaymentOptions.any { it.glyph == editingAccount.glyph } -> AccountCategoryKind.OTHER_PAYMENT
-            editingAccount.onboardingName.contains("信用") || editingAccount.subtitle.contains("信用") -> AccountCategoryKind.CREDIT_CARD
+            editingAccount.onboardingName.contains(creditKeyword) || editingAccount.subtitle.contains(creditKeyword) -> AccountCategoryKind.CREDIT_CARD
             else -> AccountCategoryKind.DEBIT_CARD
         }
     }
@@ -131,12 +140,15 @@ fun AddAccountDialog(
     var selectedBankIdx by remember(editingAccount) { mutableIntStateOf(initialBankIdx) }
     var selectedOtherIdx by remember(editingAccount) { mutableIntStateOf(initialOtherIdx) }
 
+    val defaultInitialBankName = stringResource(BankInstitutionOptions[0].shortNameRes)
     var name by remember(editingAccount) {
-        mutableStateOf(editingAccount?.onboardingName ?: BankInstitutionOptions[0].shortName)
+        mutableStateOf(editingAccount?.onboardingName ?: defaultInitialBankName)
     }
     var remark by remember(editingAccount) {
         val rawSub = editingAccount?.subtitle.orEmpty()
-        mutableStateOf(if (rawSub == "不计入总资产" || rawSub == "储蓄卡" || rawSub == "信用卡") "" else rawSub)
+        mutableStateOf(
+            if (rawSub == debitSubDefault || rawSub == creditSubDefault) "" else rawSub,
+        )
     }
     var rawBalance by remember(editingAccount) {
         mutableStateOf(editingAccount?.onboardingRawInput.orEmpty())
@@ -157,8 +169,11 @@ fun AddAccountDialog(
     fun applyDefaultName(category: AccountCategoryKind, option: InstitutionOption) {
         name = when {
             option.isCustom -> ""
-            category == AccountCategoryKind.CREDIT_CARD -> "${option.shortName}信用卡"
-            else -> option.shortName
+            category == AccountCategoryKind.CREDIT_CARD -> context.getString(
+                R.string.account_credit_suffix_format,
+                context.getString(option.shortNameRes),
+            )
+            else -> context.getString(option.shortNameRes)
         }
     }
 
@@ -180,19 +195,49 @@ fun AddAccountDialog(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 18.dp),
         ) {
-            Text(
-                text = if (isEditing) "编辑账户" else "添加账户",
-                style = TextStyle(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-0.5).sp,
-                    color = cs.onSurface,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(if (isEditing) R.string.account_sheet_edit_title else R.string.account_sheet_add_title),
+                    style = TextStyle(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                if (isEditing && onDelete != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.errorContainer.copy(alpha = 0.85f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onDelete,
+                            )
+                            .padding(horizontal = 13.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.account_sheet_delete),
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.error,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(3.dp))
             Text(
-                text = "选择账户类型与所属机构，支持备注区分同银行多张卡",
+                text = stringResource(R.string.account_sheet_subtitle),
                 style = TextStyle(
                     fontSize = 12.sp,
                     color = cs.onSurfaceVariant,
@@ -203,7 +248,7 @@ fun AddAccountDialog(
             Spacer(Modifier.height(12.dp))
 
             // 1. 账户大类（3 列宽幅横向卡片：银行卡 / 信用卡 / 其他支付方式）
-            SectionLabel("账户类型")
+            SectionLabel(stringResource(R.string.account_sheet_section_type))
             Spacer(Modifier.height(6.dp))
 
             Row(
@@ -249,7 +294,7 @@ fun AddAccountDialog(
                             selected = isSelected,
                         )
                         Text(
-                            text = category.label,
+                            text = stringResource(category.labelRes),
                             maxLines = 1,
                             style = TextStyle(
                                 fontSize = 12.sp,
@@ -266,11 +311,13 @@ fun AddAccountDialog(
 
             // 2. 统一机构 / 渠道选择区
             SectionLabel(
-                if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) {
-                    "选择支付方式（可自选或自定义）"
-                } else {
-                    "选择所属银行（未列出可选「其他银行」自填）"
-                },
+                stringResource(
+                    if (selectedCategory == AccountCategoryKind.OTHER_PAYMENT) {
+                        R.string.account_sheet_section_other_channel
+                    } else {
+                        R.string.account_sheet_section_bank
+                    },
+                ),
             )
             Spacer(Modifier.height(6.dp))
 
@@ -317,7 +364,7 @@ fun AddAccountDialog(
                                         selected = isSelected,
                                     )
                                     Text(
-                                        text = option.shortName,
+                                        text = stringResource(option.shortNameRes),
                                         maxLines = 1,
                                         style = TextStyle(
                                             fontSize = 13.sp,
@@ -359,7 +406,7 @@ fun AddAccountDialog(
                                         selected = isSelected,
                                     )
                                     Text(
-                                        text = option.shortName,
+                                        text = stringResource(option.shortNameRes),
                                         maxLines = 1,
                                         style = TextStyle(
                                             fontSize = 11.5.sp,
@@ -378,26 +425,28 @@ fun AddAccountDialog(
             Spacer(Modifier.height(12.dp))
 
             // 3. 连续分组输入卡片（名称 / 备注 / 余额）
-            SectionLabel("账户信息")
+            SectionLabel(stringResource(R.string.account_sheet_section_info))
             Spacer(Modifier.height(6.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 SheetInputRow(
-                    label = "账户名称",
+                    label = stringResource(R.string.account_sheet_field_name),
                     value = name,
-                    placeholder = when {
-                        activeOption.isCustom && selectedCategory == AccountCategoryKind.OTHER_PAYMENT -> "如：Apple Pay / 校园卡"
-                        activeOption.isCustom -> "输入银行名称"
-                        else -> "输入账户名称"
-                    },
+                    placeholder = stringResource(
+                        when {
+                            activeOption.isCustom && selectedCategory == AccountCategoryKind.OTHER_PAYMENT -> R.string.account_sheet_field_name_placeholder_other
+                            activeOption.isCustom -> R.string.account_sheet_field_name_placeholder_bank
+                            else -> R.string.account_sheet_field_name_placeholder
+                        },
+                    ),
                     shape = contiguousGroupItemShape(0, 3),
                     onValueChange = { name = it.take(16) },
                 )
 
                 SheetInputRow(
-                    label = "备注 / 尾号",
+                    label = stringResource(R.string.account_sheet_field_remark),
                     value = remark,
-                    placeholder = "如：工资卡 · 尾号 4821（选填）",
+                    placeholder = stringResource(R.string.account_sheet_field_remark_placeholder),
                     shape = contiguousGroupItemShape(1, 3),
                     onValueChange = { remark = it.take(20) },
                 )
@@ -413,7 +462,13 @@ fun AddAccountDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (selectedCategory == AccountCategoryKind.CREDIT_CARD) "可用额度/余额" else "当前余额",
+                        text = stringResource(
+                            if (selectedCategory == AccountCategoryKind.CREDIT_CARD) {
+                                R.string.account_sheet_field_credit_balance
+                            } else {
+                                R.string.account_sheet_field_balance
+                            },
+                        ),
                         style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
                     )
                     BasicTextField(
@@ -441,9 +496,10 @@ fun AddAccountDialog(
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                                 if (rawBalance.isEmpty()) {
                                     Text(
-                                        text = "留空则仅记流水",
+                                        text = stringResource(R.string.account_sheet_field_balance_placeholder),
                                         style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
                                     )
+                                    inner()
                                 } else {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (currencySymbol.isNotEmpty()) {
@@ -483,13 +539,16 @@ fun AddAccountDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "取消",
+                        text = stringResource(R.string.common_cancel),
                         style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
                     )
                 }
 
                 val confirmInteraction = remember { MutableInteractionSource() }
-                val canSubmit = name.isNotBlank()
+                val isBalanceValid = rawBalance.trim().let {
+                    it.isNotEmpty() && it != "." && it.toBigDecimalOrNull() != null
+                }
+                val canSubmit = name.isNotBlank() && isBalanceValid
                 Box(
                     modifier = Modifier
                         .weight(1.6f)
@@ -504,15 +563,11 @@ fun AddAccountDialog(
                             role = Role.Button,
                             onClick = {
                                 val fallbackSubtitle = if (selectedCategory == AccountCategoryKind.CREDIT_CARD) {
-                                    "信用卡"
+                                    creditSubDefault
                                 } else {
-                                    activeOption.defaultSubtitle
+                                    context.getString(activeOption.defaultSubtitleRes)
                                 }
-                                val resolvedSubtitle = when {
-                                    remark.isNotBlank() -> remark.trim()
-                                    rawBalance.isBlank() -> "不计入总资产"
-                                    else -> fallbackSubtitle
-                                }
+                                val resolvedSubtitle = remark.trim().ifEmpty { fallbackSubtitle }
                                 onConfirm(
                                     name.trim(),
                                     rawBalance.trim(),
@@ -525,7 +580,7 @@ fun AddAccountDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = if (isEditing) "保存修改" else "确认添加",
+                        text = stringResource(if (isEditing) R.string.common_save_changes else R.string.account_sheet_confirm_add),
                         style = TextStyle(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
