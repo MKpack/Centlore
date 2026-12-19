@@ -57,7 +57,6 @@ import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
-import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
@@ -72,7 +71,6 @@ import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.feature.home.components.HomeRecentEventsGrid
-import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -101,7 +99,6 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsState()
     var showEventSelector by remember { mutableStateOf(false) }
     var showQuickMenu by remember { mutableStateOf(initialShowQuickMenu) }
-    var showQuickTemplateSettings by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(initialEventScopeId) {
         if (initialEventScopeId != null) {
@@ -124,7 +121,6 @@ fun HomeRoute(
         onAddTransactionClick = { onAddTransactionClick(uiState.selectedScopeEventId) },
         onOpenQuickMenu = { showQuickMenu = true },
         onDismissQuickMenu = { showQuickMenu = false },
-        onOpenQuickTemplateSettings = { showQuickTemplateSettings = true },
         onSelectQuickTemplate = { tpl ->
             viewModel.recordQuickTemplate(tpl)
             showQuickMenu = false
@@ -133,19 +129,6 @@ fun HomeRoute(
         onTransactionClick = onTransactionClick,
         onAvatarClick = onAvatarClick,
     )
-
-    if (showQuickTemplateSettings) {
-        QuickTemplateSettingsSheet(
-            templates = uiState.quickTemplates,
-            categories = uiState.categories,
-            accounts = uiState.accounts,
-            onAddTemplate = { title, cents, catName, glyph, tone, accName ->
-                viewModel.addQuickTemplate(title, cents, catName, glyph, tone, accName)
-            },
-            onDeleteTemplate = viewModel::deleteQuickTemplate,
-            onDismiss = { showQuickTemplateSettings = false },
-        )
-    }
 
     if (showEventSelector) {
         SelectEventBottomSheet(
@@ -177,7 +160,6 @@ fun HomeScreen(
     onAddTransactionClick: () -> Unit,
     onOpenQuickMenu: () -> Unit,
     onDismissQuickMenu: () -> Unit,
-    onOpenQuickTemplateSettings: () -> Unit = {},
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
@@ -434,129 +416,6 @@ fun HomeScreen(
                         }
                     },
                 )
-
-                Spacer(Modifier.height(18.dp))
-
-                // 快捷记账预制区（同步驱动主页一键入账与长按 + 快捷菜单）
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_quick_tpl_section_title),
-                        style = TextStyle(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onSurface,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                    Text(
-                        text = stringResource(R.string.home_quick_tpl_manage_action),
-                        maxLines = 1,
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onOpenQuickTemplateSettings,
-                        ),
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.primary,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                if (uiState.quickTemplates.isEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(cs.surfaceContainerLow)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onOpenQuickTemplateSettings,
-                            )
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_quick_tpl_empty_hint),
-                            style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
-                        )
-                        Text(
-                            text = stringResource(R.string.home_quick_tpl_add_inline),
-                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        uiState.quickTemplates.forEach { tpl ->
-                            val amtText = if (tpl.amountCents % 100L == 0L) {
-                                "¥${tpl.amountCents / 100L}"
-                            } else {
-                                "¥${formatCentsGrouped(tpl.amountCents)}"
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(cs.surfaceContainerLow)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = { onSelectQuickTemplate(tpl) },
-                                    )
-                                    .padding(start = 8.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            ) {
-                                FlowerDiscIcon(
-                                    glyph = tpl.glyph,
-                                    tone = tpl.tone,
-                                    size = 28.dp,
-                                    iconSize = 13.dp,
-                                )
-                                Text(
-                                    text = tpl.title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.onSurface,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Text(
-                                    text = amtText,
-                                    style = TextStyle(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = cs.primary,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
 
                 Spacer(Modifier.height(20.dp))
 

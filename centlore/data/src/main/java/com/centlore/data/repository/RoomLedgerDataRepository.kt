@@ -194,9 +194,10 @@ internal class RoomLedgerDataRepository(
             if (missingCategories.isNotEmpty()) {
                 categoryDao.upsertAll(missingCategories)
             }
-            // 原地无损升级既有预置一级大类与已泛化命名的餐饮细项（不触发 SQLite REPLACE 外键级联）
+            // 原地无损升级既有预置一级大类与改名细项（不触发 SQLite REPLACE 外键级联）
+            val renamedSubIds = setOf("cat_sub_noodle", "cat_sub_cola")
             seedCategories
-                .filter { (it.parentId == null || it.id == "cat_sub_noodle") && it.id in existingCategoryIds }
+                .filter { (it.parentId == null || it.id in renamedSubIds) && it.id in existingCategoryIds }
                 .forEach { preset ->
                     categoryDao.syncPresetLevel1Meta(
                         id = preset.id,
@@ -206,6 +207,12 @@ internal class RoomLedgerDataRepository(
                         toneKey = preset.toneKey,
                         sortOrder = preset.sortOrder,
                     )
+                }
+            // 同步所有预置二级贴纸的排序权重，确保「具体内容在前，品牌在后」
+            seedCategories
+                .filter { it.parentId != null && it.id in existingCategoryIds }
+                .forEach { preset ->
+                    categoryDao.syncPresetSortOrder(id = preset.id, sortOrder = preset.sortOrder)
                 }
             // 归档移除非日常必需或已被麦当劳/肯德基细化的旧预置项
             listOf("cat_other", "cat_travel", "cat_hobby", "cat_sub_burger").forEach { deprecatedId ->

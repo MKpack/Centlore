@@ -587,6 +587,7 @@ private fun MainTabsPagerShell(
                         onSelectTab = ::selectTab,
                         onAddTransactionClick = { onAddTransactionClick(null) },
                         onEventClick = { id -> onEventClick(id, 0) },
+                        onTransactionClick = onTransactionClick,
                         onAvatarClick = onAvatarClick,
                         initialMode = initialMemoriesMode,
                         showBottomBar = false,

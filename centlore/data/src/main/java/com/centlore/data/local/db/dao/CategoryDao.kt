@@ -42,4 +42,7 @@ internal interface CategoryDao {
         toneKey: String,
         sortOrder: Int,
     )
+
+    @Query("UPDATE categories SET sortOrder = :sortOrder WHERE id = :id AND isPreset = 1")
+    suspend fun syncPresetSortOrder(id: String, sortOrder: Int)
 }

@@ -49,12 +49,7 @@ data class BrandStickerPreset(
 )
 
 val BuiltInBrandStickers: List<BrandStickerPreset> = listOf(
-    BrandStickerPreset("sticker_ksf_iced_tea", "冰红茶", FlowerSemanticTone.DINING),
-    BrandStickerPreset("sticker_luckin", "瑞幸", FlowerSemanticTone.TRANSIT),
-    BrandStickerPreset("sticker_bubble_tea", "奶茶", FlowerSemanticTone.SHOPPING_AMBER),
-    BrandStickerPreset("sticker_heytea", "果茶", FlowerSemanticTone.SALAD_WECHAT),
-    BrandStickerPreset("sticker_starbucks", "咖啡杯", FlowerSemanticTone.PRIMARY_CONTAINER),
-    BrandStickerPreset("sticker_cola", "可乐", FlowerSemanticTone.FITNESS_BANK),
+    // 餐饮（饮食内容在前，品牌在后）
     BrandStickerPreset("sticker_breakfast", "早餐", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_bento", "便当", FlowerSemanticTone.DINING),
     BrandStickerPreset("sticker_canteen", "食堂", FlowerSemanticTone.TRANSIT),
@@ -65,19 +60,67 @@ val BuiltInBrandStickers: List<BrandStickerPreset> = listOf(
     BrandStickerPreset("sticker_stirfry", "炒菜", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_salad", "轻食", FlowerSemanticTone.SALAD_WECHAT),
     BrandStickerPreset("sticker_sushi", "日料", FlowerSemanticTone.DINING),
-    BrandStickerPreset("sticker_mcd", "麦当劳", FlowerSemanticTone.FITNESS_BANK),
-    BrandStickerPreset("sticker_kfc", "肯德基", FlowerSemanticTone.FITNESS_BANK),
-    BrandStickerPreset("sticker_haidilao", "海底捞", FlowerSemanticTone.FITNESS_BANK),
     BrandStickerPreset("sticker_dumpling", "饺子", FlowerSemanticTone.PRIMARY_CONTAINER),
     BrandStickerPreset("sticker_pizza", "披萨", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_mcd", "麦当劳", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_kfc", "肯德基", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_burgerking", "汉堡王", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_wallace", "华莱士", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_tastien", "塔斯汀", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_haidilao", "海底捞", FlowerSemanticTone.FITNESS_BANK),
     BrandStickerPreset("sticker_burger", "汉堡", FlowerSemanticTone.SHOPPING_AMBER),
+    // 饮品（饮品内容在前，品牌在后）
+    BrandStickerPreset("sticker_coffee_generic", "咖啡", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_bubble_tea", "奶茶", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_sparkling_water", "气泡水", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_electrolyte", "电解质", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_cola", "可口可乐", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_pepsi", "百事可乐", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_ksf_iced_tea", "冰红茶", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_luckin", "瑞幸", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_starbucks", "星巴克", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_cotti", "库迪", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_heytea", "喜茶", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_alittle", "一点点", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_mixue", "蜜雪", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_guming", "古茗", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_chabaidao", "茶百道", FlowerSemanticTone.TRANSIT),
+    // 零食（品类在前，超市在后）
     BrandStickerPreset("sticker_fruit_bowl", "鲜果", FlowerSemanticTone.SALAD_WECHAT),
     BrandStickerPreset("sticker_bakery", "甜点", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_chips", "薯片", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_nuts", "坚果", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_candy", "糖果", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_spicy_snack", "辣条", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_icecream", "冰淇淋", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_cookie", "饼干", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_haoxianglai", "好想来", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_zhaoyiming", "赵一鸣", FlowerSemanticTone.FITNESS_BANK),
+    // 交通
     BrandStickerPreset("sticker_subway", "地铁", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_bus", "公交", FlowerSemanticTone.SALAD_WECHAT),
     BrandStickerPreset("sticker_taxi", "打车", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_bike", "单车", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_hsr", "高铁", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_train", "火车", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_flight", "飞机", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_ship", "船舶", FlowerSemanticTone.TRANSIT),
+    // 购物
     BrandStickerPreset("sticker_mart", "超市", FlowerSemanticTone.SALAD_WECHAT),
     BrandStickerPreset("sticker_parcel", "快递", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_jd", "京东", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_taobao", "淘宝", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_pdd", "拼多多", FlowerSemanticTone.FITNESS_BANK),
+    // 运动
+    BrandStickerPreset("sticker_football", "足球", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_basketball", "篮球", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_badminton", "羽毛球", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_pingpong", "乒乓球", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_swimming", "游泳", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_running", "跑步", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_gym", "健身房", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_cycling", "骑行", FlowerSemanticTone.SHOPPING_AMBER),
+    // 娱乐
     BrandStickerPreset("sticker_movie", "电影", FlowerSemanticTone.PRIMARY_CONTAINER),
     BrandStickerPreset("sticker_game", "游戏", FlowerSemanticTone.TRANSIT),
 )
@@ -815,41 +858,113 @@ fun CentloreBrandStickerArt(
                 )
             }
 
-            // 肯德基：经典红白竖条纹炸鸡桶 + 金黄脆鸡腿
+            // 肯德基（重新设计）：经典红白竖条徽章 + 极简上校黑框眼镜、胡须与经典黑蝴蝶结剪影
             "sticker_kfc" -> {
-                // 桶顶露出的金脆炸鸡腿
-                drawCircle(Color(0xFFD97706), 4.2f * u, Offset(12.0f * u, 9.6f * u))
-                drawCircle(Color(0xFFF59E0B), 4.4f * u, Offset(18.8f * u, 9.2f * u))
-                drawCircle(Color(0xFFB45309), 3.4f * u, Offset(15.6f * u, 10.8f * u))
-                // 红白条纹桶身
-                val bucket = Path().apply {
-                    moveTo(6.8f * u, 11.8f * u)
-                    lineTo(25.2f * u, 11.8f * u)
-                    lineTo(22.6f * u, 28.4f * u)
-                    lineTo(9.4f * u, 28.4f * u)
+                // 经典红白三竖条圆角徽章
+                drawRoundRect(Color(0xFFE4002B), Offset(3.4f * u, 3.4f * u), Size(25.2f * u, 25.2f * u), CornerRadius(6.4f * u, 6.4f * u))
+                // 中央洁白竖面板
+                drawRect(Color.White, topLeft = Offset(9.2f * u, 3.4f * u), size = Size(13.6f * u, 25.2f * u))
+                // 顶部银白发丝轮廓
+                drawArc(Color(0xFF1F2937), 195f, 150f, false, Offset(10.6f * u, 5.4f * u), Size(10.8f * u, 7.0f * u), style = Stroke(1.6f * u, cap = StrokeCap.Round))
+                // 标志黑框眼镜（双框 + 鼻梁）
+                drawRoundRect(Color(0xFF111827), Offset(10.6f * u, 10.6f * u), Size(4.6f * u, 3.2f * u), CornerRadius(1.2f * u, 1.2f * u), style = Stroke(1.3f * u))
+                drawRoundRect(Color(0xFF111827), Offset(16.8f * u, 10.6f * u), Size(4.6f * u, 3.2f * u), CornerRadius(1.2f * u, 1.2f * u), style = Stroke(1.3f * u))
+                drawLine(Color(0xFF111827), Offset(15.2f * u, 12.1f * u), Offset(16.8f * u, 12.1f * u), 1.3f * u)
+                // 微笑胡须与山羊胡
+                val mustache = Path().apply {
+                    moveTo(12.2f * u, 16.4f * u)
+                    cubicTo(14.0f * u, 15.2f * u, 18.0f * u, 15.2f * u, 19.8f * u, 16.4f * u)
+                }
+                drawPath(mustache, color = Color(0xFF111827), style = Stroke(1.4f * u, cap = StrokeCap.Round))
+                drawCircle(Color(0xFF111827), 1.35f * u, Offset(16.0f * u, 18.4f * u))
+                // 经典黑色斜丝带蝴蝶结
+                val bow = Path().apply {
+                    moveTo(16.0f * u, 21.8f * u)
+                    lineTo(11.6f * u, 20.2f * u)
+                    lineTo(12.2f * u, 24.4f * u)
+                    close()
+                    moveTo(16.0f * u, 21.8f * u)
+                    lineTo(20.4f * u, 20.2f * u)
+                    lineTo(19.8f * u, 24.4f * u)
                     close()
                 }
-                drawPath(bucket, color = Color.White)
-                // 两侧红色竖条纹
-                val leftStripe = Path().apply {
-                    moveTo(6.8f * u, 11.8f * u)
-                    lineTo(12.2f * u, 11.8f * u)
-                    lineTo(13.2f * u, 28.4f * u)
-                    lineTo(9.4f * u, 28.4f * u)
+                drawPath(bow, color = Color(0xFF111827))
+                drawLine(Color(0xFF111827), Offset(15.0f * u, 22.8f * u), Offset(13.6f * u, 26.8f * u), 1.3f * u, StrokeCap.Round)
+                drawLine(Color(0xFF111827), Offset(17.0f * u, 22.8f * u), Offset(18.4f * u, 26.8f * u), 1.3f * u, StrokeCap.Round)
+            }
+
+            // 汉堡王：标志暖橙双层汉堡包 + 鲜红核心夹层 + 皇家蓝弧形标带
+            "sticker_burgerking" -> {
+                // 标志皇家蓝外弧
+                drawArc(
+                    color = Color(0xFF0033A0),
+                    startAngle = 115f,
+                    sweepAngle = 225f,
+                    useCenter = false,
+                    topLeft = Offset(3.4f * u, 3.4f * u),
+                    size = Size(25.2f * u, 25.2f * u),
+                    style = Stroke(2.4f * u, cap = StrokeCap.Round),
+                )
+                // 顶部暖橙圆润汉堡面包
+                drawArc(Color(0xFFF58220), 180f, 180f, true, Offset(6.8f * u, 6.8f * u), Size(18.4f * u, 12.0f * u))
+                // 鲜红厚实中心标带（品牌红）
+                drawRoundRect(Color(0xFFD62300), Offset(6.6f * u, 13.8f * u), Size(18.8f * u, 5.2f * u), CornerRadius(2.0f * u, 2.0f * u))
+                // 内部明黄皇冠点缀
+                val miniCrown = Path().apply {
+                    moveTo(11.6f * u, 17.6f * u)
+                    lineTo(12.2f * u, 15.0f * u)
+                    lineTo(14.4f * u, 16.4f * u)
+                    lineTo(16.0f * u, 14.6f * u)
+                    lineTo(17.6f * u, 16.4f * u)
+                    lineTo(19.8f * u, 15.0f * u)
+                    lineTo(20.4f * u, 17.6f * u)
                     close()
                 }
-                val rightStripe = Path().apply {
-                    moveTo(19.8f * u, 11.8f * u)
-                    lineTo(25.2f * u, 11.8f * u)
-                    lineTo(22.6f * u, 28.4f * u)
-                    lineTo(18.8f * u, 28.4f * u)
+                drawPath(miniCrown, color = Color(0xFFFFD100))
+                // 底部暖橙面包底
+                drawRoundRect(Color(0xFFF58220), Offset(7.4f * u, 20.0f * u), Size(17.2f * u, 4.6f * u), CornerRadius(2.3f * u, 2.3f * u))
+            }
+
+            // 华莱士：标志鲜红圆牌 + 金色皇冠 + 醒目白色 W 徽记
+            "sticker_wallace" -> {
+                drawCircle(Color(0xFFDC2626), 12.8f * u, Offset(16f * u, 16f * u))
+                drawCircle(Color(0xFFFDE047), 11.4f * u, Offset(16f * u, 16f * u), style = Stroke(1.3f * u))
+                // 顶部金色小皇冠
+                val crown = Path().apply {
+                    moveTo(11.2f * u, 11.8f * u)
+                    lineTo(12.0f * u, 7.8f * u)
+                    lineTo(14.5f * u, 9.8f * u)
+                    lineTo(16.0f * u, 7.2f * u)
+                    lineTo(17.5f * u, 9.8f * u)
+                    lineTo(20.0f * u, 7.8f * u)
+                    lineTo(20.8f * u, 11.8f * u)
                     close()
                 }
-                drawPath(leftStripe, color = Color(0xFFDC2626))
-                drawPath(rightStripe, color = Color(0xFFDC2626))
-                // 桶口红边与中心黑色徽标点
-                drawRoundRect(Color(0xFFB91C1C), Offset(6.0f * u, 10.6f * u), Size(20.0f * u, 2.4f * u), CornerRadius(1.2f * u, 1.2f * u))
-                drawCircle(Color(0xFF1F2937), 2.4f * u, Offset(16.0f * u, 20.2f * u))
+                drawPath(crown, color = Color(0xFFFACC15))
+                // 醒目白色 W 字母徽记
+                val wPath = Path().apply {
+                    moveTo(9.2f * u, 14.2f * u)
+                    lineTo(12.2f * u, 22.8f * u)
+                    lineTo(16.0f * u, 16.4f * u)
+                    lineTo(19.8f * u, 22.8f * u)
+                    lineTo(22.8f * u, 14.2f * u)
+                }
+                drawPath(wPath, color = Color.White, style = Stroke(2.5f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+
+            // 塔斯汀：中国汉堡标志正红国潮圆牌 + 金框 + 手擀醒狮汉堡剪影
+            "sticker_tastien" -> {
+                drawRoundRect(Color(0xFFC8102E), Offset(3.4f * u, 3.4f * u), Size(25.2f * u, 25.2f * u), CornerRadius(7.0f * u, 7.0f * u))
+                drawRoundRect(Color(0xFFFDE047), Offset(5.4f * u, 5.4f * u), Size(21.2f * u, 21.2f * u), CornerRadius(5.2f * u, 5.2f * u), style = Stroke(1.2f * u))
+                // 顶部暖金现烤面皮（带国潮芝麻点）
+                drawArc(Color(0xFFFBBF24), 180f, 180f, true, Offset(8.0f * u, 8.2f * u), Size(16.0f * u, 11.2f * u))
+                drawCircle(Color.White, 0.8f * u, Offset(13.2f * u, 11.2f * u))
+                drawCircle(Color.White, 0.8f * u, Offset(16.0f * u, 10.2f * u))
+                drawCircle(Color.White, 0.8f * u, Offset(18.8f * u, 11.2f * u))
+                // 翠绿生菜波浪 + 鲜香烤肉夹心 + 金底饼
+                drawRoundRect(Color(0xFF4ADE80), Offset(7.8f * u, 14.8f * u), Size(16.4f * u, 2.4f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawRoundRect(Color(0xFF7C2D12), Offset(8.4f * u, 17.6f * u), Size(15.2f * u, 2.6f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawRoundRect(Color(0xFFF59E0B), Offset(8.4f * u, 20.6f * u), Size(15.2f * u, 3.2f * u), CornerRadius(1.6f * u, 1.6f * u))
             }
 
             // 海底捞：标志正红圆牌 + 白色 Hi 徽标
@@ -917,6 +1032,555 @@ fun CentloreBrandStickerArt(
                 drawCircle(Color(0xFFDC2626), 2.1f * u, Offset(15.8f * u, 21.4f * u))
                 drawCircle(Color(0xFF16A34A), 1.3f * u, Offset(16.2f * u, 12.6f * u))
                 drawCircle(Color(0xFF16A34A), 1.2f * u, Offset(13.6f * u, 18.8f * u))
+            }
+
+            // 通用咖啡：暖白陶瓷杯 + 浓香拿铁 + 袅袅热气
+            "sticker_coffee_generic" -> {
+                // 袅袅热气
+                drawLine(Color(0xFFB45309), Offset(11.5f * u, 5.0f * u), Offset(11.5f * u, 8.8f * u), 1.5f * u, StrokeCap.Round)
+                drawLine(Color(0xFFB45309), Offset(15.5f * u, 4.0f * u), Offset(15.5f * u, 8.6f * u), 1.5f * u, StrokeCap.Round)
+                // 右侧杯柄
+                drawArc(Color(0xFF78350F), -75f, 150f, false, Offset(19.8f * u, 12.8f * u), Size(7.2f * u, 9.2f * u), style = Stroke(2.4f * u, cap = StrokeCap.Round))
+                // 棕色陶瓷杯身
+                drawRoundRect(Color(0xFF92400E), Offset(6.2f * u, 11.2f * u), Size(16.4f * u, 14.8f * u), CornerRadius(4.2f * u, 4.2f * u))
+                // 顶部奶泡圈与爱心点缀
+                drawOval(Color(0xFFFDE68A), Offset(7.4f * u, 11.8f * u), Size(14.0f * u, 3.6f * u))
+                drawCircle(Color(0xFFFFFBEB), 2.4f * u, Offset(14.4f * u, 19.6f * u))
+                drawLine(Color(0xFF78350F), Offset(5.2f * u, 27.6f * u), Offset(24.0f * u, 27.6f * u), 2.0f * u, StrokeCap.Round)
+            }
+
+            // 气泡水：冰蓝透明气泡瓶 + 跳跃气泡 + 青柠片
+            "sticker_sparkling_water" -> {
+                drawRoundRect(Color(0xFF0284C7), Offset(12.2f * u, 2.2f * u), Size(7.6f * u, 3.2f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawRoundRect(Color(0xFF38BDF8), Offset(9.2f * u, 6.2f * u), Size(13.6f * u, 23.0f * u), CornerRadius(4.5f * u, 4.5f * u))
+                drawRoundRect(Color(0xFFBAE6FD), Offset(10.8f * u, 10.6f * u), Size(10.4f * u, 14.8f * u), CornerRadius(2.4f * u, 2.4f * u))
+                // 跳跃碳酸气泡
+                drawCircle(Color.White, 1.9f * u, Offset(13.8f * u, 21.8f * u))
+                drawCircle(Color.White, 1.5f * u, Offset(17.8f * u, 18.2f * u))
+                drawCircle(Color.White, 1.3f * u, Offset(14.6f * u, 14.6f * u))
+                drawCircle(Color.White, 1.0f * u, Offset(18.2f * u, 12.6f * u))
+                // 右下青柠片
+                drawCircle(Color(0xFF22C55E), 3.6f * u, Offset(21.2f * u, 23.8f * u))
+                drawCircle(Color(0xFFBBF7D0), 2.3f * u, Offset(21.2f * u, 23.8f * u))
+            }
+
+            // 电解质水：活力青蓝运动瓶 + 醒目黄色闪电标志
+            "sticker_electrolyte" -> {
+                drawRoundRect(Color(0xFF2563EB), Offset(12.0f * u, 2.0f * u), Size(8.0f * u, 3.6f * u), CornerRadius(1.4f * u, 1.4f * u))
+                drawRoundRect(Color(0xFF06B6D4), Offset(8.6f * u, 6.2f * u), Size(14.8f * u, 23.2f * u), CornerRadius(4.2f * u, 4.2f * u))
+                drawRect(Color(0xFF0E7490), topLeft = Offset(8.6f * u, 12.2f * u), size = Size(14.8f * u, 10.6f * u))
+                // 亮黄闪电能量符号
+                val bolt = Path().apply {
+                    moveTo(17.4f * u, 12.8f * u)
+                    lineTo(12.4f * u, 18.2f * u)
+                    lineTo(15.8f * u, 18.2f * u)
+                    lineTo(14.4f * u, 22.4f * u)
+                    lineTo(19.6f * u, 16.8f * u)
+                    lineTo(16.2f * u, 16.8f * u)
+                    close()
+                }
+                drawPath(bolt, color = Color(0xFFFDE047))
+            }
+
+            // 百事可乐：经典红白蓝波浪圆标
+            "sticker_pepsi" -> {
+                drawCircle(Color.White, 12.6f * u, Offset(16f * u, 16f * u))
+                drawArc(Color(0xFFE32934), 192f, 162f, true, Offset(4.4f * u, 4.4f * u), Size(23.2f * u, 23.2f * u))
+                drawArc(Color(0xFF004B93), 12f, 162f, true, Offset(4.4f * u, 4.4f * u), Size(23.2f * u, 23.2f * u))
+                val wave = Path().apply {
+                    moveTo(4.6f * u, 17.6f * u)
+                    cubicTo(11.0f * u, 19.8f * u, 20.6f * u, 12.0f * u, 27.4f * u, 14.8f * u)
+                }
+                drawPath(wave, color = Color.White, style = Stroke(3.6f * u, cap = StrokeCap.Round))
+            }
+
+            // 库迪咖啡：标志红白咖啡杯 + 经典红领与双环结
+            "sticker_cotti" -> {
+                drawRoundRect(Color(0xFFD92027), Offset(8.4f * u, 4.2f * u), Size(15.2f * u, 3.0f * u), CornerRadius(1.3f * u, 1.3f * u))
+                drawRoundRect(Color(0xFFB91C1C), Offset(7.2f * u, 6.8f * u), Size(17.6f * u, 2.2f * u), CornerRadius(1.1f * u, 1.1f * u))
+                val cup = Path().apply {
+                    moveTo(8.4f * u, 9.0f * u)
+                    lineTo(23.6f * u, 9.0f * u)
+                    lineTo(21.2f * u, 29.2f * u)
+                    lineTo(10.8f * u, 29.2f * u)
+                    close()
+                }
+                drawPath(cup, color = Color(0xFFFDF2F2))
+                val band = Path().apply {
+                    moveTo(9.2f * u, 13.4f * u)
+                    lineTo(22.8f * u, 13.4f * u)
+                    lineTo(21.8f * u, 23.6f * u)
+                    lineTo(10.2f * u, 23.6f * u)
+                    close()
+                }
+                drawPath(band, color = Color(0xFFD92027))
+                drawCircle(Color.White, 2.8f * u, Offset(13.8f * u, 18.5f * u), style = Stroke(1.6f * u))
+                drawCircle(Color.White, 2.8f * u, Offset(18.2f * u, 18.5f * u), style = Stroke(1.6f * u))
+            }
+
+            // 一点点：标志森林绿封口与吸管 + 暖奶茶杯 + 绿圈波点
+            "sticker_alittle" -> {
+                drawLine(Color(0xFF007B43), Offset(18.0f * u, 2.6f * u), Offset(16.2f * u, 9.8f * u), 2.4f * u, StrokeCap.Round)
+                drawRoundRect(Color(0xFF007B43), Offset(7.4f * u, 8.4f * u), Size(17.2f * u, 2.8f * u), CornerRadius(1.3f * u, 1.3f * u))
+                val cup = Path().apply {
+                    moveTo(8.4f * u, 11.2f * u)
+                    lineTo(23.6f * u, 11.2f * u)
+                    lineTo(21.4f * u, 29.0f * u)
+                    lineTo(10.6f * u, 29.0f * u)
+                    close()
+                }
+                drawPath(cup, color = Color(0xFFFDE68A))
+                drawCircle(Color(0xFF007B43), 4.2f * u, Offset(16.0f * u, 19.6f * u))
+                drawCircle(Color.White, 1.4f * u, Offset(14.5f * u, 19.6f * u))
+                drawCircle(Color.White, 1.0f * u, Offset(17.8f * u, 18.4f * u))
+                drawCircle(Color.White, 1.0f * u, Offset(17.8f * u, 21.0f * u))
+            }
+
+            // 蜜雪冰城：标志雪王红圆牌 + 金皇冠可爱白雪人
+            "sticker_mixue" -> {
+                drawCircle(Color(0xFFE60012), 12.8f * u, Offset(16f * u, 16f * u))
+                // 金色小皇冠
+                val crown = Path().apply {
+                    moveTo(12.2f * u, 10.6f * u)
+                    lineTo(12.8f * u, 7.0f * u)
+                    lineTo(14.8f * u, 8.8f * u)
+                    lineTo(16.0f * u, 6.4f * u)
+                    lineTo(17.2f * u, 8.8f * u)
+                    lineTo(19.2f * u, 7.0f * u)
+                    lineTo(19.8f * u, 10.6f * u)
+                    close()
+                }
+                drawPath(crown, color = Color(0xFFFACC15))
+                // 白雪人头部与圆肚
+                drawCircle(Color.White, 5.2f * u, Offset(16.0f * u, 15.6f * u))
+                drawOval(Color.White, Offset(9.8f * u, 19.8f * u), Size(12.4f * u, 7.4f * u))
+                // 豆豆眼 + 红色围巾领
+                drawCircle(Color(0xFF1F2937), 0.9f * u, Offset(14.2f * u, 14.8f * u))
+                drawCircle(Color(0xFF1F2937), 0.9f * u, Offset(17.8f * u, 14.8f * u))
+                drawCircle(Color(0xFFF97316), 1.0f * u, Offset(16.0f * u, 16.4f * u))
+                drawRoundRect(Color(0xFFB91C1C), Offset(11.6f * u, 19.6f * u), Size(8.8f * u, 2.2f * u), CornerRadius(1.1f * u, 1.1f * u))
+            }
+
+            // 古茗：清新奶白茶杯 + 墨绿新中式徽标与茶叶片
+            "sticker_guming" -> {
+                drawLine(Color(0xFF14532D), Offset(18.0f * u, 2.6f * u), Offset(16.2f * u, 9.6f * u), 2.2f * u, StrokeCap.Round)
+                drawRoundRect(Color(0xFFE5E7EB), Offset(7.4f * u, 8.4f * u), Size(17.2f * u, 2.4f * u), CornerRadius(1.1f * u, 1.1f * u))
+                val cup = Path().apply {
+                    moveTo(8.4f * u, 10.8f * u)
+                    lineTo(23.6f * u, 10.8f * u)
+                    lineTo(21.4f * u, 29.0f * u)
+                    lineTo(10.6f * u, 29.0f * u)
+                    close()
+                }
+                drawPath(cup, color = Color(0xFFFAF7F0))
+                drawRoundRect(Color(0xFF14532D), Offset(11.2f * u, 14.6f * u), Size(9.6f * u, 9.6f * u), CornerRadius(2.6f * u, 2.6f * u))
+                // 茶叶剪影
+                val leaf = Path().apply {
+                    moveTo(13.2f * u, 21.8f * u)
+                    cubicTo(13.2f * u, 17.6f * u, 16.2f * u, 16.4f * u, 19.0f * u, 16.6f * u)
+                    cubicTo(18.8f * u, 19.8f * u, 17.0f * u, 22.0f * u, 13.2f * u, 21.8f * u)
+                    close()
+                }
+                drawPath(leaf, color = Color(0xFF86EFAC))
+            }
+
+            // 茶百道：招牌海盐蓝杯 + 可爱黑白大熊猫头像
+            "sticker_chabaidao" -> {
+                drawRoundRect(Color(0xFF2563EB), Offset(4.0f * u, 4.0f * u), Size(24.0f * u, 24.0f * u), CornerRadius(7.0f * u, 7.0f * u))
+                // 熊猫双黑耳
+                drawCircle(Color(0xFF111827), 2.8f * u, Offset(10.2f * u, 10.4f * u))
+                drawCircle(Color(0xFF111827), 2.8f * u, Offset(21.8f * u, 10.4f * u))
+                // 洁白圆脸
+                drawCircle(Color.White, 7.4f * u, Offset(16.0f * u, 16.8f * u))
+                // 黑眼圈与亮点
+                drawOval(Color(0xFF111827), Offset(10.8f * u, 13.8f * u), Size(3.6f * u, 4.2f * u))
+                drawOval(Color(0xFF111827), Offset(17.6f * u, 13.8f * u), Size(3.6f * u, 4.2f * u))
+                drawCircle(Color.White, 0.8f * u, Offset(12.8f * u, 15.2f * u))
+                drawCircle(Color.White, 0.8f * u, Offset(19.2f * u, 15.2f * u))
+                // 鼻头与微笑
+                drawOval(Color(0xFF111827), Offset(14.8f * u, 18.2f * u), Size(2.4f * u, 1.6f * u))
+            }
+
+            // 薯片膨化：鲜黄膨化零食袋 + 金黄波浪薯片
+            "sticker_chips" -> {
+                drawRoundRect(Color(0xFFEF4444), Offset(6.8f * u, 4.4f * u), Size(18.4f * u, 23.2f * u), CornerRadius(3.4f * u, 3.4f * u))
+                drawRect(Color(0xFFFACC15), topLeft = Offset(6.8f * u, 9.6f * u), size = Size(18.4f * u, 12.6f * u))
+                drawCircle(Color(0xFFFEF08A), 4.6f * u, Offset(16.0f * u, 16.0f * u))
+                drawCircle(Color(0xFFD97706), 4.6f * u, Offset(16.0f * u, 16.0f * u), style = Stroke(1.2f * u))
+                drawLine(Color(0xFFB45309), Offset(13.2f * u, 15.2f * u), Offset(18.8f * u, 15.2f * u), 1.0f * u, StrokeCap.Round)
+                drawLine(Color(0xFFB45309), Offset(13.6f * u, 17.6f * u), Offset(18.4f * u, 17.6f * u), 1.0f * u, StrokeCap.Round)
+            }
+
+            // 坚果炒货：饱满开心果 + 烘烤扁桃仁
+            "sticker_nuts" -> {
+                drawOval(Color(0xFF92400E), Offset(5.2f * u, 7.6f * u), Size(12.4f * u, 16.8f * u))
+                drawLine(Color(0xFFFDE68A), Offset(11.4f * u, 10.0f * u), Offset(11.4f * u, 22.0f * u), 1.2f * u, StrokeCap.Round)
+                // 开口开心果
+                drawCircle(Color(0xFFFEF3C7), 6.8f * u, Offset(20.0f * u, 18.6f * u))
+                drawOval(Color(0xFF4ADE80), Offset(16.8f * u, 14.0f * u), Size(6.4f * u, 9.0f * u))
+                drawArc(Color(0xFFD97706), -60f, 120f, false, Offset(13.6f * u, 12.2f * u), Size(12.8f * u, 12.8f * u), style = Stroke(1.8f * u, cap = StrokeCap.Round))
+            }
+
+            // 糖果巧克力：彩纸包裹糖果
+            "sticker_candy" -> {
+                val leftWrap = Path().apply {
+                    moveTo(9.4f * u, 16.0f * u)
+                    lineTo(4.0f * u, 11.4f * u)
+                    lineTo(4.0f * u, 20.6f * u)
+                    close()
+                }
+                val rightWrap = Path().apply {
+                    moveTo(22.6f * u, 16.0f * u)
+                    lineTo(28.0f * u, 11.4f * u)
+                    lineTo(28.0f * u, 20.6f * u)
+                    close()
+                }
+                drawPath(leftWrap, color = Color(0xFFEC4899))
+                drawPath(rightWrap, color = Color(0xFFEC4899))
+                drawCircle(Color(0xFFF472B6), 7.4f * u, Offset(16.0f * u, 16.0f * u))
+                drawArc(Color.White, 205f, 110f, false, Offset(10.8f * u, 10.8f * u), Size(10.4f * u, 10.4f * u), style = Stroke(2.0f * u, cap = StrokeCap.Round))
+            }
+
+            // 辣条卤味：火红辣油卷条 + 红辣椒
+            "sticker_spicy_snack" -> {
+                drawRoundRect(Color(0xFFEA580C), Offset(5.6f * u, 8.2f * u), Size(16.4f * u, 4.4f * u), CornerRadius(2.2f * u, 2.2f * u))
+                drawRoundRect(Color(0xFFDC2626), Offset(7.2f * u, 14.0f * u), Size(16.8f * u, 4.4f * u), CornerRadius(2.2f * u, 2.2f * u))
+                drawRoundRect(Color(0xFFC2410C), Offset(5.8f * u, 19.8f * u), Size(16.4f * u, 4.4f * u), CornerRadius(2.2f * u, 2.2f * u))
+                // 白芝麻粒与红椒点缀
+                drawCircle(Color(0xFFFEF08A), 0.9f * u, Offset(11.0f * u, 10.4f * u))
+                drawCircle(Color(0xFFFEF08A), 0.9f * u, Offset(16.4f * u, 16.2f * u))
+                drawCircle(Color(0xFFFEF08A), 0.9f * u, Offset(12.2f * u, 22.0f * u))
+                drawCircle(Color(0xFF16A34A), 2.2f * u, Offset(24.6f * u, 11.2f * u))
+            }
+
+            // 冰淇淋：华夫脆筒 + 粉白旋风雪糕
+            "sticker_icecream" -> {
+                val cone = Path().apply {
+                    moveTo(10.4f * u, 15.8f * u)
+                    lineTo(21.6f * u, 15.8f * u)
+                    lineTo(16.0f * u, 29.0f * u)
+                    close()
+                }
+                drawPath(cone, color = Color(0xFFD97706))
+                drawLine(Color(0xFFFDE68A), Offset(12.6f * u, 18.6f * u), Offset(18.4f * u, 22.8f * u), 1.1f * u)
+                drawLine(Color(0xFFFDE68A), Offset(19.4f * u, 18.6f * u), Offset(13.6f * u, 22.8f * u), 1.1f * u)
+                drawCircle(Color(0xFFF9A8D4), 5.6f * u, Offset(13.2f * u, 13.0f * u))
+                drawCircle(Color(0xFFFFFBEB), 5.6f * u, Offset(18.8f * u, 13.0f * u))
+                drawCircle(Color(0xFFFBCFE8), 5.4f * u, Offset(16.0f * u, 9.2f * u))
+                drawCircle(Color(0xFFEF4444), 2.0f * u, Offset(16.0f * u, 4.6f * u))
+            }
+
+            // 饼干糕点：金黄巧克力豆曲奇
+            "sticker_cookie" -> {
+                drawCircle(Color(0xFFD97706), 11.6f * u, Offset(16.0f * u, 16.0f * u))
+                drawCircle(Color(0xFFF59E0B), 10.0f * u, Offset(16.0f * u, 16.0f * u))
+                // 巧克力豆
+                drawCircle(Color(0xFF451A03), 1.9f * u, Offset(12.4f * u, 12.2f * u))
+                drawCircle(Color(0xFF451A03), 1.8f * u, Offset(20.2f * u, 13.4f * u))
+                drawCircle(Color(0xFF451A03), 2.0f * u, Offset(14.0f * u, 19.6f * u))
+                drawCircle(Color(0xFF451A03), 1.7f * u, Offset(19.6f * u, 20.0f * u))
+                drawCircle(Color(0xFF451A03), 1.4f * u, Offset(16.4f * u, 15.6f * u))
+            }
+
+            // 好想来：亮红招牌圆角牌 + 亮黄欢快零食袋/笑脸标识
+            "sticker_haoxianglai" -> {
+                drawRoundRect(Color(0xFFE11D48), Offset(3.4f * u, 3.4f * u), Size(25.2f * u, 25.2f * u), CornerRadius(6.6f * u, 6.6f * u))
+                drawRoundRect(Color(0xFFFACC15), Offset(6.2f * u, 6.2f * u), Size(19.6f * u, 19.6f * u), CornerRadius(4.6f * u, 4.6f * u))
+                // 红色提手笑脸购物袋意象
+                drawArc(Color(0xFFE11D48), 180f, 180f, false, Offset(12.2f * u, 8.4f * u), Size(7.6f * u, 5.4f * u), style = Stroke(2.0f * u, cap = StrokeCap.Round))
+                drawRoundRect(Color(0xFFE11D48), Offset(9.2f * u, 12.2f * u), Size(13.6f * u, 11.2f * u), CornerRadius(2.8f * u, 2.8f * u))
+                // 招牌白色笑脸
+                val smile = Path().apply {
+                    moveTo(12.2f * u, 17.6f * u)
+                    cubicTo(14.2f * u, 20.6f * u, 17.8f * u, 20.6f * u, 19.8f * u, 17.6f * u)
+                }
+                drawPath(smile, color = Color.White, style = Stroke(2.0f * u, cap = StrokeCap.Round))
+            }
+
+            // 赵一鸣零食：鲜红圆徽 + 明黄内框 + 招牌白色菱形零食包
+            "sticker_zhaoyiming" -> {
+                drawCircle(Color(0xFFDC2626), 12.8f * u, Offset(16.0f * u, 16.0f * u))
+                drawCircle(Color(0xFFFDE047), 10.6f * u, Offset(16.0f * u, 16.0f * u), style = Stroke(2.0f * u))
+                // 中央明黄大字意象（Z 闪电/折线）
+                val zPath = Path().apply {
+                    moveTo(10.6f * u, 11.2f * u)
+                    lineTo(21.4f * u, 11.2f * u)
+                    lineTo(10.6f * u, 20.8f * u)
+                    lineTo(21.4f * u, 20.8f * u)
+                }
+                drawPath(zPath, color = Color.White, style = Stroke(2.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+
+            // 公交：翠绿城市巴士车头 + 宽景蓝窗 + 双大灯
+            "sticker_bus" -> {
+                drawRoundRect(Color(0xFF16A34A), Offset(5.8f * u, 4.4f * u), Size(20.4f * u, 21.0f * u), CornerRadius(4.2f * u, 4.2f * u))
+                drawRoundRect(Color(0xFFFEF08A), Offset(10.0f * u, 6.2f * u), Size(12.0f * u, 2.2f * u), CornerRadius(1.0f * u, 1.0f * u))
+                drawRoundRect(Color(0xFFBAE6FD), Offset(8.2f * u, 9.8f * u), Size(15.6f * u, 7.6f * u), CornerRadius(2.0f * u, 2.0f * u))
+                drawCircle(Color(0xFFFEF08A), 1.8f * u, Offset(9.8f * u, 21.2f * u))
+                drawCircle(Color(0xFFFEF08A), 1.8f * u, Offset(22.2f * u, 21.2f * u))
+                drawRoundRect(Color(0xFF1E293B), Offset(7.4f * u, 25.0f * u), Size(4.0f * u, 3.4f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawRoundRect(Color(0xFF1E293B), Offset(20.6f * u, 25.0f * u), Size(4.0f * u, 3.4f * u), CornerRadius(1.2f * u, 1.2f * u))
+            }
+
+            // 高铁：复兴号白色流线型子弹头 + 炫黑驾驶舱 + 红金腰线
+            "sticker_hsr" -> {
+                val nose = Path().apply {
+                    moveTo(5.0f * u, 23.0f * u)
+                    lineTo(27.0f * u, 23.0f * u)
+                    cubicTo(27.0f * u, 15.0f * u, 21.4f * u, 8.2f * u, 12.6f * u, 8.2f * u)
+                    lineTo(5.0f * u, 8.2f * u)
+                    close()
+                }
+                drawPath(nose, color = Color(0xFFF8FAFC))
+                drawPath(nose, color = Color(0xFFCBD5E1), style = Stroke(1.1f * u))
+                // 驾驶舱前风挡
+                val cockpit = Path().apply {
+                    moveTo(13.6f * u, 10.2f * u)
+                    cubicTo(18.8f * u, 10.6f * u, 22.8f * u, 13.6f * u, 24.4f * u, 16.8f * u)
+                    lineTo(13.6f * u, 16.8f * u)
+                    close()
+                }
+                drawPath(cockpit, color = Color(0xFF1E293B))
+                // 标志复兴号红金腰线
+                drawLine(Color(0xFFDC2626), Offset(5.2f * u, 19.6f * u), Offset(25.8f * u, 19.6f * u), 2.4f * u, StrokeCap.Round)
+                drawLine(Color(0xFF64748B), Offset(4.4f * u, 25.6f * u), Offset(27.6f * u, 25.6f * u), 1.8f * u, StrokeCap.Round)
+            }
+
+            // 火车：经典绿皮火车车头 + 亮黄腰线 + 双车灯
+            "sticker_train" -> {
+                drawRoundRect(Color(0xFF15803D), Offset(6.8f * u, 4.4f * u), Size(18.4f * u, 20.6f * u), CornerRadius(3.4f * u, 3.4f * u))
+                drawRoundRect(Color(0xFFCBD5E1), Offset(9.2f * u, 7.6f * u), Size(6.0f * u, 6.2f * u), CornerRadius(1.4f * u, 1.4f * u))
+                drawRoundRect(Color(0xFFCBD5E1), Offset(16.8f * u, 7.6f * u), Size(6.0f * u, 6.2f * u), CornerRadius(1.4f * u, 1.4f * u))
+                drawRect(Color(0xFFFACC15), topLeft = Offset(6.8f * u, 16.0f * u), size = Size(18.4f * u, 2.8f * u))
+                drawCircle(Color(0xFFFEF08A), 1.7f * u, Offset(11.0f * u, 21.4f * u))
+                drawCircle(Color(0xFFFEF08A), 1.7f * u, Offset(21.0f * u, 21.4f * u))
+                drawLine(Color(0xFF475569), Offset(10.0f * u, 25.4f * u), Offset(7.4f * u, 29.0f * u), 2.0f * u, StrokeCap.Round)
+                drawLine(Color(0xFF475569), Offset(22.0f * u, 25.4f * u), Offset(24.6f * u, 29.0f * u), 2.0f * u, StrokeCap.Round)
+            }
+
+            // 飞机：晴空蓝圆底 + 洁白斜飞客机
+            "sticker_flight" -> {
+                drawCircle(Color(0xFF0EA5E9), 12.6f * u, Offset(16.0f * u, 16.0f * u))
+                val plane = Path().apply {
+                    moveTo(23.8f * u, 8.2f * u)
+                    lineTo(18.4f * u, 15.8f * u)
+                    lineTo(21.8f * u, 22.8f * u)
+                    lineTo(19.6f * u, 23.8f * u)
+                    lineTo(15.2f * u, 18.2f * u)
+                    lineTo(11.6f * u, 20.6f * u)
+                    lineTo(12.2f * u, 23.4f * u)
+                    lineTo(10.6f * u, 24.4f * u)
+                    lineTo(9.2f * u, 21.6f * u)
+                    lineTo(6.6f * u, 20.2f * u)
+                    lineTo(7.6f * u, 18.6f * u)
+                    lineTo(10.4f * u, 19.2f * u)
+                    lineTo(12.8f * u, 15.6f * u)
+                    lineTo(7.2f * u, 11.4f * u)
+                    lineTo(8.2f * u, 9.2f * u)
+                    lineTo(15.2f * u, 12.6f * u)
+                    close()
+                }
+                drawPath(plane, color = Color.White)
+            }
+
+            // 船舶：蔚蓝海浪 + 白红客轮 + 烟囱
+            "sticker_ship" -> {
+                drawRoundRect(Color(0xFFEF4444), Offset(13.6f * u, 6.2f * u), Size(4.8f * u, 5.2f * u), CornerRadius(1.0f * u, 1.0f * u))
+                drawRoundRect(Color.White, Offset(9.2f * u, 10.8f * u), Size(13.6f * u, 6.4f * u), CornerRadius(2.0f * u, 2.0f * u))
+                drawCircle(Color(0xFF38BDF8), 1.3f * u, Offset(12.6f * u, 14.0f * u))
+                drawCircle(Color(0xFF38BDF8), 1.3f * u, Offset(16.0f * u, 14.0f * u))
+                drawCircle(Color(0xFF38BDF8), 1.3f * u, Offset(19.4f * u, 14.0f * u))
+                val hull = Path().apply {
+                    moveTo(5.0f * u, 17.2f * u)
+                    lineTo(27.0f * u, 17.2f * u)
+                    lineTo(23.6f * u, 24.0f * u)
+                    lineTo(8.4f * u, 24.0f * u)
+                    close()
+                }
+                drawPath(hull, color = Color(0xFF1E3A8A))
+                val wave = Path().apply {
+                    moveTo(4.2f * u, 26.2f * u)
+                    cubicTo(8.4f * u, 23.8f * u, 12.2f * u, 28.4f * u, 16.0f * u, 26.2f * u)
+                    cubicTo(19.8f * u, 23.8f * u, 23.6f * u, 28.4f * u, 27.8f * u, 26.2f * u)
+                }
+                drawPath(wave, color = Color(0xFF0284C7), style = Stroke(2.2f * u, cap = StrokeCap.Round))
+            }
+
+            // 京东：标志京东红底 + 经典白色 Joy 小狗剪影
+            "sticker_jd" -> {
+                drawRoundRect(Color(0xFFE1251B), Offset(3.4f * u, 3.4f * u), Size(25.2f * u, 25.2f * u), CornerRadius(6.6f * u, 6.6f * u))
+                // 竖起的萌犬双耳
+                val leftEar = Path().apply {
+                    moveTo(10.0f * u, 13.4f * u)
+                    lineTo(9.2f * u, 7.6f * u)
+                    lineTo(14.0f * u, 10.6f * u)
+                    close()
+                }
+                val rightEar = Path().apply {
+                    moveTo(22.0f * u, 13.4f * u)
+                    lineTo(22.8f * u, 7.6f * u)
+                    lineTo(18.0f * u, 10.6f * u)
+                    close()
+                }
+                drawPath(leftEar, color = Color.White)
+                drawPath(rightEar, color = Color.White)
+                // 圆润白色犬头
+                drawOval(Color.White, Offset(8.6f * u, 10.2f * u), Size(14.8f * u, 13.8f * u))
+                // 眼睛与红鼻头
+                drawCircle(Color(0xFFE1251B), 1.3f * u, Offset(13.2f * u, 15.8f * u))
+                drawCircle(Color(0xFFE1251B), 1.3f * u, Offset(18.8f * u, 15.8f * u))
+                drawOval(Color(0xFFE1251B), Offset(14.6f * u, 18.6f * u), Size(2.8f * u, 1.9f * u))
+            }
+
+            // 淘宝：标志淘宝橙 + 白色提手购物袋与微笑弧
+            "sticker_taobao" -> {
+                drawRoundRect(Color(0xFFFF5000), Offset(3.4f * u, 3.4f * u), Size(25.2f * u, 25.2f * u), CornerRadius(6.6f * u, 6.6f * u))
+                drawArc(Color.White, 180f, 180f, false, Offset(11.6f * u, 7.2f * u), Size(8.8f * u, 6.8f * u), style = Stroke(2.2f * u, cap = StrokeCap.Round))
+                drawRoundRect(Color.White, Offset(8.0f * u, 12.0f * u), Size(16.0f * u, 12.8f * u), CornerRadius(3.2f * u, 3.2f * u))
+                val smile = Path().apply {
+                    moveTo(11.6f * u, 17.6f * u)
+                    cubicTo(13.8f * u, 21.0f * u, 18.2f * u, 21.0f * u, 20.4f * u, 17.6f * u)
+                }
+                drawPath(smile, color = Color(0xFFFF5000), style = Stroke(2.2f * u, cap = StrokeCap.Round))
+            }
+
+            // 拼多多：标志拼多多红 + 经典白色拼图爱心
+            "sticker_pdd" -> {
+                drawRoundRect(Color(0xFFE02E24), Offset(3.4f * u, 3.4f * u), Size(25.2f * u, 25.2f * u), CornerRadius(6.6f * u, 6.6f * u))
+                val heart = Path().apply {
+                    moveTo(16.0f * u, 24.4f * u)
+                    cubicTo(8.2f * u, 19.4f * u, 7.2f * u, 12.8f * u, 10.6f * u, 9.8f * u)
+                    cubicTo(13.0f * u, 7.8f * u, 15.4f * u, 9.4f * u, 16.0f * u, 11.4f * u)
+                    cubicTo(16.6f * u, 9.4f * u, 19.0f * u, 7.8f * u, 21.4f * u, 9.8f * u)
+                    cubicTo(24.8f * u, 12.8f * u, 23.8f * u, 19.4f * u, 16.0f * u, 24.4f * u)
+                    close()
+                }
+                drawPath(heart, color = Color.White)
+                // 拼图十字切分线
+                drawLine(Color(0xFFE02E24), Offset(16.0f * u, 11.0f * u), Offset(16.0f * u, 23.2f * u), 1.4f * u)
+                drawLine(Color(0xFFE02E24), Offset(9.2f * u, 16.4f * u), Offset(22.8f * u, 16.4f * u), 1.4f * u)
+            }
+
+            // 足球：经典黑白五边形足球
+            "sticker_football" -> {
+                drawCircle(Color.White, 12.0f * u, Offset(16.0f * u, 16.0f * u))
+                drawCircle(Color(0xFF1E293B), 12.0f * u, Offset(16.0f * u, 16.0f * u), style = Stroke(1.6f * u))
+                val pent = Path().apply {
+                    moveTo(16.0f * u, 11.2f * u)
+                    lineTo(20.6f * u, 14.5f * u)
+                    lineTo(18.8f * u, 19.8f * u)
+                    lineTo(13.2f * u, 19.8f * u)
+                    lineTo(11.4f * u, 14.5f * u)
+                    close()
+                }
+                drawPath(pent, color = Color(0xFF1E293B))
+                drawLine(Color(0xFF1E293B), Offset(16.0f * u, 11.2f * u), Offset(16.0f * u, 4.4f * u), 1.3f * u)
+                drawLine(Color(0xFF1E293B), Offset(20.6f * u, 14.5f * u), Offset(27.2f * u, 12.4f * u), 1.3f * u)
+                drawLine(Color(0xFF1E293B), Offset(18.8f * u, 19.8f * u), Offset(23.0f * u, 25.4f * u), 1.3f * u)
+                drawLine(Color(0xFF1E293B), Offset(13.2f * u, 19.8f * u), Offset(9.0f * u, 25.4f * u), 1.3f * u)
+                drawLine(Color(0xFF1E293B), Offset(11.4f * u, 14.5f * u), Offset(4.8f * u, 12.4f * u), 1.3f * u)
+            }
+
+            // 篮球：标志橙色篮球 + 清晰黑色球缝
+            "sticker_basketball" -> {
+                drawCircle(Color(0xFFEA580C), 12.0f * u, Offset(16.0f * u, 16.0f * u))
+                drawCircle(Color(0xFF1E293B), 12.0f * u, Offset(16.0f * u, 16.0f * u), style = Stroke(1.4f * u))
+                drawLine(Color(0xFF1E293B), Offset(4.2f * u, 16.0f * u), Offset(27.8f * u, 16.0f * u), 1.4f * u)
+                drawLine(Color(0xFF1E293B), Offset(16.0f * u, 4.2f * u), Offset(16.0f * u, 27.8f * u), 1.4f * u)
+                drawArc(Color(0xFF1E293B), -55f, 110f, false, Offset(2.0f * u, 6.4f * u), Size(11.2f * u, 19.2f * u), style = Stroke(1.3f * u))
+                drawArc(Color(0xFF1E293B), 125f, 110f, false, Offset(18.8f * u, 6.4f * u), Size(11.2f * u, 19.2f * u), style = Stroke(1.3f * u))
+            }
+
+            // 羽毛球：白羽球裙 + 红环软木球托
+            "sticker_badminton" -> {
+                val skirt = Path().apply {
+                    moveTo(11.4f * u, 20.0f * u)
+                    lineTo(7.4f * u, 6.4f * u)
+                    lineTo(24.6f * u, 6.4f * u)
+                    lineTo(20.6f * u, 20.0f * u)
+                    close()
+                }
+                drawPath(skirt, color = Color.White)
+                drawPath(skirt, color = Color(0xFF94A3B8), style = Stroke(1.2f * u, join = StrokeJoin.Round))
+                drawLine(Color(0xFFCBD5E1), Offset(13.0f * u, 6.6f * u), Offset(14.2f * u, 19.8f * u), 1.1f * u)
+                drawLine(Color(0xFFCBD5E1), Offset(19.0f * u, 6.6f * u), Offset(17.8f * u, 19.8f * u), 1.1f * u)
+                drawLine(Color(0xFFEF4444), Offset(11.2f * u, 20.2f * u), Offset(20.8f * u, 20.2f * u), 2.2f * u, StrokeCap.Round)
+                drawArc(Color(0xFFF59E0B), 0f, 180f, true, Offset(11.0f * u, 16.4f * u), Size(10.0f * u, 10.6f * u))
+            }
+
+            // 乒乓球：红面球拍 + 白色乒乓球
+            "sticker_pingpong" -> {
+                drawLine(Color(0xFFD97706), Offset(18.8f * u, 19.2f * u), Offset(25.4f * u, 25.8f * u), 4.0f * u, StrokeCap.Round)
+                drawCircle(Color(0xFFDC2626), 8.6f * u, Offset(13.6f * u, 13.8f * u))
+                drawCircle(Color(0xFFF59E0B), 3.4f * u, Offset(23.2f * u, 9.6f * u))
+                drawCircle(Color(0xFFFEF08A), 1.1f * u, Offset(22.2f * u, 8.6f * u))
+            }
+
+            // 游泳：碧蓝泳池水波 + 泳镜
+            "sticker_swimming" -> {
+                drawRoundRect(Color(0xFF0284C7), Offset(6.2f * u, 8.8f * u), Size(8.4f * u, 6.4f * u), CornerRadius(3.0f * u, 3.0f * u))
+                drawRoundRect(Color(0xFF0284C7), Offset(17.4f * u, 8.8f * u), Size(8.4f * u, 6.4f * u), CornerRadius(3.0f * u, 3.0f * u))
+                drawRoundRect(Color(0xFF7DD3FC), Offset(7.6f * u, 10.2f * u), Size(5.6f * u, 3.6f * u), CornerRadius(1.8f * u, 1.8f * u))
+                drawRoundRect(Color(0xFF7DD3FC), Offset(18.8f * u, 10.2f * u), Size(5.6f * u, 3.6f * u), CornerRadius(1.8f * u, 1.8f * u))
+                drawLine(Color(0xFF0369A1), Offset(14.6f * u, 12.0f * u), Offset(17.4f * u, 12.0f * u), 2.0f * u)
+                val wave1 = Path().apply {
+                    moveTo(4.4f * u, 20.6f * u)
+                    cubicTo(8.8f * u, 18.2f * u, 12.6f * u, 22.8f * u, 16.0f * u, 20.6f * u)
+                    cubicTo(19.4f * u, 18.2f * u, 23.2f * u, 22.8f * u, 27.6f * u, 20.6f * u)
+                }
+                val wave2 = Path().apply {
+                    moveTo(4.4f * u, 25.4f * u)
+                    cubicTo(8.8f * u, 23.0f * u, 12.6f * u, 27.6f * u, 16.0f * u, 25.4f * u)
+                    cubicTo(19.4f * u, 23.0f * u, 23.2f * u, 27.6f * u, 27.6f * u, 25.4f * u)
+                }
+                drawPath(wave1, color = Color(0xFF38BDF8), style = Stroke(2.2f * u, cap = StrokeCap.Round))
+                drawPath(wave2, color = Color(0xFF0EA5E9), style = Stroke(2.2f * u, cap = StrokeCap.Round))
+            }
+
+            // 跑步：动感橙红跑鞋 + 速度线
+            "sticker_running" -> {
+                val shoe = Path().apply {
+                    moveTo(5.6f * u, 21.8f * u)
+                    lineTo(26.4f * u, 21.8f * u)
+                    cubicTo(27.2f * u, 18.6f * u, 24.4f * u, 17.2f * u, 20.4f * u, 16.4f * u)
+                    lineTo(15.2f * u, 10.6f * u)
+                    lineTo(9.4f * u, 13.8f * u)
+                    lineTo(6.4f * u, 14.8f * u)
+                    close()
+                }
+                drawPath(shoe, color = Color(0xFFF97316))
+                drawRoundRect(Color.White, Offset(5.2f * u, 21.4f * u), Size(21.8f * u, 3.2f * u), CornerRadius(1.6f * u, 1.6f * u))
+                drawLine(Color.White, Offset(14.2f * u, 14.4f * u), Offset(18.6f * u, 17.8f * u), 1.5f * u, StrokeCap.Round)
+                drawLine(Color(0xFFFB923C), Offset(4.4f * u, 8.6f * u), Offset(10.6f * u, 8.6f * u), 1.6f * u, StrokeCap.Round)
+                drawLine(Color(0xFFFB923C), Offset(3.6f * u, 11.4f * u), Offset(8.2f * u, 11.4f * u), 1.6f * u, StrokeCap.Round)
+            }
+
+            // 健身房：双片杠铃哑铃
+            "sticker_gym" -> {
+                drawLine(Color(0xFF64748B), Offset(6.2f * u, 16.0f * u), Offset(25.8f * u, 16.0f * u), 3.4f * u, StrokeCap.Round)
+                drawRoundRect(Color(0xFF0F766E), Offset(4.4f * u, 10.6f * u), Size(3.6f * u, 10.8f * u), CornerRadius(1.6f * u, 1.6f * u))
+                drawRoundRect(Color(0xFF14B8A6), Offset(8.4f * u, 8.4f * u), Size(3.6f * u, 15.2f * u), CornerRadius(1.6f * u, 1.6f * u))
+                drawRoundRect(Color(0xFF14B8A6), Offset(20.0f * u, 8.4f * u), Size(3.6f * u, 15.2f * u), CornerRadius(1.6f * u, 1.6f * u))
+                drawRoundRect(Color(0xFF0F766E), Offset(24.0f * u, 10.6f * u), Size(3.6f * u, 10.8f * u), CornerRadius(1.6f * u, 1.6f * u))
+            }
+
+            // 骑行：公路竞速自行车
+            "sticker_cycling" -> {
+                val wheelStroke = Stroke(2.2f * u)
+                drawCircle(Color(0xFF1E293B), 5.0f * u, Offset(8.4f * u, 21.2f * u), style = wheelStroke)
+                drawCircle(Color(0xFF1E293B), 5.0f * u, Offset(23.6f * u, 21.2f * u), style = wheelStroke)
+                val frame = Path().apply {
+                    moveTo(8.4f * u, 21.2f * u)
+                    lineTo(14.4f * u, 12.6f * u)
+                    lineTo(21.4f * u, 12.6f * u)
+                    lineTo(15.8f * u, 21.2f * u)
+                    close()
+                    moveTo(23.6f * u, 21.2f * u)
+                    lineTo(20.6f * u, 10.0f * u)
+                    lineTo(24.2f * u, 10.4f * u)
+                    lineTo(23.6f * u, 12.8f * u)
+                }
+                drawPath(frame, color = Color(0xFFEAB308), style = Stroke(2.1f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
 
             else -> {

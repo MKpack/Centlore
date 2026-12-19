@@ -1,7 +1,6 @@
 package com.centlore.app.feature.memories
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -9,21 +8,22 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,49 +43,64 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
+import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
-import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
+import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.CircleIconButton
-import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
+import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
+import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
+import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
+import com.centlore.app.core.designsystem.component.isVideoFilePath
+import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
-import com.centlore.app.core.designsystem.util.formatWholeGrouped
+import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.LifeEvent
-import com.centlore.app.core.model.MemoryStoryItem
-import kotlin.math.roundToInt
+import com.centlore.app.core.model.Transaction
+import com.centlore.app.feature.ledger.resolveTransactionLocalDate
+import com.centlore.app.feature.memories.components.SampleTimelinePhotoArt
+import com.centlore.app.feature.memories.components.TimelineDateMilestone
+import com.centlore.app.feature.memories.components.TimelinePhotoTile
+import com.centlore.app.feature.memories.components.buildPreviewSampleTimelineMilestones
+import com.centlore.domain.model.TransactionAttachmentRecord
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import java.io.File
+import java.time.DayOfWeek
 
-// 08a_回忆（Apple Wallet 叠卡）& 08b_回忆_时间线（单张 32dp 全图画幅 + 底部磨砂拖拽日期标尺 + 隐藏金额）
+// 08_回忆：
+// - 按事件（零假数据）：主题色原生 M3E 默认常驻事件票根卡 + 专属生活事件列表 + 真实本地相册缩略图
+// - 按时间线（相册进度线）：左侧贯通时间进度线与日期节点，右侧 3 列相册平铺展示全部照片（尚无真实照片时提供示例相册预览）
 @Composable
 fun MemoriesRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onEventClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     initialMode: MemoriesMode = MemoriesMode.BY_EVENT,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
@@ -101,13 +116,11 @@ fun MemoriesRoute(
     MemoriesScreen(
         uiState = uiState,
         onSelectMode = viewModel::setMode,
-        onSelectStoryIndex = viewModel::selectStoryIndex,
-        onSetMediaOnly = viewModel::setMediaOnly,
-        onToggleHideAmount = viewModel::toggleHideAmount,
         onOpenCreateEvent = { showCreateDialog = true },
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
         onEventClick = onEventClick,
+        onTransactionClick = onTransactionClick,
         onAvatarClick = onAvatarClick,
         showBottomBar = showBottomBar,
         showTopAvatar = showTopAvatar,
@@ -150,18 +163,35 @@ fun MemoriesRoute(
 fun MemoriesScreen(
     uiState: MemoriesUiState,
     onSelectMode: (MemoriesMode) -> Unit,
-    onSelectStoryIndex: (Int) -> Unit,
-    onSetMediaOnly: (Boolean) -> Unit,
-    onToggleHideAmount: () -> Unit,
     onOpenCreateEvent: () -> Unit,
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onEventClick: (String) -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    // 实时聚合所有真实账单的本地图片/视频附件（按 transactionId 映射，供事件卡与时间线共用）
+    val allAttachmentsFlow = remember(uiState.transactions) {
+        val flows = uiState.transactions.take(100).map { tx ->
+            LedgerRepository.observeTransactionAttachments(tx.id)
+        }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
+    }
+    val rawAttachments: List<TransactionAttachmentRecord> by allAttachmentsFlow.collectAsState(initial = emptyList())
+    val existingAttachmentsByTx = remember(rawAttachments) {
+        rawAttachments
+            .mapNotNull { att ->
+                val f = File(context.filesDir, att.relativePath)
+                if (f.exists()) att to f else null
+            }
+            .groupBy { it.first.transactionId }
+    }
+
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -170,7 +200,7 @@ fun MemoriesScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp),
             ) {
-                // 顶栏：「回忆」+ 「按事件 | 按时间线」切换 + 右侧 + / 头像
+                // 顶栏：「回忆」+ 「按事件 | 按时间线」切换 + 右侧新建事件 / 头像
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -260,20 +290,20 @@ fun MemoriesScreen(
                     modifier = Modifier.weight(1f),
                 ) { mode ->
                     if (mode == MemoriesMode.BY_EVENT) {
-                        WalletStackedEventsView(
+                        CleanRealEventsView(
                             events = uiState.events,
+                            attachmentsByTx = existingAttachmentsByTx,
                             onEventClick = onEventClick,
+                            onOpenCreateEvent = onOpenCreateEvent,
                         )
                     } else {
-                        TimelineFullFrameMemoryView(
-                            stories = uiState.stories,
-                            activeIndex = uiState.activeStoryIndex,
-                            mediaOnly = uiState.mediaOnlyFilter,
-                            hideAmount = uiState.hideAmount,
-                            onSelectStoryIndex = onSelectStoryIndex,
-                            onSetMediaOnly = onSetMediaOnly,
-                            onToggleHideAmount = onToggleHideAmount,
-                            onOpenEvent = onEventClick,
+                        TimelineAlbumProgressView(
+                            defaultEventName = uiState.defaultEventName,
+                            events = uiState.events,
+                            transactions = uiState.transactions,
+                            attachmentsByTx = existingAttachmentsByTx,
+                            onTransactionClick = onTransactionClick,
+                            onEventClick = onEventClick,
                         )
                     }
                 }
@@ -291,270 +321,246 @@ fun MemoriesScreen(
     }
 }
 
-// 08a_回忆：Apple Wallet 纵向叠卡 + 前景事件票根卡
+// 按事件（零假数据）：主题色原生 M3E 票根主卡 + 专属生活事件卡片列表 + 空事件引导创建卡
 @Composable
-private fun WalletStackedEventsView(
+private fun CleanRealEventsView(
     events: List<LifeEvent>,
+    attachmentsByTx: Map<String, List<Pair<TransactionAttachmentRecord, File>>>,
     onEventClick: (String) -> Unit,
+    onOpenCreateEvent: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val featured = events.lastOrNull()
-    val backCards = events.filter { it.id != featured?.id }
+    val isDark = LocalCentloreSemanticPalettes.current.isDark
+    val pillBg = if (isDark) cs.surface.copy(alpha = 0.36f) else Color.White.copy(alpha = 0.72f)
+
+    val defaultEvent = events.firstOrNull { it.isDefault } ?: events.firstOrNull()
+    val customEvents = events.filter { !it.isDefault }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 112.dp),
+            .padding(bottom = 114.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // 后排叠卡（每张纵向露出 74dp）
-            backCards.forEachIndexed { idx, ev ->
-                val bgBrush = Brush.linearGradient(
-                    listOf(Color(ev.coverGradientHex.first), Color(ev.coverGradientHex.second)),
-                )
-                val isDarkCard = ev.id == "ev_nanjing" || (idx == backCards.lastIndex && backCards.size >= 4)
-                val textColor = if (isDarkCard) Color.White else Color(0xFF141E1D)
-                val subColor = if (isDarkCard) Color.White.copy(alpha = 0.78f) else Color(0xFF4F5D5B)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = (idx * 72).dp)
-                        .height(126.dp)
-                        .shadow(8.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.14f))
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(bgBrush)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onEventClick(ev.id) },
-                        )
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        FlowerDiscIcon(
-                            glyph = ev.glyph,
-                            tone = ev.tone,
-                            size = 42.dp,
-                            iconSize = 18.dp,
-                            overrideContainerColor = Color.White.copy(alpha = if (isDarkCard) 0.22f else 0.85f),
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = ev.name,
-                                style = TextStyle(
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = textColor,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                            Text(
-                                text = ev.eventTypeLabel,
-                                style = TextStyle(fontSize = 11.5.sp, color = subColor),
-                            )
-                        }
-                    }
-
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "¥ ${formatWholeGrouped(ev.spendCents / 100L)}",
-                            style = TextStyle(
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black,
-                                color = textColor,
-                                fontFeatureSettings = TABULAR_NUMS,
-                            ),
-                        )
-                        Text(
-                            text = stringResource(R.string.common_photo_memory_count_format, ev.photoCount),
-                            style = TextStyle(fontSize = 11.sp, color = subColor),
-                        )
-                    }
-                }
-            }
-
-            // 前景主展开事件票根卡（毕业旅行）
-            if (featured != null) {
-                val topOffset = (backCards.size * 72).dp
-                TicketNotchCard(
-                    modifier = Modifier
-                        .padding(top = topOffset)
-                        .shadow(14.dp, RoundedCornerShape(30.dp), ambientColor = Color.Black.copy(alpha = 0.22f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onEventClick(featured.id) },
-                        ),
-                    cornerRadius = 30.dp,
-                    notchRadius = 11.dp,
-                    containerBrush = Brush.linearGradient(
-                        0.0f to Color(0xFF194E54),
-                        0.45f to Color(0xFF2C6364),
-                        0.82f to Color(0xFF6B857B),
-                        1.0f to Color(0xFFA79A7E),
+        // 默认常驻事件主票根卡（严格跟随当前 HCT 主题色，零假图）
+        if (defaultEvent != null) {
+            val realMedia = defaultEvent.eventTransactions.flatMap { attachmentsByTx[it.id].orEmpty() }
+            val interaction = remember { MutableInteractionSource() }
+            TicketNotchCard(
+                modifier = Modifier
+                    .centlorePressScale(interaction, pressedScale = 0.985f)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onEventClick(defaultEvent.id) },
                     ),
-                    perforationColor = Color.White.copy(alpha = 0.28f),
-                    upperContent = {
+                cornerRadius = 30.dp,
+                notchRadius = 11.dp,
+                upperContent = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f))
-                                    .padding(horizontal = 11.dp, vertical = 4.dp),
-                            ) {
+                            FlowerDiscIcon(
+                                glyph = defaultEvent.glyph,
+                                tone = FlowerSemanticTone.WHITE_TRANSLUCENT,
+                                size = 46.dp,
+                                iconSize = 20.dp,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = featured.eventTypeLabel,
-                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+                                    text = defaultEvent.name,
+                                    style = TextStyle(
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = (-0.5).sp,
+                                        color = cs.onPrimaryContainer,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
                                 )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f))
-                                    .padding(horizontal = 11.dp, vertical = 4.dp),
-                            ) {
                                 Text(
-                                    text = stringResource(R.string.common_photo_memory_count_format, featured.photoCount),
-                                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
+                                    text = defaultEvent.eventTypeLabel,
+                                    style = TextStyle(
+                                        fontSize = 11.5.sp,
+                                        color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
                                 )
                             }
                         }
 
-                        Spacer(Modifier.height(14.dp))
-
-                        Text(
-                            text = featured.name,
-                            style = TextStyle(
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = featured.dateLocationSubtitle,
-                            style = TextStyle(fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.78f)),
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(pillBg)
+                                .padding(horizontal = 11.dp, vertical = 5.dp),
                         ) {
                             Text(
-                                text = "¥ ${formatCentsGrouped(featured.spendCents)}",
+                                text = stringResource(R.string.memories_album_count_format, realMedia.size),
                                 style = TextStyle(
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.primary,
                                     fontFeatureSettings = TABULAR_NUMS,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
-                            Text(
-                                text = stringResource(R.string.memories_total_tx_format, featured.displayTxCount),
-                                modifier = Modifier.padding(bottom = 3.dp),
-                                style = TextStyle(fontSize = 12.sp, color = Color.White.copy(alpha = 0.78f)),
-                            )
                         }
-                    },
-                    lowerContent = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val thumbs = listOf(
-                                    Color(0xFF477880) to Color(0xFF8EA9A4),
-                                    Color(0xFF6B8A72) to Color(0xFFA7BFA6),
-                                    Color(0xFF9E6E52) to Color(0xFFD5A888),
-                                )
-                                thumbs.forEach { (c1, c2) ->
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        SplitAmountText(
+                            cents = defaultEvent.spendCents,
+                            currencySize = 18.sp,
+                            wholeSize = 34.sp,
+                            decimalSize = 17.sp,
+                        )
+                        Text(
+                            text = stringResource(R.string.memories_total_tx_format, defaultEvent.displayTxCount),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                                fontFeatureSettings = TABULAR_NUMS,
+                            ),
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    CentloreWavyProgress(targetProgress = defaultEvent.dateProgress)
+                },
+                lowerContent = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        if (realMedia.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                realMedia.take(3).forEach { (att, file) ->
                                     Box(
                                         modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(RoundedCornerShape(13.dp))
-                                            .background(Brush.linearGradient(listOf(c1, c2)))
-                                            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(13.dp)),
-                                    )
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(11.dp)),
+                                    ) {
+                                        LocalMediaThumbnail(
+                                            file = file,
+                                            isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
                                 }
                             }
-
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.22f))
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.memories_expand_cta),
-                                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White),
-                                )
-                            }
+                        } else {
+                            Text(
+                                text = stringResource(R.string.memories_event_card_no_photos_yet),
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    color = cs.onPrimaryContainer.copy(alpha = 0.68f),
+                                ),
+                            )
                         }
-                    },
-                )
-            }
-        }
-    }
-}
 
-// 08b_回忆_时间线：单张 32dp 全图画幅卡 + 叠层故事 + 底部磨砂拖拽日期标尺 + 隐藏金额
-@Composable
-private fun TimelineFullFrameMemoryView(
-    stories: List<MemoryStoryItem>,
-    activeIndex: Int,
-    mediaOnly: Boolean,
-    hideAmount: Boolean,
-    onSelectStoryIndex: (Int) -> Unit,
-    onSetMediaOnly: (Boolean) -> Unit,
-    onToggleHideAmount: () -> Unit,
-    onOpenEvent: (String) -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    val haptic = LocalHapticFeedback.current
-    val story = stories.getOrNull(activeIndex)
-    if (story == null) {
-        Box(
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(pillBg)
+                                .padding(horizontal = 13.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.memories_open_event_cta),
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.primary,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+                },
+            )
+        }
+
+        // 专属生活事件标题栏
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 110.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
         ) {
+            Text(
+                text = stringResource(R.string.memories_custom_events_section),
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+            Text(
+                text = stringResource(R.string.select_event_count_format, customEvents.size),
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = cs.onSurfaceVariant,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+
+        if (customEvents.isEmpty()) {
+            // 零假数据时的清爽引导卡：直接邀请用户新建第一个专属生活事件
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(26.dp))
                     .background(cs.surfaceContainerLow)
-                    .padding(horizontal = 24.dp, vertical = 34.dp),
+                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onOpenCreateEvent,
+                    )
+                    .padding(horizontal = 22.dp, vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(cs.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlusGlyphIcon(tint = cs.primary, size = 20.dp, strokeWidthDp = 2.4.dp)
+                }
                 Text(
-                    text = stringResource(R.string.memories_timeline_empty_title),
+                    text = stringResource(R.string.memories_custom_events_empty_title),
                     style = TextStyle(
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurface,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
                 Text(
-                    text = stringResource(R.string.memories_timeline_empty_sub),
+                    text = stringResource(R.string.memories_custom_events_empty_sub),
                     style = TextStyle(
                         fontSize = 12.5.sp,
                         color = cs.onSurfaceVariant,
@@ -562,190 +568,431 @@ private fun TimelineFullFrameMemoryView(
                     ),
                 )
             }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                customEvents.forEach { ev ->
+                    val evMedia = ev.eventTransactions.flatMap { attachmentsByTx[it.id].orEmpty() }
+                    val cardInteraction = remember { MutableInteractionSource() }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .centlorePressScale(cardInteraction, pressedScale = 0.985f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(cs.surfaceContainerLow)
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onEventClick(ev.id) },
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                FlowerDiscIcon(
+                                    glyph = ev.glyph,
+                                    tone = ev.tone,
+                                    size = 44.dp,
+                                    iconSize = 19.dp,
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = ev.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Text(
+                                        text = ev.dateLocationSubtitle,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(fontSize = 11.5.sp, color = cs.onSurfaceVariant),
+                                    )
+                                }
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "¥ ${formatCentsGrouped(ev.spendCents)}",
+                                    style = TextStyle(
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = cs.onSurface,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                    ),
+                                )
+                                Text(
+                                    text = "${ev.displayTxCount} 笔 · ${evMedia.size} 张",
+                                    style = TextStyle(
+                                        fontSize = 11.sp,
+                                        color = cs.onSurfaceVariant,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                    ),
+                                )
+                            }
+                        }
+
+                        if (evMedia.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                evMedia.take(4).forEach { (att, file) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(RoundedCornerShape(14.dp)),
+                                    ) {
+                                        LocalMediaThumbnail(
+                                            file = file,
+                                            isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        return
     }
+}
+
+// 按时间线：左侧贯通垂直时间进度线 + 右侧相册式 3 列全部图片平铺（优先展示真实附件，暂无时呈现示例时间线相册）
+@Composable
+private fun TimelineAlbumProgressView(
+    defaultEventName: String,
+    events: List<LifeEvent>,
+    transactions: List<Transaction>,
+    attachmentsByTx: Map<String, List<Pair<TransactionAttachmentRecord, File>>>,
+    onTransactionClick: (String) -> Unit,
+    onEventClick: (String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val eventNameById = remember(events, defaultEventName) {
+        events.associate { it.id to it.name } + ("ev_default" to defaultEventName)
+    }
+
+    val weekdayLabels = mapOf(
+        DayOfWeek.MONDAY to stringResource(R.string.weekday_mon),
+        DayOfWeek.TUESDAY to stringResource(R.string.weekday_tue),
+        DayOfWeek.WEDNESDAY to stringResource(R.string.weekday_wed),
+        DayOfWeek.THURSDAY to stringResource(R.string.weekday_thu),
+        DayOfWeek.FRIDAY to stringResource(R.string.weekday_fri),
+        DayOfWeek.SATURDAY to stringResource(R.string.weekday_sat),
+        DayOfWeek.SUNDAY to stringResource(R.string.weekday_sun),
+    )
+
+    val realMilestones = remember(transactions, attachmentsByTx, eventNameById) {
+        val datedTiles = transactions.flatMap { tx ->
+            val mediaList = attachmentsByTx[tx.id].orEmpty()
+            if (mediaList.isEmpty()) {
+                emptyList()
+            } else {
+                val date = resolveTransactionLocalDate(tx)
+                val evName = eventNameById[tx.eventId] ?: defaultEventName
+                mediaList.map { (att, file) ->
+                    date to TimelinePhotoTile(
+                        id = att.id,
+                        caption = tx.title,
+                        eventId = tx.eventId,
+                        eventName = evName,
+                        transactionId = tx.id,
+                        localFile = file,
+                        isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                    )
+                }
+            }
+        }
+        datedTiles
+            .groupBy { it.first }
+            .entries
+            .sortedByDescending { it.key }
+            .map { (date, pairs) ->
+                val tiles = pairs.map { it.second }
+                val wk = weekdayLabels[date.dayOfWeek].orEmpty()
+                TimelineDateMilestone(
+                    id = "real_${date}",
+                    dateTitle = "${date.monthValue}月${date.dayOfMonth}日",
+                    dateSubtitle = "${date.year} · $wk",
+                    eventName = tiles.firstOrNull()?.eventName ?: defaultEventName,
+                    photos = tiles,
+                )
+            }
+    }
+
+    val isUsingSamplePreview = realMilestones.isEmpty()
+    val milestones = if (isUsingSamplePreview) {
+        remember(defaultEventName) { buildPreviewSampleTimelineMilestones(defaultEventName) }
+    } else {
+        realMilestones
+    }
+    val totalPhotos = remember(milestones) { milestones.sumOf { it.photos.size } }
+    var previewTile by remember { mutableStateOf<Pair<TimelineDateMilestone, TimelinePhotoTile>?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 104.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 114.dp),
     ) {
-        // 顶部筛选胶囊 + 隐藏金额开关
+        // 顶部相册时间线摘要条
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(bottom = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChipPill(stringResource(R.string.memories_filter_all), selected = !mediaOnly, onClick = { onSetMediaOnly(false) })
-                FilterChipPill(stringResource(R.string.memories_filter_media_only), selected = mediaOnly, onClick = { onSetMediaOnly(true) })
-            }
-
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (hideAmount) cs.primaryContainer else cs.surfaceContainerLow)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onToggleHideAmount,
-                    )
-                    .padding(horizontal = 11.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                EyeVisibilityIcon(
-                    masked = hideAmount,
-                    tint = if (hideAmount) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                    size = 14.dp,
-                )
-                Text(
-                    text = stringResource(if (hideAmount) R.string.memories_show_amount else R.string.memories_hide_amount),
-                    style = TextStyle(
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (hideAmount) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                    ),
-                )
-            }
-        }
-
-        // 单张全图 32dp 画幅故事卡（含暖金光晕与远山湖面层）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(32.dp))
-                .background(Brush.verticalGradient(story.gradientColors.map { Color(it) })),
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0x4AE6E0AE), Color.Transparent),
-                        center = Offset(size.width * 0.72f, size.height * 0.34f),
-                        radius = size.width * 0.62f,
-                    ),
-                    radius = size.width * 0.62f,
-                    center = Offset(size.width * 0.72f, size.height * 0.34f),
-                )
-                val ridge = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, size.height * 0.60f)
-                    cubicTo(
-                        size.width * 0.28f, size.height * 0.49f,
-                        size.width * 0.56f, size.height * 0.63f,
-                        size.width, size.height * 0.54f,
-                    )
-                    lineTo(size.width, size.height)
-                    lineTo(0f, size.height)
-                    close()
-                }
-                drawPath(ridge, color = Color(0x33121E1D))
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-            ) {
-            // 顶部媒体徽章 + 序号
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Text(
+                text = stringResource(R.string.memories_timeline_summary_format, milestones.size, totalPhotos),
+                style = TextStyle(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurfaceVariant,
+                    fontFeatureSettings = TABULAR_NUMS,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+            if (isUsingSamplePreview) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.36f))
-                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                        .background(cs.primaryContainer.copy(alpha = 0.7f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "▸ ${story.mediaBadge}",
-                        style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.36f))
-                        .padding(horizontal = 11.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        text = "${activeIndex + 1} / ${stories.size}",
+                        text = stringResource(R.string.memories_timeline_sample_badge),
                         style = TextStyle(
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            fontFeatureSettings = TABULAR_NUMS,
-                        ),
-                    )
-                }
-            }
-
-            // 底部叠层故事文本 + 磨砂拖拽日期标尺
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = story.dateBig,
-                        style = TextStyle(
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            letterSpacing = (-1.2).sp,
-                            fontFeatureSettings = TABULAR_NUMS,
+                            color = cs.primary,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    Text(
-                        text = story.dateLocationMeta,
-                        modifier = Modifier.padding(bottom = 5.dp),
-                        style = TextStyle(fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.84f)),
-                    )
+                }
+            }
+        }
+
+        // 贯通式时间进度线 + 3 列相册网格
+        milestones.forEachIndexed { idx, milestone ->
+            val isFirst = idx == 0
+            val isLast = idx == milestones.lastIndex
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // 左侧贯通时间进度线与节点
+                Box(
+                    modifier = Modifier
+                        .width(22.dp)
+                        .fillMaxHeight(),
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val centerX = size.width / 2f
+                        val nodeY = 10.dp.toPx()
+                        val lineColor = cs.primary.copy(alpha = 0.28f)
+                        val lineWidth = 2.4.dp.toPx()
+
+                        if (!isFirst) {
+                            drawLine(
+                                color = lineColor,
+                                start = Offset(centerX, 0f),
+                                end = Offset(centerX, nodeY),
+                                strokeWidth = lineWidth,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                        if (!isLast) {
+                            drawLine(
+                                color = lineColor,
+                                start = Offset(centerX, nodeY),
+                                end = Offset(centerX, size.height),
+                                strokeWidth = lineWidth,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+
+                        // 外圈柔和光晕 + 实心主题色时间节点
+                        drawCircle(
+                            color = cs.primary.copy(alpha = if (isFirst) 0.26f else 0.16f),
+                            radius = (if (isFirst) 9.dp else 7.dp).toPx(),
+                            center = Offset(centerX, nodeY),
+                        )
+                        drawCircle(
+                            color = cs.primary,
+                            radius = (if (isFirst) 4.6.dp else 3.8.dp).toPx(),
+                            center = Offset(centerX, nodeY),
+                        )
+                    }
                 }
 
-                Spacer(Modifier.height(6.dp))
-
-                Text(
-                    text = story.title,
-                    style = TextStyle(
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    ),
-                )
-
-                Spacer(Modifier.height(6.dp))
-
-                Text(
-                    text = story.storyQuote,
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = Color.White.copy(alpha = 0.80f),
-                    ),
-                )
-
-                Spacer(Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                // 右侧日期标题 + 3 列照片网格
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(bottom = if (isLast) 4.dp else 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = milestone.dateTitle,
+                                style = TextStyle(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = cs.onSurface,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Text(
+                                text = milestone.dateSubtitle,
+                                modifier = Modifier.padding(bottom = 1.dp),
+                                style = TextStyle(
+                                    fontSize = 11.5.sp,
+                                    color = cs.onSurfaceVariant,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(cs.surfaceContainerLow)
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = "${milestone.eventName} · ${milestone.photos.size} 张",
+                                style = TextStyle(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.onSurfaceVariant,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    // 相册 3 列照片网格
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        milestone.photos.chunked(3).forEach { rowPhotos ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                rowPhotos.forEach { photo ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClick = {
+                                                    if (photo.transactionId != null) {
+                                                        onTransactionClick(photo.transactionId)
+                                                    } else {
+                                                        previewTile = milestone to photo
+                                                    }
+                                                },
+                                            ),
+                                    ) {
+                                        if (photo.localFile != null) {
+                                            LocalMediaThumbnail(
+                                                file = photo.localFile,
+                                                isVideo = photo.isVideo,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            SampleTimelinePhotoArt(
+                                                artKey = photo.sampleArtKey.orEmpty(),
+                                                caption = photo.caption,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
+                                }
+                                repeat(3 - rowPhotos.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 轻触示例相片时的精致大图预览弹窗
+    previewTile?.let { (milestone, photo) ->
+        Dialog(onDismissRequest = { previewTile = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(cs.surface)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp)),
+                ) {
+                    SampleTimelinePhotoArt(
+                        artKey = photo.sampleArtKey.orEmpty(),
+                        caption = photo.caption,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = photo.caption,
+                            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+                        )
+                        Text(
+                            text = "${milestone.dateTitle} · ${milestone.eventName}",
+                            style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
@@ -753,155 +1000,19 @@ private fun TimelineFullFrameMemoryView(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                onClick = { onOpenEvent(story.eventId) },
+                                onClick = {
+                                    previewTile = null
+                                },
                             )
-                            .padding(horizontal = 13.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            text = "${story.eventName} →",
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onPrimaryContainer,
-                            ),
-                        )
-                    }
-
-                    AnimatedVisibility(visible = !hideAmount, enter = fadeIn(), exit = fadeOut()) {
-                        Text(
-                            text = "¥ ${formatCentsGrouped(story.amountCents)}",
-                            style = TextStyle(
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                fontFeatureSettings = TABULAR_NUMS,
-                            ),
+                            text = stringResource(R.string.common_close),
+                            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.primary),
                         )
                     }
                 }
-
-                Spacer(Modifier.height(14.dp))
-
-                // 磨砂拖拽日期标尺（支持点按/水平拖拽切换故事 + 刻度触觉反馈）
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color.Black.copy(alpha = 0.34f))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
-                        .pointerInput(stories.size) {
-                            detectTapGestures { offset ->
-                                val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                val next = (frac * (stories.size - 1)).roundToInt().coerceIn(0, stories.lastIndex)
-                                if (next != activeIndex) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectStoryIndex(next)
-                                }
-                            }
-                        }
-                        .pointerInput(stories.size) {
-                            detectHorizontalDragGestures { change, _ ->
-                                change.consume()
-                                val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                val next = (frac * (stories.size - 1)).roundToInt().coerceIn(0, stories.lastIndex)
-                                if (next != activeIndex) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectStoryIndex(next)
-                                }
-                            }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val activeFrac = if (stories.size <= 1) {
-                        0.75f
-                    } else {
-                        val reversePos = (stories.lastIndex - activeIndex).toFloat() / stories.lastIndex.toFloat()
-                        0.12f + reversePos * 0.63f
-                    }
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(22.dp),
-                    ) {
-                        val ticks = 17
-                        val step = size.width / (ticks - 1)
-                        val activeTick = (activeFrac * (ticks - 1)).roundToInt()
-                        for (i in 0 until ticks) {
-                            val x = i * step
-                            val isActiveTick = i == activeTick
-                            val isMajor = i % 4 == 0
-                            val h = when {
-                                isActiveTick -> size.height
-                                isMajor -> size.height * 0.55f
-                                else -> size.height * 0.32f
-                            }
-                            drawLine(
-                                color = if (isActiveTick) Color(0xFF8AD5CE) else Color.White.copy(alpha = if (isMajor) 0.55f else 0.28f),
-                                start = Offset(x, (size.height - h) / 2f),
-                                end = Offset(x, (size.height + h) / 2f),
-                                strokeWidth = if (isActiveTick) 3.5.dp.toPx() else 1.8.dp.toPx(),
-                                cap = StrokeCap.Round,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        val labels = listOf(
-                            stringResource(R.string.common_month_format, 8),
-                            stringResource(R.string.common_month_format, 9),
-                            stringResource(R.string.common_month_format, 10),
-                            story.monthTickLabel,
-                            stringResource(R.string.common_month_format, 12),
-                        )
-                        labels.forEachIndexed { idx, lbl ->
-                            val isHighlighted = idx == 3
-                            Text(
-                                text = lbl,
-                                style = TextStyle(
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isHighlighted) Color(0xFF8AD5CE) else Color.White.copy(alpha = 0.65f),
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
             }
         }
-    }
-}
-
-@Composable
-private fun FilterChipPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(if (selected) cs.primaryContainer else cs.surfaceContainerLow)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(horizontal = 13.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
-            ),
-        )
     }
 }

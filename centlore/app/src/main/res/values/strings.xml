@@ -182,7 +182,8 @@
     <string name="home_quick_tpl_empty_hint">暂未设置快捷模板，长按 + 可一键入账</string>
     <string name="home_quick_tpl_add_inline">+ 去设置</string>
     <string name="home_quick_tpl_sheet_title">快捷记账预设</string>
-    <string name="home_quick_tpl_sheet_sub">设置常用支出模板，可在主页轻点或长按底部 + 一键入账</string>
+    <string name="home_quick_tpl_sheet_sub">设置常用支出模板，长按底部 + 即可呼出并一键入账</string>
+    <string name="profile_quick_tpl_sub_format">长按底部 + 一键入账 · 已设 %1$d 项</string>
     <string name="home_quick_tpl_default_acc">默认账户</string>
     <string name="home_quick_tpl_add_section">新增快捷模板</string>
     <string name="home_quick_tpl_name_label">模板名称</string>
@@ -299,6 +300,14 @@
     <string name="memories_new_event_hint">事件名称（如：京都秋游）</string>
     <string name="memories_total_tx_format">共 %1$d 笔账目</string>
     <string name="memories_expand_cta">展开回忆 →</string>
+    <string name="memories_open_event_cta">进入相册与账目 ›</string>
+    <string name="memories_album_count_format">%1$d 张相册</string>
+    <string name="memories_event_card_no_photos_yet">记账附上照片后自动展示于此</string>
+    <string name="memories_custom_events_section">专属生活事件</string>
+    <string name="memories_custom_events_empty_title">创建你的第一个专属事件</string>
+    <string name="memories_custom_events_empty_sub">旅行、装修、健身计划等可独立归档账目与相册</string>
+    <string name="memories_timeline_summary_format">%1$d 个时光节点 · 共 %2$d 张影像</string>
+    <string name="memories_timeline_sample_badge">示例预览</string>
     <string name="memories_filter_all">全部回忆</string>
     <string name="memories_filter_media_only">仅看影像</string>
     <string name="memories_show_amount">显示金额</string>

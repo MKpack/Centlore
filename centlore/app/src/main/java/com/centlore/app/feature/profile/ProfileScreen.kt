@@ -62,6 +62,9 @@ import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Account
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
 import kotlin.math.abs
 
@@ -80,12 +83,14 @@ fun ProfileRoute(
     viewModel: ProfileViewModel = viewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
+    val categories by viewModel.categories.collectAsState()
     val currCode by viewModel.currencyCode.collectAsState()
     val hideAssetsByDefault by viewModel.hideAssetsByDefault.collectAsState()
     val currencyOpt = SupportedCurrencyOptions.firstOrNull { it.code == currCode }
         ?: SupportedCurrencyOptions.first()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingAccount by remember { mutableStateOf<Account?>(null) }
+    var showQuickTemplatesSheet by remember { mutableStateOf(false) }
 
     ProfileScreen(
         snapshot = snapshot,
@@ -99,8 +104,22 @@ fun ProfileRoute(
         onOpenSettings = onOpenSettings,
         onOpenThemeSettings = onOpenThemeSettings,
         onOpenCategoryManagement = onOpenCategoryManagement,
+        onOpenQuickTemplates = { showQuickTemplatesSheet = true },
         onAddNewAccountClick = { showAddDialog = true },
     )
+
+    if (showQuickTemplatesSheet) {
+        QuickTemplateSettingsSheet(
+            templates = snapshot.quickTemplates,
+            categories = categories,
+            accounts = snapshot.accounts,
+            onAddTemplate = { title, cents, catName, glyph, tone, accName ->
+                viewModel.addQuickTemplate(title, cents, catName, glyph, tone, accName)
+            },
+            onDeleteTemplate = viewModel::deleteQuickTemplate,
+            onDismiss = { showQuickTemplatesSheet = false },
+        )
+    }
 
     if (showAddDialog) {
         AddAccountDialog(
@@ -158,6 +177,7 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit = {},
     onOpenThemeSettings: () -> Unit,
     onOpenCategoryManagement: () -> Unit = {},
+    onOpenQuickTemplates: () -> Unit = {},
     onAddNewAccountClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -461,6 +481,63 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(16.dp))
+
+            // 长按 + 快捷记账预设入口卡片
+            val quickInteraction = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .centlorePressScale(quickInteraction, pressedScale = 0.985f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(cs.surfaceContainerLow)
+                    .clickable(
+                        interactionSource = quickInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onOpenQuickTemplates,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    FlowerDiscIcon(
+                        glyph = GlyphKind.SPARKLE_STAR,
+                        tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                        size = 40.dp,
+                        iconSize = 18.dp,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.home_quick_tpl_sheet_title),
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        Text(
+                            text = stringResource(R.string.profile_quick_tpl_sub_format, snapshot.quickTemplates.size),
+                            style = TextStyle(
+                                fontSize = 11.5.sp,
+                                color = cs.onSurfaceVariant,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+                Text(
+                    text = "›",
+                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
 
             // 底部 2x2 快捷功能卡片（分类管理 / 主题与外观 / 隐私与安全锁 / 备份与导出）
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
