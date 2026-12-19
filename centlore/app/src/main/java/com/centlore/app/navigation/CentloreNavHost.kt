@@ -46,6 +46,7 @@ import com.centlore.app.core.designsystem.theme.CentloreMotion
 import com.centlore.app.core.designsystem.theme.LocalNavAnimatedVisibilityScope
 import com.centlore.app.core.designsystem.theme.LocalSharedTransitionScope
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.feature.category.CategoryManagementRoute
 import com.centlore.app.feature.event.detail.EventDetailRoute
 import com.centlore.app.feature.home.HomeRoute
 import com.centlore.app.feature.ledger.LedgerRoute
@@ -433,6 +434,7 @@ fun CentloreNavHost(
                         AddTransactionRoute(
                             preselectedEventId = entry.arguments?.getString("eventId"),
                             onClose = { navController.popBackStack() },
+                            onManageCategories = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
                         )
                     }
                 }
@@ -451,6 +453,7 @@ fun CentloreNavHost(
                             onEditProfile = { navController.navigate(CentloreDestinations.EDIT_PROFILE_STANDALONE) },
                             onEditAccounts = { navController.navigate(CentloreDestinations.EDIT_ACCOUNTS_STANDALONE) },
                             onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
+                            onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
                         )
                     }
                 }
@@ -463,6 +466,16 @@ fun CentloreNavHost(
                     ThemeSettingsRoute(
                         onBack = { navController.popBackStack() },
                         onQuickRecord = { navController.navigate(CentloreDestinations.addTransaction()) },
+                    )
+                }
+
+                composable(
+                    route = CentloreDestinations.CATEGORY_MANAGEMENT,
+                    enterTransition = { CentloreMotion.pushEnter() },
+                    popExitTransition = { CentloreMotion.pushPopExit() },
+                ) {
+                    CategoryManagementRoute(
+                        onBack = { navController.popBackStack() },
                     )
                 }
 

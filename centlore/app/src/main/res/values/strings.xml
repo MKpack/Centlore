@@ -383,4 +383,52 @@
     <string name="security_key_biometric">指纹</string>
     <string name="security_pin_wrong_format">密码错误，还可重试 %1$d 次</string>
     <string name="security_pin_locked_format">尝试次数过多，请 %1$d 秒后再试</string>
+
+    <!-- ========================================================= -->
+    <!-- Record Screen Redesign & Custom Categories                -->
+    <!-- ========================================================= -->
+    <string name="record_amount_label_expense">支出金额</string>
+    <string name="record_amount_label_income">收入金额</string>
+    <string name="record_amount_label_transfer">转账金额</string>
+    <string name="record_amount_placeholder">0.00</string>
+    <string name="record_amount_error_invalid">请输入大于 0 的有效金额</string>
+    <string name="record_transfer_same_account_error">转出与转入账户不能相同</string>
+    <string name="record_section_category">选择分类</string>
+    <string name="record_manage_categories">管理分类 ›</string>
+    <string name="record_category_custom_add">自定义</string>
+    <string name="record_section_account_pay">支付方式</string>
+    <string name="record_section_account_receive">收款账户</string>
+    <string name="record_section_account_transfer">转账账户</string>
+    <string name="record_transfer_from_label">转出账户</string>
+    <string name="record_transfer_to_label">转入账户</string>
+    <string name="record_account_empty_title">暂未添加账户</string>
+    <string name="record_account_empty_sub">将仅记录流水，可前往「我与账户」添加</string>
+    <string name="record_account_picker_title">选择支付方式</string>
+    <string name="record_account_picker_count_format">%1$d 个账户</string>
+    <string name="record_account_picker_balance_prefix">当前余额</string>
+    <string name="record_account_picker_credit_debt">待还欠款</string>
+    <string name="record_section_note_and_media">备注与影像</string>
+    <string name="record_media_add_label">照片 / 视频</string>
+    <string name="record_media_count_format">已选 %1$d / 6 项</string>
+    <string name="record_media_video_badge">视频</string>
+    <string name="record_submit_done">完成记账</string>
+    <string name="record_submit_saving">正在保存…</string>
+    <string name="record_today_time_format">今天 %1$s</string>
+
+    <!-- Category Management -->
+    <string name="profile_action_categories">分类管理</string>
+    <string name="category_mgmt_title">分类管理</string>
+    <string name="category_mgmt_tab_expense">支出分类</string>
+    <string name="category_mgmt_tab_income">收入分类</string>
+    <string name="category_mgmt_preset_badge">预置</string>
+    <string name="category_mgmt_custom_badge">自定义</string>
+    <string name="category_mgmt_add_cta">新增自定义分类</string>
+    <string name="category_mgmt_count_format">共 %1$d 个分类</string>
+    <string name="category_sheet_title_expense">新增支出分类</string>
+    <string name="category_sheet_title_income">新增收入分类</string>
+    <string name="category_sheet_name_label">分类名称</string>
+    <string name="category_sheet_name_placeholder">如：宠物、咖啡、副业…</string>
+    <string name="category_sheet_icon_label">选择图标</string>
+    <string name="category_sheet_color_label">选择色系</string>
+    <string name="category_sheet_confirm">添加分类</string>
 </resources>

@@ -112,11 +112,34 @@ internal class RoomLedgerDataRepository(
             if (attachments.isNotEmpty()) {
                 attachmentDao.insertAll(attachments.map { it.toEntity() })
             }
-            val delta = when (tx.kind) {
-                DomainTransactionKind.EXPENSE -> -tx.amountCents
-                DomainTransactionKind.INCOME -> tx.amountCents
+            if (tx.accountId.isNotBlank()) {
+                val delta = when (tx.kind) {
+                    DomainTransactionKind.EXPENSE -> -tx.amountCents
+                    DomainTransactionKind.INCOME -> tx.amountCents
+                }
+                accountDao.adjustBalance(tx.accountId, delta)
             }
-            accountDao.adjustBalance(tx.accountId, delta)
+        }
+    }
+
+    // 原子事务：账户间转账（转出扣减 + 转入增加 + 写入主账单与附件）
+    override suspend fun recordTransferWithBalanceUpdate(
+        tx: TransactionRecord,
+        fromAccountId: String,
+        toAccountId: String,
+        attachments: List<TransactionAttachmentRecord>,
+    ) {
+        database.withTransaction {
+            txDao.insert(tx.toEntity())
+            if (attachments.isNotEmpty()) {
+                attachmentDao.insertAll(attachments.map { it.toEntity() })
+            }
+            if (fromAccountId.isNotBlank()) {
+                accountDao.adjustBalance(fromAccountId, -tx.amountCents)
+            }
+            if (toAccountId.isNotBlank() && toAccountId != fromAccountId) {
+                accountDao.adjustBalance(toAccountId, tx.amountCents)
+            }
         }
     }
 
@@ -163,8 +186,14 @@ internal class RoomLedgerDataRepository(
             if (eventDao.count() < 5) {
                 eventDao.upsertAll(InitialLedgerSeedData.events())
             }
-            if (categoryDao.count() == 0) {
-                categoryDao.upsertAll(InitialLedgerSeedData.categories())
+            val existingCategoryIds = categoryDao.getAllIds().toSet()
+            val missingCategories = InitialLedgerSeedData.categories().filterNot { it.id in existingCategoryIds }
+            if (missingCategories.isNotEmpty()) {
+                categoryDao.upsertAll(missingCategories)
+            }
+            // 移除旧版占位「更多」分类，改用内联「+ 自定义」入口
+            if ("cat_other" in existingCategoryIds) {
+                categoryDao.setArchived("cat_other", archived = true)
             }
             if (txDao.count() < 20) {
                 txDao.insertAll(InitialLedgerSeedData.transactions())

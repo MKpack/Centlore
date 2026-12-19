@@ -20,19 +20,28 @@ internal object InitialLedgerSeedData {
         LifeEventEntity("ev_nanjing", "南京周末游", false, "11月15日 — 11月17日 · 玄武湖 & 秦淮河", "TRANSIT", "TRANSIT", 200_000L, 3, now + 4),
     )
 
-    // 表 3：预置分类表（通勤、吃饭等预置项，支持用户后续持续新增自定义分类）
+    // 表 3：预置分类表（涵盖 12 个高频支出分类 + 6 个高频收入分类，支持用户后续持续新增自定义分类）
     fun categories(now: Long = System.currentTimeMillis()): List<CategoryEntity> = listOf(
+        // 支出分类
         CategoryEntity("cat_dining", "餐饮", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "DINING", true, 0, false, now),
-        CategoryEntity("cat_transit", "通勤", DomainTransactionKind.EXPENSE.name, "交通出行", "TRANSIT", "TRANSIT", true, 1, false, now + 1),
-        CategoryEntity("cat_shopping", "购物", DomainTransactionKind.EXPENSE.name, "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", true, 2, false, now + 2),
-        CategoryEntity("cat_leisure", "娱乐", DomainTransactionKind.EXPENSE.name, "日常购物", "PLAY_CIRCLE", "SALAD_WECHAT", true, 3, false, now + 3),
-        CategoryEntity("cat_home", "居家", DomainTransactionKind.EXPENSE.name, "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", true, 4, false, now + 4),
-        CategoryEntity("cat_medical", "医疗", DomainTransactionKind.EXPENSE.name, "居住生活", "HEART_MEDICAL", "FITNESS_BANK", true, 5, false, now + 5),
-        CategoryEntity("cat_social", "人情", DomainTransactionKind.EXPENSE.name, "日常购物", "GIFT_SOCIAL", "NEUTRAL", true, 6, false, now + 6),
-        CategoryEntity("cat_fitness", "运动", DomainTransactionKind.EXPENSE.name, "居住生活", "FITNESS_DUMBBELL", "FITNESS_BANK", true, 7, false, now + 7),
-        CategoryEntity("cat_digital", "数码", DomainTransactionKind.EXPENSE.name, "日常购物", "MONITOR_PC", "SHOPPING_AMBER", true, 8, false, now + 8),
-        CategoryEntity("cat_other", "更多", DomainTransactionKind.EXPENSE.name, "日常购物", "MORE_DOTS", "NEUTRAL", true, 9, false, now + 9),
-        CategoryEntity("cat_salary", "工资", DomainTransactionKind.INCOME.name, "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", true, 10, false, now + 10),
+        CategoryEntity("cat_drink", "饮品", DomainTransactionKind.EXPENSE.name, "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", true, 1, false, now + 1),
+        CategoryEntity("cat_transit", "通勤", DomainTransactionKind.EXPENSE.name, "交通出行", "TRANSIT", "TRANSIT", true, 2, false, now + 2),
+        CategoryEntity("cat_shopping", "购物", DomainTransactionKind.EXPENSE.name, "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", true, 3, false, now + 3),
+        CategoryEntity("cat_leisure", "娱乐", DomainTransactionKind.EXPENSE.name, "日常购物", "PLAY_CIRCLE", "SALAD_WECHAT", true, 4, false, now + 4),
+        CategoryEntity("cat_home", "居家", DomainTransactionKind.EXPENSE.name, "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", true, 5, false, now + 5),
+        CategoryEntity("cat_medical", "医疗", DomainTransactionKind.EXPENSE.name, "居住生活", "HEART_MEDICAL", "FITNESS_BANK", true, 6, false, now + 6),
+        CategoryEntity("cat_social", "人情", DomainTransactionKind.EXPENSE.name, "日常购物", "GIFT_SOCIAL", "NEUTRAL", true, 7, false, now + 7),
+        CategoryEntity("cat_fitness", "运动", DomainTransactionKind.EXPENSE.name, "居住生活", "FITNESS_DUMBBELL", "FITNESS_BANK", true, 8, false, now + 8),
+        CategoryEntity("cat_digital", "数码", DomainTransactionKind.EXPENSE.name, "日常购物", "MONITOR_PC", "SHOPPING_AMBER", true, 9, false, now + 9),
+        CategoryEntity("cat_travel", "旅行", DomainTransactionKind.EXPENSE.name, "交通出行", "PLANE", "TRANSIT", true, 10, false, now + 10),
+        CategoryEntity("cat_hobby", "休闲", DomainTransactionKind.EXPENSE.name, "日常购物", "CLOCK_LEISURE", "DINING", true, 11, false, now + 11),
+        // 收入分类
+        CategoryEntity("cat_salary", "工资", DomainTransactionKind.INCOME.name, "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", true, 20, false, now + 20),
+        CategoryEntity("cat_bonus", "奖金", DomainTransactionKind.INCOME.name, "工资收入", "SPARKLE_STAR", "SHOPPING_AMBER", true, 21, false, now + 21),
+        CategoryEntity("cat_invest", "理财", DomainTransactionKind.INCOME.name, "理财收益", "BANK_HALL", "TRANSIT", true, 22, false, now + 22),
+        CategoryEntity("cat_side", "兼职", DomainTransactionKind.INCOME.name, "兼职副业", "MONITOR_PC", "SALAD_WECHAT", true, 23, false, now + 23),
+        CategoryEntity("cat_reimburse", "报销", DomainTransactionKind.INCOME.name, "报销退款", "CASH_WALLET", "DINING", true, 24, false, now + 24),
+        CategoryEntity("cat_redpacket", "红包", DomainTransactionKind.INCOME.name, "人情往来", "GIFT_SOCIAL", "FITNESS_BANK", true, 25, false, now + 25),
     )
 
     // 表 4：主账单大表初始流水（accountId 置空以避免外键绑定未创建的初始账户）

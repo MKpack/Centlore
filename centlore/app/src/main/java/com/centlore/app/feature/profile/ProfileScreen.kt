@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerSnapshot
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
+import com.centlore.app.core.designsystem.component.CategoriesGridIcon
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
@@ -74,6 +75,7 @@ fun ProfileRoute(
     onEditProfile: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onEditAccounts: () -> Unit,
     onOpenThemeSettings: () -> Unit,
+    onOpenCategoryManagement: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
@@ -92,6 +94,7 @@ fun ProfileRoute(
         onAccountClick = { acc -> editingAccount = acc },
         onReorderAccounts = viewModel::reorderAccounts,
         onOpenThemeSettings = onOpenThemeSettings,
+        onOpenCategoryManagement = onOpenCategoryManagement,
         onAddNewAccountClick = { showAddDialog = true },
     )
 
@@ -148,6 +151,7 @@ fun ProfileScreen(
     onAccountClick: (Account) -> Unit = {},
     onReorderAccounts: (List<String>) -> Unit = {},
     onOpenThemeSettings: () -> Unit,
+    onOpenCategoryManagement: () -> Unit = {},
     onAddNewAccountClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -452,29 +456,42 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // 底部三联快捷功能卡片（隐私与安全锁 / 备份与导出 / 主题与外观）
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ProfileSettingTile(
-                    label = stringResource(R.string.profile_action_security),
-                    icon = { LockShieldIcon(tint = cs.primary, size = 20.dp) },
-                    onClick = { /* 后续接入隐私锁配置页 */ },
-                    modifier = Modifier.weight(1f),
-                )
-                ProfileSettingTile(
-                    label = stringResource(R.string.profile_action_backup),
-                    icon = { DownloadExportIcon(tint = cs.primary, size = 20.dp) },
-                    onClick = { /* 后续接入加密备份导出 */ },
-                    modifier = Modifier.weight(1f),
-                )
-                ProfileSettingTile(
-                    label = stringResource(R.string.profile_action_theme),
-                    icon = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
-                    onClick = onOpenThemeSettings,
-                    modifier = Modifier.weight(1f),
-                )
+            // 底部 2x2 快捷功能卡片（分类管理 / 主题与外观 / 隐私与安全锁 / 备份与导出）
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ProfileSettingTile(
+                        label = stringResource(R.string.profile_action_categories),
+                        icon = { CategoriesGridIcon(tint = cs.primary, size = 20.dp) },
+                        onClick = onOpenCategoryManagement,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ProfileSettingTile(
+                        label = stringResource(R.string.profile_action_theme),
+                        icon = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
+                        onClick = onOpenThemeSettings,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ProfileSettingTile(
+                        label = stringResource(R.string.profile_action_security),
+                        icon = { LockShieldIcon(tint = cs.primary, size = 20.dp) },
+                        onClick = { /* 后续接入隐私锁配置页 */ },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ProfileSettingTile(
+                        label = stringResource(R.string.profile_action_backup),
+                        icon = { DownloadExportIcon(tint = cs.primary, size = 20.dp) },
+                        onClick = { /* 后续接入加密备份导出 */ },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }

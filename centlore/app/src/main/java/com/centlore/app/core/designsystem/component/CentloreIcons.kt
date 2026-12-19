@@ -657,3 +657,22 @@ fun CheckSmallIcon(
         drawPath(path, color = tint, style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
+
+@Composable
+fun CategoriesGridIcon(
+    tint: Color = MaterialTheme.colorScheme.primary,
+    size: Dp = 20.dp,
+) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val stroke = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val r = CornerRadius(2.2f * u, 2.2f * u)
+        val cell = Size(6.8f * u, 6.8f * u)
+        drawRoundRect(tint, Offset(3.5f * u, 3.5f * u), cell, r, style = stroke)
+        drawRoundRect(tint, Offset(13.7f * u, 3.5f * u), cell, r, style = stroke)
+        drawRoundRect(tint, Offset(3.5f * u, 13.7f * u), cell, r, style = stroke)
+        // 右下角改为圆润加号，呼应“可自定义扩展分类”
+        drawLine(tint, Offset(17.1f * u, 14.2f * u), Offset(17.1f * u, 20.0f * u), stroke.width, StrokeCap.Round)
+        drawLine(tint, Offset(14.2f * u, 17.1f * u), Offset(20.0f * u, 17.1f * u), stroke.width, StrokeCap.Round)
+    }
+}

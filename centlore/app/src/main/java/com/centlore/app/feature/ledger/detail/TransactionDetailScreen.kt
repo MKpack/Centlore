@@ -2,6 +2,7 @@ package com.centlore.app.feature.ledger.detail
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
@@ -48,7 +50,9 @@ import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.GalleryPhotoIcon
+import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
+import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.component.dialog.DeleteConfirmDialog
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
@@ -380,28 +384,52 @@ fun TransactionDetailScreen(
                                 )
                             }
                         } else {
+                            val context = LocalContext.current
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                uiState.attachments.take(3).forEachIndexed { idx, att ->
+                                uiState.attachments.forEachIndexed { idx, att ->
+                                    val localFile = remember(att.relativePath) {
+                                        java.io.File(context.filesDir, att.relativePath)
+                                    }
+                                    val isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
+                                        isVideoFilePath(att.relativePath)
                                     Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .height(92.dp)
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(cs.primary.copy(alpha = 0.65f), cs.primaryContainer),
-                                                ),
-                                            )
-                                            .padding(10.dp),
+                                            .size(104.dp)
+                                            .clip(RoundedCornerShape(18.dp)),
                                     ) {
-                                        Text(
-                                            text = att.caption.ifBlank { "#${idx + 1}" },
-                                            modifier = Modifier.align(Alignment.BottomStart),
-                                            style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-                                        )
+                                        if (localFile.exists()) {
+                                            LocalMediaThumbnail(
+                                                file = localFile,
+                                                isVideo = isVideo,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        Brush.linearGradient(
+                                                            listOf(cs.primary.copy(alpha = 0.65f), cs.primaryContainer),
+                                                        ),
+                                                    )
+                                                    .padding(10.dp),
+                                            ) {
+                                                Text(
+                                                    text = att.caption.ifBlank { "#${idx + 1}" },
+                                                    modifier = Modifier.align(Alignment.BottomStart),
+                                                    style = TextStyle(
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = Color.White,
+                                                    ),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

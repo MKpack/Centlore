@@ -40,6 +40,13 @@ interface LedgerDataRepository {
         attachments: List<TransactionAttachmentRecord> = emptyList(),
     )
 
+    suspend fun recordTransferWithBalanceUpdate(
+        tx: TransactionRecord,
+        fromAccountId: String,
+        toAccountId: String,
+        attachments: List<TransactionAttachmentRecord> = emptyList(),
+    )
+
     suspend fun replaceTransactionItems(
         transactionId: String,
         items: List<TransactionItemRecord>,

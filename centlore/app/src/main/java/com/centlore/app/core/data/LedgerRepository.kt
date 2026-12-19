@@ -1,5 +1,8 @@
 package com.centlore.app.core.data
 
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
 import com.centlore.app.core.designsystem.theme.AppearanceMode
 import com.centlore.app.core.designsystem.theme.CentlorePalettePreset
 import com.centlore.app.core.designsystem.theme.CentloreThemeSettings
@@ -13,7 +16,9 @@ import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.core.model.UserProfile
 import com.centlore.data.di.CentloreDataContainer
+import com.centlore.data.local.storage.AttachmentStorageManager
 import com.centlore.domain.model.AccountRecord
+import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
 import com.centlore.domain.model.LifeEventRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
@@ -31,8 +36,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 
 data class LedgerSnapshot(
     val userProfile: UserProfile = UserProfile(),
@@ -123,6 +132,9 @@ object LedgerRepository {
     private val _snapshot = MutableStateFlow(LedgerSnapshot())
     val snapshot: StateFlow<LedgerSnapshot> = _snapshot.asStateFlow()
 
+    private val _categories = MutableStateFlow(defaultPreviewCategories())
+    val categories: StateFlow<List<CategoryRecord>> = _categories.asStateFlow()
+
     private val _themeSettings = MutableStateFlow(CentloreThemeSettings())
     val themeSettings: StateFlow<CentloreThemeSettings> = _themeSettings.asStateFlow()
 
@@ -186,6 +198,15 @@ object LedgerRepository {
                 _currencyCode.value = profile.currencyCode
                 _onboardingCompleted.value = profile.onboardingCompleted
                 _startupReady.value = true
+            }
+        }
+
+        // 实时订阅表 3 分类列表（预置 + 自定义）
+        ioScope.launch {
+            dataContainer.ledgerRepository.observeCategories(includeArchived = false).collect { list ->
+                if (list.isNotEmpty()) {
+                    _categories.value = list
+                }
             }
         }
 
@@ -432,6 +453,89 @@ object LedgerRepository {
         return newId
     }
 
+    fun addCustomCategory(
+        name: String,
+        kind: TransactionKind,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+    ): String? {
+        val trimmed = name.trim().take(10)
+        if (trimmed.isEmpty()) return null
+        val domainKind = if (kind == TransactionKind.INCOME) {
+            DomainTransactionKind.INCOME
+        } else {
+            DomainTransactionKind.EXPENSE
+        }
+        val statsGroup = if (domainKind == DomainTransactionKind.INCOME) "自定义收入" else "自定义支出"
+        val newId = "cat_custom_${System.currentTimeMillis()}"
+        val nextSort = (_categories.value.maxOfOrNull { it.sortOrder } ?: 30) + 1
+        val record = CategoryRecord(
+            id = newId,
+            name = trimmed,
+            kind = domainKind,
+            statsGroup = statsGroup,
+            glyphKey = glyph.name,
+            toneKey = tone.name,
+            isPreset = false,
+            sortOrder = nextSort,
+            isArchived = false,
+        )
+        _categories.update { it + record }
+        container?.let { c ->
+            ioScope.launch {
+                c.ledgerRepository.upsertCategory(record)
+            }
+        }
+        return newId
+    }
+
+    fun archiveCategory(categoryId: String) {
+        _categories.update { list -> list.filterNot { it.id == categoryId } }
+        container?.let { c ->
+            ioScope.launch {
+                c.manageCategoryUseCase.archiveCategory(categoryId)
+            }
+        }
+    }
+
+    suspend fun persistMediaAttachments(
+        context: Context,
+        pickedMedia: List<Pair<Uri, Boolean>>,
+    ): List<TransactionAttachmentRecord> = withContext(Dispatchers.IO) {
+        if (pickedMedia.isEmpty()) return@withContext emptyList()
+        val storage = container?.attachmentStorageManager ?: AttachmentStorageManager(context.applicationContext)
+        val resolver = context.applicationContext.contentResolver
+        val result = mutableListOf<TransactionAttachmentRecord>()
+        pickedMedia.forEachIndexed { idx, (uri, isVideo) ->
+            runCatching {
+                val mime = resolver.getType(uri).orEmpty()
+                val extFromMime = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+                val ext = when {
+                    !extFromMime.isNullOrBlank() -> extFromMime
+                    isVideo -> "mp4"
+                    else -> "jpg"
+                }
+                val relPath = storage.createRelativePath(extension = ext)
+                val destFile = storage.resolveFile(relPath)
+                resolver.openInputStream(uri)?.use { input ->
+                    destFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: return@runCatching
+                if (destFile.length() > 0L) {
+                    result += TransactionAttachmentRecord(
+                        id = "att_${UUID.randomUUID()}",
+                        transactionId = "",
+                        relativePath = relPath,
+                        caption = if (isVideo) "VIDEO" else "",
+                        sortOrder = idx,
+                    )
+                }
+            }
+        }
+        result
+    }
+
     fun addTransaction(
         kind: TransactionKind,
         amountCents: Long,
@@ -441,13 +545,39 @@ object LedgerRepository {
         accountName: String,
         eventId: String,
         note: String,
+        categoryId: String = "",
+        statsGroup: String = "",
+        accountId: String? = null,
+        toAccountId: String? = null,
+        toAccountName: String? = null,
+        attachments: List<TransactionAttachmentRecord> = emptyList(),
     ) {
         if (amountCents <= 0L) return
-        val matchedAccId = _snapshot.value.accounts.firstOrNull {
-            it.profileName == accountName || it.onboardingName == accountName
-        }?.id.orEmpty()
-        val title = note.trim().ifEmpty { categoryName }
+        val accounts = _snapshot.value.accounts
+        val matchedFrom = accountId?.let { id -> accounts.firstOrNull { it.id == id } }
+            ?: accounts.firstOrNull { it.profileName == accountName || it.onboardingName == accountName }
+        val matchedTo = toAccountId?.let { id -> accounts.firstOrNull { it.id == id } }
+        val resolvedFromId = matchedFrom?.id.orEmpty()
+        val resolvedFromDisplay = matchedFrom?.let { acc ->
+            if (acc.subtitle.isNotBlank()) "${acc.profileName} (${acc.subtitle})" else acc.profileName
+        } ?: accountName.ifBlank { "未指定账户" }
+        val resolvedAccountLabel = if (kind == TransactionKind.TRANSFER && matchedTo != null) {
+            val toDisplay = if (matchedTo.subtitle.isNotBlank()) "${matchedTo.profileName} (${matchedTo.subtitle})" else matchedTo.profileName
+            "$resolvedFromDisplay → $toDisplay"
+        } else if (kind == TransactionKind.TRANSFER && !toAccountName.isNullOrBlank()) {
+            "$resolvedFromDisplay → $toAccountName"
+        } else {
+            resolvedFromDisplay
+        }
+
+        val now = LocalDateTime.now()
+        val timeLabel = now.format(DateTimeFormatter.ofPattern("HH:mm"))
+        val dateGroupLabel = "今天 · ${now.monthValue}月${now.dayOfMonth}日"
+
+        val resolvedCategoryName = if (kind == TransactionKind.TRANSFER) "转账" else categoryName
+        val title = note.trim().ifEmpty { resolvedCategoryName }
         val resolvedCategoryId = when {
+            categoryId.isNotBlank() -> categoryId
             kind == TransactionKind.INCOME -> "cat_salary"
             categoryName == "餐饮" -> "cat_dining"
             categoryName in setOf("交通", "通勤") -> "cat_transit"
@@ -458,35 +588,63 @@ object LedgerRepository {
             categoryName == "人情" -> "cat_social"
             categoryName == "运动" -> "cat_fitness"
             categoryName == "数码" -> "cat_digital"
-            else -> "cat_other"
+            else -> "cat_dining"
         }
+        val resolvedStatsGroup = statsGroup.ifBlank {
+            when (kind) {
+                TransactionKind.INCOME -> "工资收入"
+                TransactionKind.TRANSFER -> "账户转账"
+                TransactionKind.EXPENSE -> when (categoryName) {
+                    "餐饮", "饮品" -> "餐饮美食"
+                    "交通", "通勤", "旅行" -> "交通出行"
+                    "居家", "医疗", "运动" -> "居住生活"
+                    else -> "日常购物"
+                }
+            }
+        }
+        val txId = "tx_new_${System.currentTimeMillis()}"
+        val boundAttachments = attachments.mapIndexed { idx, att ->
+            att.copy(transactionId = txId, sortOrder = idx)
+        }
+        val txRecord = TransactionRecord(
+            id = txId,
+            title = title,
+            kind = if (kind == TransactionKind.INCOME) {
+                DomainTransactionKind.INCOME
+            } else {
+                DomainTransactionKind.EXPENSE
+            },
+            categoryId = resolvedCategoryId,
+            categoryName = resolvedCategoryName,
+            statsGroup = resolvedStatsGroup,
+            glyphKey = glyph.name,
+            toneKey = tone.name,
+            accountId = resolvedFromId,
+            accountName = resolvedAccountLabel,
+            eventId = eventId,
+            amountCents = amountCents,
+            timeOrDateLabel = timeLabel,
+            dateGroupLabel = dateGroupLabel,
+            isToday = true,
+            inCurrentMonth = true,
+            note = note.trim(),
+        )
         container?.let { c ->
             ioScope.launch {
-                c.recordTransactionUseCase(
-                    TransactionRecord(
-                        id = "tx_new_${System.currentTimeMillis()}",
-                        title = title,
-                        kind = if (kind == TransactionKind.INCOME) {
-                            DomainTransactionKind.INCOME
-                        } else {
-                            DomainTransactionKind.EXPENSE
-                        },
-                        categoryId = resolvedCategoryId,
-                        categoryName = if (kind == TransactionKind.INCOME) "收入" else categoryName,
-                        statsGroup = "",
-                        glyphKey = if (kind == TransactionKind.INCOME) GlyphKind.DOLLAR_INCOME.name else glyph.name,
-                        toneKey = if (kind == TransactionKind.INCOME) FlowerSemanticTone.PRIMARY_CONTAINER.name else tone.name,
-                        accountId = matchedAccId,
-                        accountName = accountName,
-                        eventId = eventId,
-                        amountCents = amountCents,
-                        timeOrDateLabel = "12:30",
-                        dateGroupLabel = "今天 · 11月18日",
-                        isToday = true,
-                        inCurrentMonth = true,
-                        note = note.trim(),
-                    ),
-                )
+                if (kind == TransactionKind.TRANSFER && matchedTo != null) {
+                    c.ledgerRepository.recordTransferWithBalanceUpdate(
+                        tx = txRecord,
+                        fromAccountId = resolvedFromId,
+                        toAccountId = matchedTo.id,
+                        attachments = boundAttachments,
+                    )
+                } else {
+                    c.recordTransactionUseCase(
+                        tx = txRecord,
+                        items = emptyList(),
+                        attachments = boundAttachments,
+                    )
+                }
             }
         }
     }
@@ -708,4 +866,25 @@ private fun seedPreviewTransactions(): List<Transaction> = listOf(
     Transaction("tx_1", "瑞幸冰美式", TransactionKind.EXPENSE, "餐饮", "餐饮美食", GlyphKind.COFFEE, FlowerSemanticTone.DINING, "微信支付", "ev_default", null, 1_650L, "09:18", "今天 · 11月18日", isToday = true),
     Transaction("tx_2", "地铁通勤", TransactionKind.EXPENSE, "交通", "交通出行", GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT, "支付宝", "ev_default", null, 400L, "08:42", "今天 · 11月18日", isToday = true),
     Transaction("tx_3", "轻食鸡肉沙拉", TransactionKind.EXPENSE, "餐饮", "餐饮美食", GlyphKind.SALAD_BASKET, FlowerSemanticTone.SALAD_WECHAT, "微信支付", "ev_default", null, 2_400L, "12:15", "今天 · 11月18日", isToday = true),
+)
+
+private fun defaultPreviewCategories(): List<CategoryRecord> = listOf(
+    CategoryRecord("cat_dining", "餐饮", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "DINING", true, 0),
+    CategoryRecord("cat_drink", "饮品", DomainTransactionKind.EXPENSE, "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", true, 1),
+    CategoryRecord("cat_transit", "通勤", DomainTransactionKind.EXPENSE, "交通出行", "TRANSIT", "TRANSIT", true, 2),
+    CategoryRecord("cat_shopping", "购物", DomainTransactionKind.EXPENSE, "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", true, 3),
+    CategoryRecord("cat_leisure", "娱乐", DomainTransactionKind.EXPENSE, "日常购物", "PLAY_CIRCLE", "SALAD_WECHAT", true, 4),
+    CategoryRecord("cat_home", "居家", DomainTransactionKind.EXPENSE, "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", true, 5),
+    CategoryRecord("cat_medical", "医疗", DomainTransactionKind.EXPENSE, "居住生活", "HEART_MEDICAL", "FITNESS_BANK", true, 6),
+    CategoryRecord("cat_social", "人情", DomainTransactionKind.EXPENSE, "日常购物", "GIFT_SOCIAL", "NEUTRAL", true, 7),
+    CategoryRecord("cat_fitness", "运动", DomainTransactionKind.EXPENSE, "居住生活", "FITNESS_DUMBBELL", "FITNESS_BANK", true, 8),
+    CategoryRecord("cat_digital", "数码", DomainTransactionKind.EXPENSE, "日常购物", "MONITOR_PC", "SHOPPING_AMBER", true, 9),
+    CategoryRecord("cat_travel", "旅行", DomainTransactionKind.EXPENSE, "交通出行", "PLANE", "TRANSIT", true, 10),
+    CategoryRecord("cat_hobby", "休闲", DomainTransactionKind.EXPENSE, "日常购物", "CLOCK_LEISURE", "DINING", true, 11),
+    CategoryRecord("cat_salary", "工资", DomainTransactionKind.INCOME, "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", true, 20),
+    CategoryRecord("cat_bonus", "奖金", DomainTransactionKind.INCOME, "工资收入", "SPARKLE_STAR", "SHOPPING_AMBER", true, 21),
+    CategoryRecord("cat_invest", "理财", DomainTransactionKind.INCOME, "理财收益", "BANK_HALL", "TRANSIT", true, 22),
+    CategoryRecord("cat_side", "兼职", DomainTransactionKind.INCOME, "兼职副业", "MONITOR_PC", "SALAD_WECHAT", true, 23),
+    CategoryRecord("cat_reimburse", "报销", DomainTransactionKind.INCOME, "报销退款", "CASH_WALLET", "DINING", true, 24),
+    CategoryRecord("cat_redpacket", "红包", DomainTransactionKind.INCOME, "人情往来", "GIFT_SOCIAL", "FITNESS_BANK", true, 25),
 )
