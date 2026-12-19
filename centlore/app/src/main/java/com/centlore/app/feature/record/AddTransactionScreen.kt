@@ -337,8 +337,11 @@ fun AddTransactionScreen(
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    // 固定 26dp 顶行槽位：预留二级贴纸胶囊高度，点击任意贴纸时金额舞台与下方内容零抖动
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(26.dp),
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

@@ -61,6 +61,7 @@ val BuiltInBrandStickers: List<BrandStickerPreset> = listOf(
     BrandStickerPreset("sticker_salad", "轻食", FlowerSemanticTone.SALAD_WECHAT),
     BrandStickerPreset("sticker_sushi", "日料", FlowerSemanticTone.DINING),
     BrandStickerPreset("sticker_dumpling", "饺子", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_flatbread", "饼", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_pizza", "披萨", FlowerSemanticTone.SHOPPING_AMBER),
     BrandStickerPreset("sticker_mcd", "麦当劳", FlowerSemanticTone.FITNESS_BANK),
     BrandStickerPreset("sticker_kfc", "肯德基", FlowerSemanticTone.FITNESS_BANK),
@@ -1005,6 +1006,28 @@ fun CentloreBrandStickerArt(
                 // 右下酱醋小碟
                 drawCircle(Color(0xFFE2E8F0), 4.4f * u, Offset(23.4f * u, 24.4f * u))
                 drawCircle(Color(0xFF451A03), 3.0f * u, Offset(23.4f * u, 24.4f * u))
+            }
+
+            // 饼：金黄酥脆葱油饼 / 煎饼（焦香饼边 + 切块纹路 + 翠绿葱花）
+            "sticker_flatbread" -> {
+                // 焦香外圈饼底
+                drawCircle(Color(0xFFB45309), 12.2f * u, Offset(16.0f * u, 16.0f * u))
+                // 酥脆金黄饼面
+                drawCircle(Color(0xFFF59E0B), 10.6f * u, Offset(16.0f * u, 16.0f * u))
+                drawCircle(Color(0xFFFCD34D), 8.2f * u, Offset(15.6f * u, 15.6f * u))
+                // 烙烤焦糖纹与切分十字线
+                drawLine(Color(0xFF92400E), Offset(7.2f * u, 16.0f * u), Offset(24.8f * u, 16.0f * u), 1.1f * u, StrokeCap.Round)
+                drawLine(Color(0xFF92400E), Offset(16.0f * u, 7.2f * u), Offset(16.0f * u, 24.8f * u), 1.1f * u, StrokeCap.Round)
+                // 烤焦斑点
+                drawCircle(Color(0xFF9A3412), 1.6f * u, Offset(11.6f * u, 11.4f * u))
+                drawCircle(Color(0xFF9A3412), 1.5f * u, Offset(20.6f * u, 19.8f * u))
+                drawCircle(Color(0xFFB45309), 1.3f * u, Offset(19.8f * u, 11.2f * u))
+                // 翠绿葱花与白芝麻点缀
+                drawCircle(Color(0xFF16A34A), 1.4f * u, Offset(12.2f * u, 20.2f * u))
+                drawCircle(Color(0xFF15803D), 1.2f * u, Offset(18.6f * u, 13.4f * u))
+                drawCircle(Color(0xFF22C55E), 1.1f * u, Offset(13.8f * u, 13.8f * u))
+                drawCircle(Color(0xFFFFFBEB), 0.8f * u, Offset(18.0f * u, 21.4f * u))
+                drawCircle(Color(0xFFFFFBEB), 0.8f * u, Offset(10.6f * u, 18.2f * u))
             }
 
             // 披萨：金黄芝士意式腊肠三角披萨片
