@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 
 enum class LedgerFilter(@StringRes val labelRes: Int, val targetKind: TransactionKind?) {
     ALL(R.string.tx_kind_all, null),
@@ -35,24 +38,39 @@ data class LedgerUiState(
     val activeYear: Int = LocalDate.now().year,
     val activeMonth: Int = LocalDate.now().monthValue,
     val selectedDay: Int? = null,
+    val minYearMonth: YearMonth = YearMonth.now(),
+    val maxSelectableYearMonth: YearMonth = YearMonth.now(),
     val selectedFilter: LedgerFilter = LedgerFilter.ALL,
     val searchQuery: String = "",
     val monthlyExpenseCents: Long = 0L,
     val monthlyIncomeCents: Long = 0L,
     val monthlyTxCount: Int = 0,
-    val dailyExpenseMap: Map<Int, Long> = emptyMap(),
-    val dailyIncomeMap: Map<Int, Long> = emptyMap(),
+    val dailyActivityByMonth: Map<YearMonth, Map<Int, Long>> = emptyMap(),
     val dayGroups: List<LedgerDayGroupUi> = emptyList(),
 )
 
 private val MONTH_DAY_REGEX = Regex("(\\d{1,2})月(\\d{1,2})日")
+
+internal fun resolveTransactionLocalDate(tx: Transaction): LocalDate {
+    if (tx.timestampEpochMs > 0L) {
+        return runCatching {
+            Instant.ofEpochMilli(tx.timestampEpochMs).atZone(ZoneId.systemDefault()).toLocalDate()
+        }.getOrElse { LocalDate.now() }
+    }
+    val today = LocalDate.now()
+    val match = MONTH_DAY_REGEX.find(tx.dateGroupLabel)
+    val m = match?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(1, 12) ?: today.monthValue
+    val maxDay = YearMonth.of(today.year, m).lengthOfMonth()
+    val d = match?.groupValues?.get(2)?.toIntOrNull()?.coerceIn(1, maxDay) ?: today.dayOfMonth
+    return LocalDate.of(today.year, m, d)
+}
 
 class LedgerViewModel(
     private val repository: LedgerRepository = LedgerRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(LedgerFilter.ALL)
-    private val activeYearMonth = MutableStateFlow(LocalDate.now().let { it.year to it.monthValue })
+    private val activeYearMonth = MutableStateFlow(YearMonth.now())
     private val selectedDay = MutableStateFlow<Int?>(null)
     private val searchQuery = MutableStateFlow("")
 
@@ -66,32 +84,40 @@ class LedgerViewModel(
         activeYearMonth,
         selectedDay,
         searchQuery,
-    ) { snap, currentFilter, (year, month), pickedDay, query ->
-        val today = LocalDate.now()
+    ) { snap, currentFilter, rawYm, pickedDay, query ->
+        val currentYm = YearMonth.now()
         val parsedList = snap.transactions.map { tx ->
-            val match = MONTH_DAY_REGEX.find(tx.dateGroupLabel)
-            val txMonth = match?.groupValues?.get(1)?.toIntOrNull()
-                ?: today.monthValue
-            val txDay = match?.groupValues?.get(2)?.toIntOrNull()
-                ?: today.dayOfMonth
-            Triple(tx, txMonth, txDay)
+            val date = resolveTransactionLocalDate(tx)
+            tx to date
         }
 
-        // 当月每日热力图聚合数据（供日历深浅色块使用）
-        val monthItems = parsedList.filter { (_, m, _) -> m == month }
-        val dailyExpense = mutableMapOf<Int, Long>()
-        val dailyIncome = mutableMapOf<Int, Long>()
-        monthItems.forEach { (tx, _, d) ->
-            when (tx.kind) {
-                TransactionKind.EXPENSE -> dailyExpense[d] = (dailyExpense[d] ?: 0L) + tx.amountCents
-                TransactionKind.INCOME -> dailyIncome[d] = (dailyIncome[d] ?: 0L) + tx.amountCents
-                TransactionKind.TRANSFER -> Unit
-            }
+        // 有记录时最旧只能到最旧记录所在月；无记录时只能到当前月
+        val oldestYm = parsedList
+            .minOfOrNull { (_, d) -> YearMonth.of(d.year, d.monthValue) }
+            ?.let { if (it.isAfter(currentYm)) currentYm else it }
+            ?: currentYm
+
+        val effectiveYm = when {
+            rawYm.isBefore(oldestYm) -> oldestYm
+            rawYm.isAfter(currentYm) -> currentYm
+            else -> rawYm
+        }
+
+        // 汇总全部有记录月份的「支出+收入+转账」统一每日热力值，支持日历左右滑动即时渲染
+        val activityByMonth = mutableMapOf<YearMonth, MutableMap<Int, Long>>()
+        parsedList.forEach { (tx, d) ->
+            val ymKey = YearMonth.of(d.year, d.monthValue)
+            val dayMap = activityByMonth.getOrPut(ymKey) { mutableMapOf() }
+            dayMap[d.dayOfMonth] = (dayMap[d.dayOfMonth] ?: 0L) + tx.amountCents.coerceAtLeast(1L)
+        }
+
+        val monthItems = parsedList.filter { (_, d) ->
+            d.year == effectiveYm.year && d.monthValue == effectiveYm.monthValue
         }
 
         val trimmedQuery = query.trim()
-        val filtered = monthItems.filter { (tx, _, d) ->
-            val dayMatch = pickedDay == null || d == pickedDay
+        val filtered = monthItems.filter { (tx, d) ->
+            val dayMatch = pickedDay == null || d.dayOfMonth == pickedDay
             val kindMatch = currentFilter.targetKind == null || tx.kind == currentFilter.targetKind
             val queryMatch = trimmedQuery.isEmpty() ||
                 tx.title.contains(trimmedQuery, ignoreCase = true) ||
@@ -121,23 +147,24 @@ class LedgerViewModel(
         val scopedForSummary = if (pickedDay == null) {
             monthItems.map { it.first }
         } else {
-            monthItems.filter { (_, _, d) -> d == pickedDay }.map { it.first }
+            monthItems.filter { (_, d) -> d.dayOfMonth == pickedDay }.map { it.first }
         }
         val summaryExpense = scopedForSummary.filter { it.kind == TransactionKind.EXPENSE }.sumOf { it.amountCents }
         val summaryIncome = scopedForSummary.filter { it.kind == TransactionKind.INCOME }.sumOf { it.amountCents }
 
         LedgerUiState(
             avatarUri = snap.userProfile.avatarUri,
-            activeYear = year,
-            activeMonth = month,
+            activeYear = effectiveYm.year,
+            activeMonth = effectiveYm.monthValue,
             selectedDay = pickedDay,
+            minYearMonth = oldestYm,
+            maxSelectableYearMonth = currentYm,
             selectedFilter = currentFilter,
             searchQuery = query,
             monthlyExpenseCents = summaryExpense,
             monthlyIncomeCents = summaryIncome,
             monthlyTxCount = scopedForSummary.size,
-            dailyExpenseMap = dailyExpense,
-            dailyIncomeMap = dailyIncome,
+            dailyActivityByMonth = activityByMonth,
             dayGroups = dayGroups,
         )
     }.stateIn(
@@ -150,12 +177,11 @@ class LedgerViewModel(
         filter.value = LedgerFilter.entries.getOrElse(index) { LedgerFilter.ALL }
     }
 
-    fun onChangeYearMonth(year: Int, month: Int) {
-        activeYearMonth.value = year to month.coerceIn(1, 12)
-        selectedDay.value = null
-    }
-
-    fun onSelectDay(day: Int?) {
+    fun onSelectYearMonthAndDay(year: Int, month: Int, day: Int?) {
+        val state = uiState.value
+        val target = YearMonth.of(year, month.coerceIn(1, 12))
+        if (target.isBefore(state.minYearMonth) || target.isAfter(state.maxSelectableYearMonth)) return
+        activeYearMonth.value = target
         selectedDay.value = day
     }
 

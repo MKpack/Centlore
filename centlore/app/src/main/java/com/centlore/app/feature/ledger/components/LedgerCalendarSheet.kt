@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,12 +25,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -43,42 +43,52 @@ import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private enum class CalendarHeatMode { EXPENSE, INCOME }
-
-// M3 Expressive 热力深浅日期选择器：
-// - 用 5 阶深浅色度直观反映每天的消费（暖陶红）或收入（青瓷主题色）多少
-// - 支持切换「支出深浅 / 收入深浅」、按月翻页、单日筛选与一键回到整月视图
+// M3 Expressive 统一色度日历选择器：
+// - 支出与收入合并为单一主题色 5 阶深浅热力
+// - 支持 HorizontalPager 左右滑动翻月，最早止于最旧记账月（无记录止于本月），未来月份可继续右滑预览但不可点击
+// - 固定 6 行 × 7 列（42 格）等高网格 + 舒展间距，2 月与大月高度完全一致
+// - 清晰标注「今」日；无记账记录日期与未来日期不可点击
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LedgerDatePickerBottomSheet(
     year: Int,
     month: Int,
     selectedDay: Int?,
-    dailyExpenseCents: Map<Int, Long>,
-    dailyIncomeCents: Map<Int, Long>,
-    onChangeMonth: (year: Int, month: Int) -> Unit,
-    onSelectDay: (Int?) -> Unit,
+    minYearMonth: YearMonth,
+    maxSelectableYearMonth: YearMonth,
+    dailyActivityByMonth: Map<YearMonth, Map<Int, Long>>,
+    onSelectDate: (year: Int, month: Int, day: Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var heatMode by remember { mutableStateOf(CalendarHeatMode.EXPENSE) }
+    val coroutineScope = rememberCoroutineScope()
+    val today = remember { LocalDate.now() }
 
-    val activeAmounts = if (heatMode == CalendarHeatMode.EXPENSE) dailyExpenseCents else dailyIncomeCents
-    val maxDayCents = (activeAmounts.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
-    val heatBaseColor = if (heatMode == CalendarHeatMode.EXPENSE) {
-        Color(0xFFD65A3A)
-    } else {
-        cs.primary
+    val safeMinYm = remember(minYearMonth, maxSelectableYearMonth) {
+        if (minYearMonth.isAfter(maxSelectableYearMonth)) maxSelectableYearMonth else minYearMonth
     }
-
-    val ym = remember(year, month) { YearMonth.of(year, month.coerceIn(1, 12)) }
-    val firstDayOffset = (ym.atDay(1).dayOfWeek.value - 1).coerceIn(0, 6) // 周一=0 .. 周日=6
-    val totalDays = ym.lengthOfMonth()
-    val totalCells = ((firstDayOffset + totalDays + 6) / 7) * 7
+    // 允许向右滑入未来 24 个月预览，但不可点击选中
+    val maxBrowseYm = remember(maxSelectableYearMonth) { maxSelectableYearMonth.plusMonths(24) }
+    val pageCount = remember(safeMinYm, maxBrowseYm) {
+        (ChronoUnit.MONTHS.between(safeMinYm, maxBrowseYm).toInt().coerceAtLeast(0)) + 1
+    }
+    val initialYm = remember(year, month) { YearMonth.of(year, month.coerceIn(1, 12)) }
+    val initialPage = remember(safeMinYm, initialYm, pageCount) {
+        ChronoUnit.MONTHS.between(safeMinYm, initialYm).toInt().coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pageCount })
+    val displayedYm = safeMinYm.plusMonths(pagerState.currentPage.toLong())
+    val isDisplayedFutureMonth = displayedYm.isAfter(maxSelectableYearMonth)
+    val canGoPrev = pagerState.currentPage > 0
+    val canGoNext = pagerState.currentPage < pageCount - 1
+    val heatBaseColor = cs.primary
 
     val weekdayRes = listOf(
         R.string.ledger_calendar_weekday_mon,
@@ -106,7 +116,7 @@ fun LedgerDatePickerBottomSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp),
         ) {
-            // 标题 + 支出/收入热力切换
+            // 标题 + 查看整月按钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -122,47 +132,60 @@ fun LedgerDatePickerBottomSheet(
                     ),
                 )
 
-                Row(
+                val isViewingActiveFullMonth = !isDisplayedFutureMonth &&
+                    displayedYm.year == year &&
+                    displayedYm.monthValue == month &&
+                    selectedDay == null
+                Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(cs.surfaceContainerLow)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    listOf(
-                        CalendarHeatMode.EXPENSE to R.string.ledger_calendar_mode_expense,
-                        CalendarHeatMode.INCOME to R.string.ledger_calendar_mode_income,
-                    ).forEach { (mode, labelRes) ->
-                        val active = heatMode == mode
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(if (active) cs.surface else Color.Transparent)
-                                .clickable(
+                        .background(
+                            when {
+                                isDisplayedFutureMonth -> cs.surfaceContainerLow.copy(alpha = 0.55f)
+                                isViewingActiveFullMonth -> cs.primaryContainer
+                                else -> cs.surfaceContainerLow
+                            },
+                        )
+                        .then(
+                            if (!isDisplayedFutureMonth) {
+                                Modifier.clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
-                                    role = Role.Tab,
-                                    onClick = { heatMode = mode },
+                                    role = Role.Button,
+                                    onClick = {
+                                        onSelectDate(displayedYm.year, displayedYm.monthValue, null)
+                                        onDismiss()
+                                    },
                                 )
-                                .padding(horizontal = 11.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                style = TextStyle(
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) cs.onSurface else cs.onSurfaceVariant,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                    }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = if (isDisplayedFutureMonth) {
+                            stringResource(R.string.ledger_calendar_future_month_tag)
+                        } else {
+                            stringResource(R.string.ledger_calendar_view_full_month)
+                        },
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                isDisplayedFutureMonth -> cs.onSurfaceVariant.copy(alpha = 0.48f)
+                                isViewingActiveFullMonth -> cs.primary
+                                else -> cs.onSurfaceVariant
+                            },
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
                 }
             }
 
             Spacer(Modifier.height(14.dp))
 
-            // 月份翻页行 + 查看整月按钮
+            // 月份翻页行（同步驱动 HorizontalPager）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,13 +200,21 @@ fun LedgerDatePickerBottomSheet(
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(cs.surfaceContainerLow)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = {
-                                    val prev = ym.minusMonths(1)
-                                    onChangeMonth(prev.year, prev.monthValue)
+                            .alpha(if (canGoPrev) 1f else 0.35f)
+                            .then(
+                                if (canGoPrev) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    Modifier
                                 },
                             ),
                         contentAlignment = Alignment.Center,
@@ -192,7 +223,11 @@ fun LedgerDatePickerBottomSheet(
                     }
 
                     Text(
-                        text = stringResource(R.string.ledger_calendar_year_month_format, year, month),
+                        text = stringResource(
+                            R.string.ledger_calendar_year_month_format,
+                            displayedYm.year,
+                            displayedYm.monthValue,
+                        ),
                         style = TextStyle(
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -207,13 +242,21 @@ fun LedgerDatePickerBottomSheet(
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(cs.surfaceContainerLow)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = {
-                                    val next = ym.plusMonths(1)
-                                    onChangeMonth(next.year, next.monthValue)
+                            .alpha(if (canGoNext) 1f else 0.35f)
+                            .then(
+                                if (canGoNext) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    Modifier
                                 },
                             ),
                         contentAlignment = Alignment.Center,
@@ -230,31 +273,14 @@ fun LedgerDatePickerBottomSheet(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selectedDay == null) cs.primaryContainer else cs.surfaceContainerLow)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = {
-                                onSelectDay(null)
-                                onDismiss()
-                            },
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.ledger_calendar_view_full_month),
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selectedDay == null) cs.primary else cs.onSurfaceVariant,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.ledger_calendar_swipe_hint),
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
             }
 
             Spacer(Modifier.height(14.dp))
@@ -262,7 +288,7 @@ fun LedgerDatePickerBottomSheet(
             // 星期栏
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 weekdayRes.forEach { resId ->
                     Text(
@@ -279,96 +305,166 @@ fun LedgerDatePickerBottomSheet(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // 日历热力网格（深浅代表当天支出/收入多少）
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                (0 until totalCells).chunked(7).forEach { week ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        week.forEach { cellIdx ->
-                            val dayNum = cellIdx - firstDayOffset + 1
-                            if (dayNum !in 1..totalDays) {
-                                Spacer(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(0.95f),
-                                )
-                            } else {
-                                val amountCents = activeAmounts[dayNum] ?: 0L
-                                val ratio = if (amountCents > 0L) {
-                                    (amountCents.toFloat() / maxDayCents.toFloat()).coerceIn(0f, 1f)
-                                } else {
-                                    0f
-                                }
-                                val heatLevel = when {
-                                    amountCents <= 0L -> 0
-                                    ratio <= 0.25f -> 1
-                                    ratio <= 0.50f -> 2
-                                    ratio <= 0.78f -> 3
-                                    else -> 4
-                                }
-                                val bgColor = when (heatLevel) {
-                                    0 -> cs.surfaceContainerLow.copy(alpha = 0.55f)
-                                    1 -> heatBaseColor.copy(alpha = 0.16f)
-                                    2 -> heatBaseColor.copy(alpha = 0.34f)
-                                    3 -> heatBaseColor.copy(alpha = 0.58f)
-                                    else -> heatBaseColor.copy(alpha = 0.88f)
-                                }
-                                val textColor = if (heatLevel >= 3) Color.White else cs.onSurface
-                                val subColor = if (heatLevel >= 3) Color.White.copy(alpha = 0.86f) else cs.onSurfaceVariant
-                                val isSelected = selectedDay == dayNum
-                                val cellShape = RoundedCornerShape(13.dp)
+            // 支持左右滑动翻月的等高 6 行日历网格（2 月与大月高度完全一致，内部间距宽敞）
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth(),
+                pageSpacing = 14.dp,
+            ) { page ->
+                val pageYm = safeMinYm.plusMonths(page.toLong())
+                val isFutureMonth = pageYm.isAfter(maxSelectableYearMonth)
+                val firstDayOffset = (pageYm.atDay(1).dayOfWeek.value - 1).coerceIn(0, 6)
+                val totalDays = pageYm.lengthOfMonth()
+                val monthAmounts = dailyActivityByMonth[pageYm].orEmpty()
+                val maxDayCents = (monthAmounts.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
 
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(0.95f)
-                                        .clip(cellShape)
-                                        .background(bgColor)
-                                        .border(
-                                            width = if (isSelected) 2.dp else 0.dp,
-                                            color = if (isSelected) cs.onSurface else Color.Transparent,
-                                            shape = cellShape,
-                                        )
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            role = Role.Button,
-                                            onClick = {
-                                                onSelectDay(if (isSelected) null else dayNum)
-                                                onDismiss()
-                                            },
-                                        )
-                                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Text(
-                                        text = dayNum.toString(),
-                                        style = TextStyle(
-                                            fontSize = 13.sp,
-                                            fontWeight = if (heatLevel > 0 || isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = textColor,
-                                            fontFeatureSettings = TABULAR_NUMS,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // 严格固定 6 行 × 7 列（42 格），保证 28 天 2 月与 31 天月份高度完全相同
+                    for (row in 0 until 6) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            for (col in 0 until 7) {
+                                val cellIdx = row * 7 + col
+                                val dayNum = cellIdx - firstDayOffset + 1
+                                if (dayNum !in 1..totalDays) {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp),
                                     )
-                                    if (amountCents > 0L) {
-                                        Spacer(Modifier.height(2.dp))
+                                } else {
+                                    val cellDate = pageYm.atDay(dayNum)
+                                    val isToday = cellDate == today
+                                    val isFutureDay = isFutureMonth || cellDate.isAfter(today)
+                                    val amountCents = if (isFutureDay) 0L else (monthAmounts[dayNum] ?: 0L)
+                                    val hasRecord = amountCents > 0L
+                                    val canClick = hasRecord && !isFutureDay
+                                    val isSelected = !isFutureMonth &&
+                                        pageYm.year == year &&
+                                        pageYm.monthValue == month &&
+                                        selectedDay == dayNum
+
+                                    val ratio = if (hasRecord) {
+                                        (amountCents.toFloat() / maxDayCents.toFloat()).coerceIn(0f, 1f)
+                                    } else {
+                                        0f
+                                    }
+                                    val heatLevel = when {
+                                        !hasRecord -> 0
+                                        ratio <= 0.25f -> 1
+                                        ratio <= 0.50f -> 2
+                                        ratio <= 0.78f -> 3
+                                        else -> 4
+                                    }
+                                    val bgColor = when {
+                                        isFutureDay -> cs.surfaceContainerLow.copy(alpha = 0.28f)
+                                        heatLevel == 0 && isToday -> cs.primaryContainer.copy(alpha = 0.45f)
+                                        heatLevel == 0 -> cs.surfaceContainerLow.copy(alpha = 0.52f)
+                                        heatLevel == 1 -> heatBaseColor.copy(alpha = 0.16f)
+                                        heatLevel == 2 -> heatBaseColor.copy(alpha = 0.34f)
+                                        heatLevel == 3 -> heatBaseColor.copy(alpha = 0.58f)
+                                        else -> heatBaseColor.copy(alpha = 0.88f)
+                                    }
+                                    val textColor = when {
+                                        heatLevel >= 3 -> Color.White
+                                        isToday -> cs.primary
+                                        !canClick -> cs.onSurfaceVariant.copy(alpha = 0.42f)
+                                        else -> cs.onSurface
+                                    }
+                                    val subColor = when {
+                                        heatLevel >= 3 -> Color.White.copy(alpha = 0.88f)
+                                        isToday && !hasRecord -> cs.primary
+                                        else -> cs.onSurfaceVariant
+                                    }
+                                    val cellShape = RoundedCornerShape(14.dp)
+
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .clip(cellShape)
+                                            .background(bgColor)
+                                            .border(
+                                                width = when {
+                                                    isSelected -> 2.dp
+                                                    isToday -> 1.5.dp
+                                                    else -> 0.dp
+                                                },
+                                                color = when {
+                                                    isSelected -> cs.onSurface
+                                                    isToday -> cs.primary
+                                                    else -> Color.Transparent
+                                                },
+                                                shape = cellShape,
+                                            )
+                                            .then(
+                                                if (canClick) {
+                                                    Modifier.clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        role = Role.Button,
+                                                        onClick = {
+                                                            onSelectDate(
+                                                                pageYm.year,
+                                                                pageYm.monthValue,
+                                                                if (isSelected) null else dayNum,
+                                                            )
+                                                            onDismiss()
+                                                        },
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                },
+                                            )
+                                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
                                         Text(
-                                            text = formatCompactHeatAmount(amountCents),
-                                            maxLines = 1,
+                                            text = dayNum.toString(),
                                             style = TextStyle(
-                                                fontSize = 8.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = subColor,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = if (heatLevel > 0 || isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                                                color = textColor,
                                                 fontFeatureSettings = TABULAR_NUMS,
                                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             ),
                                         )
+                                        Spacer(Modifier.height(2.dp))
+                                        when {
+                                            hasRecord -> {
+                                                Text(
+                                                    text = formatCompactHeatAmount(amountCents),
+                                                    maxLines = 1,
+                                                    style = TextStyle(
+                                                        fontSize = 8.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = subColor,
+                                                        fontFeatureSettings = TABULAR_NUMS,
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                    ),
+                                                )
+                                            }
+                                            isToday -> {
+                                                Text(
+                                                    text = stringResource(R.string.ledger_calendar_today_mark),
+                                                    maxLines = 1,
+                                                    style = TextStyle(
+                                                        fontSize = 8.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = subColor,
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                    ),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -379,7 +475,7 @@ fun LedgerDatePickerBottomSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // 5 阶深浅图例
+            // 统一单色 5 阶深浅图例
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,

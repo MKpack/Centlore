@@ -194,9 +194,9 @@ internal class RoomLedgerDataRepository(
             if (missingCategories.isNotEmpty()) {
                 categoryDao.upsertAll(missingCategories)
             }
-            // 原地无损升级既有预置一级大类的图标与名称（不触发 SQLite REPLACE 外键级联，也不覆盖用户对细项贴纸的编辑/删除状态）
+            // 原地无损升级既有预置一级大类与已泛化命名的餐饮细项（不触发 SQLite REPLACE 外键级联）
             seedCategories
-                .filter { it.parentId == null && it.id in existingCategoryIds }
+                .filter { (it.parentId == null || it.id == "cat_sub_noodle") && it.id in existingCategoryIds }
                 .forEach { preset ->
                     categoryDao.syncPresetLevel1Meta(
                         id = preset.id,
@@ -207,8 +207,8 @@ internal class RoomLedgerDataRepository(
                         sortOrder = preset.sortOrder,
                     )
                 }
-            // 归档移除非日常必需或与「生活事件」语义重叠的旧预置项（旅行/休闲/更多）
-            listOf("cat_other", "cat_travel", "cat_hobby").forEach { deprecatedId ->
+            // 归档移除非日常必需或已被麦当劳/肯德基细化的旧预置项
+            listOf("cat_other", "cat_travel", "cat_hobby", "cat_sub_burger").forEach { deprecatedId ->
                 if (deprecatedId in existingCategoryIds) {
                     categoryDao.setArchived(deprecatedId, archived = true)
                 }

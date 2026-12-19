@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
-import com.centlore.app.core.designsystem.component.BatchCheckBoxIcon
 import com.centlore.app.core.designsystem.component.CalendarMiniIcon
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -95,10 +94,10 @@ fun LedgerRoute(
             year = uiState.activeYear,
             month = uiState.activeMonth,
             selectedDay = uiState.selectedDay,
-            dailyExpenseCents = uiState.dailyExpenseMap,
-            dailyIncomeCents = uiState.dailyIncomeMap,
-            onChangeMonth = viewModel::onChangeYearMonth,
-            onSelectDay = viewModel::onSelectDay,
+            minYearMonth = uiState.minYearMonth,
+            maxSelectableYearMonth = uiState.maxSelectableYearMonth,
+            dailyActivityByMonth = uiState.dailyActivityByMonth,
+            onSelectDate = viewModel::onSelectYearMonthAndDay,
             onDismiss = { showCalendarSheet = false },
         )
     }
@@ -199,12 +198,6 @@ fun LedgerScreen(
                             contentDescription = stringResource(R.string.ledger_search_desc),
                         ) {
                             SearchGlassIcon(tint = cs.onSurface, size = 18.dp)
-                        }
-                        CircleIconButton(
-                            onClick = { /* 批量归集预留 */ },
-                            contentDescription = stringResource(R.string.ledger_batch_desc),
-                        ) {
-                            BatchCheckBoxIcon(tint = cs.onSurface, size = 18.dp)
                         }
                         if (showTopAvatar) {
                             CentloreUserAvatar(

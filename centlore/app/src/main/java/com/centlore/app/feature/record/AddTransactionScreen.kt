@@ -339,7 +339,7 @@ fun AddTransactionScreen(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val kindLabelRes = when (uiState.kind) {
@@ -389,24 +389,6 @@ fun AddTransactionScreen(
                                     )
                                 }
                             }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(cs.surface.copy(alpha = 0.65f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.record_today_time_format, uiState.timeText),
-                                style = TextStyle(
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = cs.onPrimaryContainer.copy(alpha = 0.8f),
-                                    fontFeatureSettings = TABULAR_NUMS,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
                         }
                     }
 
@@ -513,53 +495,7 @@ fun AddTransactionScreen(
                     }
                 }
 
-                // 2.2 高频快捷模板
-                if (uiState.kind == TransactionKind.EXPENSE) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val quickPills = listOf(
-                            Triple(stringResource(R.string.record_quick_subway_label), "4.00", setOf("通勤", "交通") to stringResource(R.string.record_quick_subway_note)),
-                            Triple(stringResource(R.string.record_quick_coffee_label), "15.00", setOf("饮品", "餐饮") to stringResource(R.string.record_quick_coffee_note)),
-                            Triple(stringResource(R.string.record_quick_lunch_label), "18.00", setOf("餐饮") to stringResource(R.string.record_quick_lunch_note)),
-                        )
-                        quickPills.forEach { (pillText, amt, catAndNote) ->
-                            val (catNames, remark) = catAndNote
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(cs.surfaceContainerLow)
-                                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.7f), CircleShape)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = {
-                                            focusManager.clearFocus()
-                                            onApplyQuickTemplate(amt, catNames, remark)
-                                        },
-                                    )
-                                    .padding(horizontal = 13.dp, vertical = 7.dp),
-                            ) {
-                                Text(
-                                    text = pillText,
-                                    style = TextStyle(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = cs.onSurface,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 2.3 一级分类网格 + 按需滑出的「二级细项 / 品牌贴纸」行（纯选不增，分类管理统一收口于「我与账户 → 分类管理」）
+                // 2.2 一级分类网格 + 按需滑出的「二级细项 / 品牌贴纸」行（纯选不增，分类管理统一收口于「我与账户 → 分类管理」）
                 if (uiState.kind != TransactionKind.TRANSFER) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(

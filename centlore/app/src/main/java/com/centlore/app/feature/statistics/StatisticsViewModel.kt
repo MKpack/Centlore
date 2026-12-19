@@ -9,12 +9,12 @@ import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.feature.ledger.resolveTransactionLocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -39,6 +39,8 @@ data class MonthlyBarPoint(
     val label: String,
     val heightFraction: Float,
     val isActive: Boolean,
+    val isCurrentPeriod: Boolean = false,
+    val isSelectable: Boolean = true,
 )
 
 data class SubItemAtlasEntry(
@@ -71,6 +73,10 @@ data class StatisticsUiState(
     val dimension: StatsDimensionTab = StatsDimensionTab.BY_CATEGORY,
     val activeYear: Int = YearMonth.now().year,
     val activeMonth: Int = YearMonth.now().monthValue,
+    val minYearMonth: YearMonth = YearMonth.now(),
+    val maxSelectableYearMonth: YearMonth = YearMonth.now(),
+    val canStepPrev: Boolean = false,
+    val canStepNext: Boolean = false,
     val deltaPercentText: String = "--",
     val totalCents: Long = 0L,
     val trendBars: List<MonthlyBarPoint> = emptyList(),
@@ -100,26 +106,46 @@ class StatisticsViewModel(
         } else {
             TransactionKind.INCOME
         }
-        val today = LocalDate.now()
+        val currentYm = YearMonth.now()
 
-        fun resolveMonth(tx: Transaction): Int {
-            return STATS_MONTH_REGEX.find(tx.dateGroupLabel)?.groupValues?.get(1)?.toIntOrNull()
-                ?: today.monthValue
+        val allDates = snap.transactions.map { tx -> tx to resolveTransactionLocalDate(tx) }
+        val minYm = allDates
+            .minOfOrNull { (_, d) -> YearMonth.of(d.year, d.monthValue) }
+            ?.let { if (it.isAfter(currentYm)) currentYm else it }
+            ?: currentYm
+
+        val effectiveYm = when {
+            ym.isBefore(minYm) -> minYm
+            ym.isAfter(currentYm) -> currentYm
+            else -> ym
         }
 
-        val allKindTxs = snap.transactions.filter { it.kind == targetTxKind }
+        val allKindWithDate = allDates.filter { (tx, _) -> tx.kind == targetTxKind }
         val scopedTxs = if (period == StatsPeriodTab.MONTH) {
-            allKindTxs.filter { resolveMonth(it) == ym.monthValue }
+            allKindWithDate
+                .filter { (_, d) -> d.year == effectiveYm.year && d.monthValue == effectiveYm.monthValue }
+                .map { it.first }
         } else {
-            allKindTxs
+            allKindWithDate
+                .filter { (_, d) -> d.year == effectiveYm.year }
+                .map { it.first }
         }
         val rawTotal = scopedTxs.sumOf { it.amountCents }
 
-        // 6 栏滚动窗口：始终以当前选中的月份/年份为主焦点，支持左右滑动或点击任意柱体自由切换
+        val monthsWithAnyRecord = allDates
+            .map { (_, d) -> YearMonth.of(d.year, d.monthValue) }
+            .toSet()
+        val yearsWithAnyRecord = allDates
+            .map { (_, d) -> d.year }
+            .toSet()
+
+        // 6 栏滚动窗口：最旧止于 minYm，最新仅可选到当前月/年，未来及无记录柱体置灰不可点击
         val bars = if (period == StatsPeriodTab.MONTH) {
-            val windowMonths = (-4..1).map { offset -> ym.plusMonths(offset.toLong()) }
+            val windowMonths = (-4..1).map { offset -> effectiveYm.plusMonths(offset.toLong()) }
             val totals = windowMonths.map { m ->
-                allKindTxs.filter { resolveMonth(it) == m.monthValue }.sumOf { it.amountCents }
+                allKindWithDate
+                    .filter { (_, d) -> d.year == m.year && d.monthValue == m.monthValue }
+                    .sumOf { it.first.amountCents }
             }
             val maxCents = totals.maxOrNull()?.coerceAtLeast(1L) ?: 1L
             windowMonths.mapIndexed { idx, m ->
@@ -129,19 +155,22 @@ class StatisticsViewModel(
                 } else {
                     0.10f
                 }
+                val isCurrent = m == currentYm
+                val isSelectable = !m.isBefore(minYm) && !m.isAfter(currentYm) && (m in monthsWithAnyRecord || isCurrent)
                 MonthlyBarPoint(
                     year = m.year,
                     monthOrYearValue = m.monthValue,
                     label = "${m.monthValue}月",
                     heightFraction = frac,
-                    isActive = m == ym,
+                    isActive = m == effectiveYm,
+                    isCurrentPeriod = isCurrent,
+                    isSelectable = isSelectable,
                 )
             }
         } else {
-            val years = ((ym.year - 4)..(ym.year + 1)).toList()
-            val curYear = today.year
+            val years = ((effectiveYm.year - 4)..(effectiveYm.year + 1)).toList()
             val yearTotals = years.map { y ->
-                if (y == curYear) allKindTxs.sumOf { it.amountCents } else 0L
+                allKindWithDate.filter { (_, d) -> d.year == y }.sumOf { it.first.amountCents }
             }
             val maxYearCents = yearTotals.maxOrNull()?.coerceAtLeast(1L) ?: 1L
             years.mapIndexed { idx, y ->
@@ -151,12 +180,16 @@ class StatisticsViewModel(
                 } else {
                     0.10f
                 }
+                val isCurrent = y == currentYm.year
+                val isSelectable = y in minYm.year..currentYm.year && (y in yearsWithAnyRecord || isCurrent)
                 MonthlyBarPoint(
                     year = y,
                     monthOrYearValue = y,
                     label = "${y % 100}年",
                     heightFraction = frac,
-                    isActive = y == ym.year,
+                    isActive = y == effectiveYm.year,
+                    isCurrentPeriod = isCurrent,
+                    isSelectable = isSelectable,
                 )
             }
         }
@@ -167,9 +200,10 @@ class StatisticsViewModel(
             buildEventSlices(scopedTxs, snap.resolvedEvents, rawTotal)
         }
 
-        val prevMonthTotal = allKindTxs
-            .filter { resolveMonth(it) == ym.minusMonths(1).monthValue }
-            .sumOf { it.amountCents }
+        val prevYm = effectiveYm.minusMonths(1)
+        val prevMonthTotal = allKindWithDate
+            .filter { (_, d) -> d.year == prevYm.year && d.monthValue == prevYm.monthValue }
+            .sumOf { it.first.amountCents }
         val deltaText = when {
             period == StatsPeriodTab.YEAR -> "--"
             prevMonthTotal > 0L && rawTotal > 0L -> {
@@ -181,13 +215,28 @@ class StatisticsViewModel(
             else -> "--"
         }
 
+        val canStepPrev = if (period == StatsPeriodTab.MONTH) {
+            effectiveYm.isAfter(minYm)
+        } else {
+            effectiveYm.year > minYm.year
+        }
+        val canStepNext = if (period == StatsPeriodTab.MONTH) {
+            effectiveYm.isBefore(currentYm)
+        } else {
+            effectiveYm.year < currentYm.year
+        }
+
         StatisticsUiState(
             avatarUri = snap.userProfile.avatarUri,
             period = period,
             kind = kind,
             dimension = dim,
-            activeYear = ym.year,
-            activeMonth = ym.monthValue,
+            activeYear = effectiveYm.year,
+            activeMonth = effectiveYm.monthValue,
+            minYearMonth = minYm,
+            maxSelectableYearMonth = currentYm,
+            canStepPrev = canStepPrev,
+            canStepNext = canStepNext,
             deltaPercentText = deltaText,
             totalCents = rawTotal,
             trendBars = bars,
@@ -332,19 +381,30 @@ class StatisticsViewModel(
     }
 
     fun onStepPeriod(delta: Int) {
-        val cur = activeYearMonth.value
-        activeYearMonth.value = if (periodTab.value == StatsPeriodTab.MONTH) {
+        val state = uiState.value
+        val cur = YearMonth.of(state.activeYear, state.activeMonth)
+        val candidate = if (periodTab.value == StatsPeriodTab.MONTH) {
             cur.plusMonths(delta.toLong())
         } else {
             cur.plusYears(delta.toLong())
         }
+        val clamped = when {
+            candidate.isBefore(state.minYearMonth) -> state.minYearMonth
+            candidate.isAfter(state.maxSelectableYearMonth) -> state.maxSelectableYearMonth
+            else -> candidate
+        }
+        activeYearMonth.value = clamped
     }
 
     fun onSelectBar(bar: MonthlyBarPoint) {
-        activeYearMonth.value = if (periodTab.value == StatsPeriodTab.MONTH) {
+        if (!bar.isSelectable) return
+        val state = uiState.value
+        val candidate = if (periodTab.value == StatsPeriodTab.MONTH) {
             YearMonth.of(bar.year, bar.monthOrYearValue.coerceIn(1, 12))
         } else {
-            YearMonth.of(bar.year, activeYearMonth.value.monthValue)
+            YearMonth.of(bar.year, state.activeMonth.coerceIn(1, 12))
         }
+        if (candidate.isBefore(state.minYearMonth) || candidate.isAfter(state.maxSelectableYearMonth)) return
+        activeYearMonth.value = candidate
     }
 }

@@ -152,6 +152,7 @@ data class Transaction(
     val eventId: String = "ev_default",
     val eventBadgeLabel: String? = null,
     val amountCents: Long,
+    val timestampEpochMs: Long = System.currentTimeMillis(),
     val timeOrDateLabel: String,
     val dateGroupLabel: String = "",
     val isToday: Boolean = false,

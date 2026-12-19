@@ -409,6 +409,7 @@ fun LabeledExpressiveInputField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     showClearButton: Boolean = false,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
     onDone: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -485,7 +486,10 @@ fun LabeledExpressiveInputField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 cursorBrush = SolidColor(cs.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = keyboardType,
+                    imeAction = ImeAction.Done,
+                ),
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
                 textStyle = TextStyle(
                     fontSize = 18.sp,

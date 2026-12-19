@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.QuickTemplateItem
 
 // 05d_记账入口_长按模板（M3E FloatingActionButtonMenu + Cookie8Sided 形变关闭钮 × + 3 模板一键入账）
@@ -136,8 +137,13 @@ fun QuickRecordFabMenuOverlay(
                         }
                     }
 
+                    val amountStr = if (tpl.amountCents % 100L == 0L) {
+                        "${tpl.amountCents / 100L}"
+                    } else {
+                        formatCentsGrouped(tpl.amountCents)
+                    }
                     Text(
-                        text = "- ¥ ${tpl.amountCents / 100}",
+                        text = "- ¥ $amountStr",
                         style = TextStyle(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Black,

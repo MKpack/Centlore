@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -261,7 +262,7 @@ fun StatisticsScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(30.dp))
                         .background(cs.surfaceContainerLow)
-                        .pointerInput(uiState.period) {
+                        .pointerInput(uiState.period, uiState.canStepPrev, uiState.canStepNext) {
                             detectHorizontalDragGestures(
                                 onDragStart = { accumulatedDragX = 0f },
                                 onHorizontalDrag = { change, dragAmount ->
@@ -271,11 +272,11 @@ fun StatisticsScreen(
                                 onDragEnd = {
                                     val thresholdPx = 56.dp.toPx()
                                     when {
-                                        accumulatedDragX <= -thresholdPx -> {
+                                        accumulatedDragX <= -thresholdPx && uiState.canStepNext -> {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onStepPeriod(1)
                                         }
-                                        accumulatedDragX >= thresholdPx -> {
+                                        accumulatedDragX >= thresholdPx && uiState.canStepPrev -> {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onStepPeriod(-1)
                                         }
@@ -316,11 +317,18 @@ fun StatisticsScreen(
                                 text = "‹",
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = { onStepPeriod(-1) },
+                                    .alpha(if (uiState.canStepPrev) 1f else 0.30f)
+                                    .then(
+                                        if (uiState.canStepPrev) {
+                                            Modifier.clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClick = { onStepPeriod(-1) },
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
                                     )
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
@@ -339,11 +347,18 @@ fun StatisticsScreen(
                                 text = "›",
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = { onStepPeriod(1) },
+                                    .alpha(if (uiState.canStepNext) 1f else 0.30f)
+                                    .then(
+                                        if (uiState.canStepNext) {
+                                            Modifier.clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClick = { onStepPeriod(1) },
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
                                     )
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
@@ -412,10 +427,17 @@ fun StatisticsScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { onSelectBar(bar) },
+                                    .alpha(if (bar.isSelectable || bar.isActive) 1f else 0.42f)
+                                    .then(
+                                        if (bar.isSelectable) {
+                                            Modifier.clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = { onSelectBar(bar) },
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
                                     ),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Bottom,
@@ -434,15 +456,22 @@ fun StatisticsScreen(
                                             .background(if (bar.isActive) cs.primary else cs.surfaceContainerHigh),
                                     )
                                 }
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = bar.label,
                                     style = TextStyle(
                                         fontSize = 11.5.sp,
-                                        fontWeight = if (bar.isActive) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (bar.isActive) cs.primary else cs.onSurfaceVariant,
+                                        fontWeight = if (bar.isActive || bar.isCurrentPeriod) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (bar.isActive || bar.isCurrentPeriod) cs.primary else cs.onSurfaceVariant,
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 3.dp)
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(if (bar.isCurrentPeriod) cs.primary else Color.Transparent),
                                 )
                             }
                         }

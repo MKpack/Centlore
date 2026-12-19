@@ -167,6 +167,46 @@ object LedgerRepository {
         }
     }
 
+    fun addQuickTemplate(
+        title: String,
+        amountCents: Long,
+        categoryName: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        accountName: String,
+    ) {
+        val cleanTitle = title.trim().take(12)
+        if (cleanTitle.isEmpty() || amountCents <= 0L) return
+        val newItem = QuickTemplateItem(
+            id = "tpl_${System.currentTimeMillis()}",
+            title = cleanTitle,
+            subtitle = if (accountName.isNotBlank()) "$categoryName · $accountName" else categoryName,
+            categoryName = categoryName,
+            accountName = accountName,
+            amountCents = amountCents,
+            glyph = glyph,
+            tone = tone,
+        )
+        val updated = (_snapshot.value.quickTemplates + newItem).take(8)
+        _snapshot.update { it.copy(quickTemplates = updated) }
+        persistQuickTemplates(updated)
+    }
+
+    fun deleteQuickTemplate(templateId: String) {
+        val updated = _snapshot.value.quickTemplates.filterNot { it.id == templateId }
+        _snapshot.update { it.copy(quickTemplates = updated) }
+        persistQuickTemplates(updated)
+    }
+
+    private fun persistQuickTemplates(list: List<QuickTemplateItem>) {
+        val serialized = serializeQuickTemplates(list)
+        container?.let { c ->
+            ioScope.launch {
+                c.userPreferencesRepository.updateQuickTemplatesSerialized(serialized)
+            }
+        }
+    }
+
     fun completeOnboarding(defaultEventName: String? = null) {
         val trimmedEvent = defaultEventName?.trim()?.take(16)
         if (!trimmedEvent.isNullOrEmpty()) {
@@ -764,6 +804,7 @@ object LedgerRepository {
                 eventId = tx.eventId,
                 eventBadgeLabel = if (tx.eventId !in defaultEventIds) eventNameById[tx.eventId] else null,
                 amountCents = tx.amountCents,
+                timestampEpochMs = tx.timestampEpochMs,
                 timeOrDateLabel = tx.timeOrDateLabel,
                 dateGroupLabel = tx.dateGroupLabel,
                 isToday = tx.isToday,
@@ -853,6 +894,7 @@ object LedgerRepository {
             accounts = uiAccounts,
             events = uiEvents,
             transactions = uiTransactions,
+            quickTemplates = parseQuickTemplates(profile.quickTemplatesSerialized),
             memoryStories = emptyList(),
         )
     }
@@ -875,6 +917,54 @@ object LedgerRepository {
         }
         return if (isNeg && absCents > 0L) "-$body" else body
     }
+}
+
+private const val QUICK_TEMPLATES_EMPTY_SENTINEL = "__EMPTY__"
+
+private fun serializeQuickTemplates(items: List<QuickTemplateItem>): String {
+    if (items.isEmpty()) return QUICK_TEMPLATES_EMPTY_SENTINEL
+    return items.joinToString("\n") { item ->
+        listOf(
+            item.id,
+            item.title.replace("|", " ").replace("\n", " "),
+            item.amountCents.toString(),
+            item.categoryName.replace("|", " "),
+            item.glyph.name,
+            item.tone.name,
+            item.accountName.replace("|", " "),
+        ).joinToString("|")
+    }
+}
+
+private fun parseQuickTemplates(raw: String): List<QuickTemplateItem> {
+    if (raw.isBlank()) return defaultQuickTemplates()
+    if (raw == QUICK_TEMPLATES_EMPTY_SENTINEL) return emptyList()
+    val parsed = raw.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .mapNotNull { line ->
+            val parts = line.split("|")
+            if (parts.size < 6) return@mapNotNull null
+            val id = parts[0].ifBlank { return@mapNotNull null }
+            val title = parts[1].ifBlank { return@mapNotNull null }
+            val cents = parts[2].toLongOrNull()?.takeIf { it > 0L } ?: return@mapNotNull null
+            val catName = parts[3].ifBlank { "餐饮" }
+            val glyph = runCatching { GlyphKind.valueOf(parts[4]) }.getOrDefault(GlyphKind.DINING_BOWL)
+            val tone = runCatching { FlowerSemanticTone.valueOf(parts[5]) }.getOrDefault(FlowerSemanticTone.DINING)
+            val accName = parts.getOrNull(6).orEmpty()
+            QuickTemplateItem(
+                id = id,
+                title = title,
+                subtitle = if (accName.isNotBlank()) "$catName · $accName" else catName,
+                categoryName = catName,
+                accountName = accName,
+                amountCents = cents,
+                glyph = glyph,
+                tone = tone,
+            )
+        }
+        .toList()
+    return parsed
 }
 
 private fun defaultQuickTemplates(): List<QuickTemplateItem> = listOf(
@@ -928,10 +1018,21 @@ private fun defaultPreviewCategories(): List<CategoryRecord> = listOf(
     CategoryRecord("cat_sub_heytea", "喜茶", DomainTransactionKind.EXPENSE, "餐饮美食", "DRINK_CUP", "SALAD_WECHAT", true, 103, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_heytea"),
     CategoryRecord("cat_sub_starbucks", "星巴克", DomainTransactionKind.EXPENSE, "餐饮美食", "DRINK_CUP", "PRIMARY_CONTAINER", true, 104, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_starbucks"),
     CategoryRecord("cat_sub_cola", "可乐汽水", DomainTransactionKind.EXPENSE, "餐饮美食", "DRINK_CUP", "FITNESS_BANK", true, 105, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cola"),
-    CategoryRecord("cat_sub_noodle", "牛肉面", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "DINING", true, 110, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_noodle"),
-    CategoryRecord("cat_sub_hotpot", "火锅", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "FITNESS_BANK", true, 111, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_hotpot"),
-    CategoryRecord("cat_sub_burger", "汉堡快餐", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "SHOPPING_AMBER", true, 112, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_burger"),
-    CategoryRecord("cat_sub_salad", "轻食沙拉", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "SALAD_WECHAT", true, 113, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_salad"),
+    CategoryRecord("cat_sub_breakfast", "早餐", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "SHOPPING_AMBER", true, 108, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_breakfast"),
+    CategoryRecord("cat_sub_bento", "盖饭/便当", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "DINING", true, 109, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_bento"),
+    CategoryRecord("cat_sub_canteen", "食堂", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "TRANSIT", true, 110, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_canteen"),
+    CategoryRecord("cat_sub_noodle", "粉面", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "DINING", true, 111, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_noodle"),
+    CategoryRecord("cat_sub_hotpot", "火锅", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "FITNESS_BANK", true, 112, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_hotpot"),
+    CategoryRecord("cat_sub_bbq", "烧烤", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "DINING", true, 113, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_bbq"),
+    CategoryRecord("cat_sub_malatang", "麻辣烫", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "FITNESS_BANK", true, 114, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_malatang"),
+    CategoryRecord("cat_sub_stirfry", "炒菜/下馆子", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "SHOPPING_AMBER", true, 115, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_stirfry"),
+    CategoryRecord("cat_sub_salad", "轻食沙拉", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "SALAD_WECHAT", true, 116, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_salad"),
+    CategoryRecord("cat_sub_sushi", "日料/寿司", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "DINING", true, 117, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_sushi"),
+    CategoryRecord("cat_sub_mcd", "麦当劳", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "FITNESS_BANK", true, 118, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_mcd"),
+    CategoryRecord("cat_sub_kfc", "肯德基", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "FITNESS_BANK", true, 119, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_kfc"),
+    CategoryRecord("cat_sub_haidilao", "海底捞", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "FITNESS_BANK", true, 120, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_haidilao"),
+    CategoryRecord("cat_sub_dumpling", "饺子/馄饨", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "PRIMARY_CONTAINER", true, 121, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_dumpling"),
+    CategoryRecord("cat_sub_pizza", "披萨", DomainTransactionKind.EXPENSE, "餐饮美食", "DINING_BOWL", "SHOPPING_AMBER", true, 122, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_pizza"),
     CategoryRecord("cat_sub_fruit", "鲜果切盘", DomainTransactionKind.EXPENSE, "餐饮美食", "FRUIT_SNACK", "SALAD_WECHAT", true, 116, parentId = "cat_snack", stickerKind = "BRAND_STICKER", stickerValue = "sticker_fruit_bowl"),
     CategoryRecord("cat_sub_bakery", "烘焙甜点", DomainTransactionKind.EXPENSE, "餐饮美食", "FRUIT_SNACK", "SHOPPING_AMBER", true, 117, parentId = "cat_snack", stickerKind = "BRAND_STICKER", stickerValue = "sticker_bakery"),
     CategoryRecord("cat_sub_subway", "地铁", DomainTransactionKind.EXPENSE, "交通出行", "TRANSIT", "TRANSIT", true, 120, parentId = "cat_transit", stickerKind = "BRAND_STICKER", stickerValue = "sticker_subway"),

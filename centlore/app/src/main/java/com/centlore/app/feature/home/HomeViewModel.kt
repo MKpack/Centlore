@@ -3,6 +3,7 @@ package com.centlore.app.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
@@ -10,6 +11,7 @@ import com.centlore.app.core.model.MemoryStoryItem
 import com.centlore.app.core.model.QuickTemplateItem
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.domain.model.CategoryRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +47,8 @@ data class HomeUiState(
     val dailyPhotoStories: List<MemoryStoryItem> = emptyList(),
     val recentEvents: List<HomeEventCardModel> = emptyList(),
     val quickTemplates: List<QuickTemplateItem> = emptyList(),
+    val categories: List<CategoryRecord> = emptyList(),
+    val accounts: List<Account> = emptyList(),
 )
 
 class HomeViewModel(
@@ -56,9 +60,10 @@ class HomeViewModel(
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.snapshot,
+        repository.categories,
         selectedScopeEventId,
         isAmountMasked,
-    ) { snap, scopeEventId, masked ->
+    ) { snap, cats, scopeEventId, masked ->
         val events = snap.resolvedEvents
         val normalizedScopeId = scopeEventId?.takeIf { it != "ev_default" }
         val activeEv = normalizedScopeId?.let { id -> events.firstOrNull { it.id == id } }
@@ -92,6 +97,8 @@ class HomeViewModel(
                     )
                 },
             quickTemplates = snap.quickTemplates,
+            categories = cats,
+            accounts = snap.accounts,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -110,6 +117,28 @@ class HomeViewModel(
     fun createEventAndSelect(name: String) {
         val id = repository.createEvent(name)
         selectedScopeEventId.value = id
+    }
+
+    fun addQuickTemplate(
+        title: String,
+        amountCents: Long,
+        categoryName: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        accountName: String,
+    ) {
+        repository.addQuickTemplate(
+            title = title,
+            amountCents = amountCents,
+            categoryName = categoryName,
+            glyph = glyph,
+            tone = tone,
+            accountName = accountName,
+        )
+    }
+
+    fun deleteQuickTemplate(templateId: String) {
+        repository.deleteQuickTemplate(templateId)
     }
 
     fun recordQuickTemplate(template: QuickTemplateItem) {

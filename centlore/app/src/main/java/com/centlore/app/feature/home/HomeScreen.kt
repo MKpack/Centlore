@@ -38,36 +38,47 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
+import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
-import com.centlore.app.core.designsystem.component.CalendarMiniIcon
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
+import com.centlore.app.core.designsystem.component.FlowerDiscIcon
+import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
-import com.centlore.app.core.designsystem.component.MonthMicroBadge
 import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
 import com.centlore.app.core.designsystem.component.TransactionRowItem
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.dialog.SelectEventBottomSheet
+import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.feature.home.components.HomeRecentEventsGrid
+import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
+import com.centlore.domain.model.TransactionAttachmentRecord
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 // 05_首页 & 05b_首页_深色 & 05c_首页_事件视角 & 05d_长按模板菜单（严格对齐 2026-12-12 15:52 定稿）：
 // - 默认常驻事件视角：我的日常 ⌄ + 11月徽章 + 隐私小眼睛 + 日期波浪进度条（第 18 / 30 天）+ 今日记录 + 最近事件
@@ -90,6 +101,7 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsState()
     var showEventSelector by remember { mutableStateOf(false) }
     var showQuickMenu by remember { mutableStateOf(initialShowQuickMenu) }
+    var showQuickTemplateSettings by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(initialEventScopeId) {
         if (initialEventScopeId != null) {
@@ -112,6 +124,7 @@ fun HomeRoute(
         onAddTransactionClick = { onAddTransactionClick(uiState.selectedScopeEventId) },
         onOpenQuickMenu = { showQuickMenu = true },
         onDismissQuickMenu = { showQuickMenu = false },
+        onOpenQuickTemplateSettings = { showQuickTemplateSettings = true },
         onSelectQuickTemplate = { tpl ->
             viewModel.recordQuickTemplate(tpl)
             showQuickMenu = false
@@ -120,6 +133,19 @@ fun HomeRoute(
         onTransactionClick = onTransactionClick,
         onAvatarClick = onAvatarClick,
     )
+
+    if (showQuickTemplateSettings) {
+        QuickTemplateSettingsSheet(
+            templates = uiState.quickTemplates,
+            categories = uiState.categories,
+            accounts = uiState.accounts,
+            onAddTemplate = { title, cents, catName, glyph, tone, accName ->
+                viewModel.addQuickTemplate(title, cents, catName, glyph, tone, accName)
+            },
+            onDeleteTemplate = viewModel::deleteQuickTemplate,
+            onDismiss = { showQuickTemplateSettings = false },
+        )
+    }
 
     if (showEventSelector) {
         SelectEventBottomSheet(
@@ -151,6 +177,7 @@ fun HomeScreen(
     onAddTransactionClick: () -> Unit,
     onOpenQuickMenu: () -> Unit,
     onDismissQuickMenu: () -> Unit,
+    onOpenQuickTemplateSettings: () -> Unit = {},
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
@@ -213,30 +240,52 @@ fun HomeScreen(
                         }
 
                         if (activeEvent == null) {
-                            val today = remember { java.time.LocalDate.now() }
+                            val today = remember { LocalDate.now() }
+                            val weekdayText = when (today.dayOfWeek) {
+                                DayOfWeek.MONDAY -> stringResource(R.string.weekday_mon)
+                                DayOfWeek.TUESDAY -> stringResource(R.string.weekday_tue)
+                                DayOfWeek.WEDNESDAY -> stringResource(R.string.weekday_wed)
+                                DayOfWeek.THURSDAY -> stringResource(R.string.weekday_thu)
+                                DayOfWeek.FRIDAY -> stringResource(R.string.weekday_fri)
+                                DayOfWeek.SATURDAY -> stringResource(R.string.weekday_sat)
+                                DayOfWeek.SUNDAY -> stringResource(R.string.weekday_sun)
+                            }
                             Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(cs.surfaceContainerLow)
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(top = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                CalendarMiniIcon(tint = cs.primary, size = 12.dp)
-                                Text(
-                                    text = stringResource(
-                                        R.string.home_today_date_badge_format,
-                                        today.monthValue,
-                                        today.dayOfMonth,
-                                    ),
-                                    style = TextStyle(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.onSurfaceVariant,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(14.dp)
+                                        .background(cs.outlineVariant.copy(alpha = 0.7f)),
                                 )
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.home_today_date_badge_format,
+                                            today.monthValue,
+                                            today.dayOfMonth,
+                                        ),
+                                        style = TextStyle(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onSurface.copy(alpha = 0.78f),
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Text(
+                                        text = weekdayText,
+                                        style = TextStyle(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = cs.primary.copy(alpha = 0.88f),
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -385,6 +434,129 @@ fun HomeScreen(
                         }
                     },
                 )
+
+                Spacer(Modifier.height(18.dp))
+
+                // 快捷记账预制区（同步驱动主页一键入账与长按 + 快捷菜单）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_quick_tpl_section_title),
+                        style = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.home_quick_tpl_manage_action),
+                        maxLines = 1,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onOpenQuickTemplateSettings,
+                        ),
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.primary,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                if (uiState.quickTemplates.isEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(cs.surfaceContainerLow)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onOpenQuickTemplateSettings,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_quick_tpl_empty_hint),
+                            style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
+                        )
+                        Text(
+                            text = stringResource(R.string.home_quick_tpl_add_inline),
+                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        uiState.quickTemplates.forEach { tpl ->
+                            val amtText = if (tpl.amountCents % 100L == 0L) {
+                                "¥${tpl.amountCents / 100L}"
+                            } else {
+                                "¥${formatCentsGrouped(tpl.amountCents)}"
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(cs.surfaceContainerLow)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { onSelectQuickTemplate(tpl) },
+                                    )
+                                    .padding(start = 8.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                FlowerDiscIcon(
+                                    glyph = tpl.glyph,
+                                    tone = tpl.tone,
+                                    size = 28.dp,
+                                    iconSize = 13.dp,
+                                )
+                                Text(
+                                    text = tpl.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onSurface,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                Text(
+                                    text = amtText,
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = cs.primary,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(20.dp))
 
@@ -788,61 +960,69 @@ private fun HomeEventScopeContent(
 
     Spacer(Modifier.height(10.dp))
 
-    val photoLabels = if (event.id == "ev_nanjing") {
-        listOf(
-            Triple(stringResource(R.string.home_sample_photo_xuanwu), Color(0xFF2D656D), Color(0xFF9EB5AD)),
-            Triple(stringResource(R.string.home_sample_photo_wutong), Color(0xFF5C7564), Color(0xFFB1C4B1)),
-            Triple(stringResource(R.string.home_sample_photo_qinhuai), Color(0xFF8C624A), Color(0xFFD9AE8E)),
-        )
-    } else {
-        listOf(
-            Triple(stringResource(R.string.home_sample_photo_erhai), Color(0xFF2D656D), Color(0xFF9EB5AD)),
-            Triple(stringResource(R.string.home_sample_photo_cangshan), Color(0xFF5C7564), Color(0xFFB1C4B1)),
-            Triple(stringResource(R.string.home_sample_photo_oldtown), Color(0xFF8C624A), Color(0xFFD9AE8E)),
-        )
+    val context = LocalContext.current
+    val eventAttachmentsFlow = remember(event.eventTransactions) {
+        val flows = event.eventTransactions.take(24).map { LedgerRepository.observeTransactionAttachments(it.id) }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        photoLabels.forEachIndexed { idx, (title, c1, c2) ->
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(92.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.linearGradient(listOf(c1, c2)))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onOpenEventPhotos,
-                    )
-                    .padding(10.dp),
-            ) {
-                if (idx == 1) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.36f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "▶",
-                            style = TextStyle(fontSize = 8.sp, color = Color.White),
-                        )
-                    }
-                }
-                Text(
-                    text = title,
-                    modifier = Modifier.align(Alignment.BottomStart),
-                    style = TextStyle(
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                    ),
+    val rawEventAttachments: List<TransactionAttachmentRecord> by eventAttachmentsFlow.collectAsState(initial = emptyList())
+    val existingEventMedia = remember(rawEventAttachments) {
+        rawEventAttachments.mapNotNull { att ->
+            val f = File(context.filesDir, att.relativePath)
+            if (f.exists()) att to f else null
+        }.take(6)
+    }
+
+    if (existingEventMedia.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(cs.surfaceContainerLow)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onOpenEventPhotos,
                 )
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.event_album_empty_hint),
+                style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            existingEventMedia.forEach { (att, file) ->
+                val isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name)
+                Box(
+                    modifier = Modifier
+                        .size(width = 112.dp, height = 92.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                if (att.transactionId.isNotBlank()) {
+                                    onTransactionClick(att.transactionId)
+                                } else {
+                                    onOpenEventPhotos()
+                                }
+                            },
+                        ),
+                ) {
+                    LocalMediaThumbnail(
+                        file = file,
+                        isVideo = isVideo,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

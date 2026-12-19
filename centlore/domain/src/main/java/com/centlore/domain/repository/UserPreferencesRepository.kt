@@ -14,5 +14,6 @@ interface UserPreferencesRepository {
     suspend fun updateCurrencyCode(code: String)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setHideAssetsByDefault(hidden: Boolean)
+    suspend fun updateQuickTemplatesSerialized(serialized: String)
     suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData)
 }

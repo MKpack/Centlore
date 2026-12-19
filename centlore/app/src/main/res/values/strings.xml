@@ -170,6 +170,25 @@
     <!-- 05 Home & 05d Quick Record Menu                           -->
     <!-- ========================================================= -->
     <string name="home_today_date_badge_format">%1$d月%2$d日</string>
+    <string name="weekday_mon">周一</string>
+    <string name="weekday_tue">周二</string>
+    <string name="weekday_wed">周三</string>
+    <string name="weekday_thu">周四</string>
+    <string name="weekday_fri">周五</string>
+    <string name="weekday_sat">周六</string>
+    <string name="weekday_sun">周日</string>
+    <string name="home_quick_tpl_section_title">快捷记账</string>
+    <string name="home_quick_tpl_manage_action">预设管理 ›</string>
+    <string name="home_quick_tpl_empty_hint">暂未设置快捷模板，长按 + 可一键入账</string>
+    <string name="home_quick_tpl_add_inline">+ 去设置</string>
+    <string name="home_quick_tpl_sheet_title">快捷记账预设</string>
+    <string name="home_quick_tpl_sheet_sub">设置常用支出模板，可在主页轻点或长按底部 + 一键入账</string>
+    <string name="home_quick_tpl_default_acc">默认账户</string>
+    <string name="home_quick_tpl_add_section">新增快捷模板</string>
+    <string name="home_quick_tpl_name_label">模板名称</string>
+    <string name="home_quick_tpl_name_hint">如：地铁、早咖</string>
+    <string name="home_quick_tpl_amount_label">金额 (元)</string>
+    <string name="home_quick_tpl_add_btn">添加到快捷模板</string>
     <string name="home_switch_scope_title">切换首页视角</string>
     <string name="home_monthly_expense">本月支出</string>
     <string name="home_monthly_income">本月收入</string>
@@ -213,6 +232,9 @@
     <string name="ledger_calendar_mode_expense">支出深浅</string>
     <string name="ledger_calendar_mode_income">收入深浅</string>
     <string name="ledger_calendar_view_full_month">查看整月</string>
+    <string name="ledger_calendar_future_month_tag">未来月份</string>
+    <string name="ledger_calendar_swipe_hint">左右滑动翻月</string>
+    <string name="ledger_calendar_today_mark">今</string>
     <string name="ledger_calendar_legend_low">少</string>
     <string name="ledger_calendar_legend_high">多</string>
     <string name="ledger_calendar_day_selected_format">%1$d月%2$d日</string>
@@ -284,11 +306,14 @@
 
     <string name="event_detail_title">事件详情</string>
     <string name="event_detail_duration">持续时长</string>
-    <string name="event_detail_photos">影像回忆</string>
-    <string name="event_detail_tab_memories">回忆</string>
+    <string name="event_detail_photos">相册影像</string>
+    <string name="event_detail_tab_memories">相册</string>
     <string name="event_detail_tab_ledger">账目</string>
     <string name="event_detail_tab_stats">统计</string>
     <string name="event_detail_records_title">事件账目</string>
+    <string name="event_detail_records_empty">该事件暂无记账记录</string>
+    <string name="event_album_empty_title">相册暂无照片</string>
+    <string name="event_album_empty_hint">记账时附上照片或视频，将自动汇入此相册</string>
     <string name="event_detail_sort_desc">按时间倒序</string>
     <string name="event_detail_record_cta">记一笔到此事件</string>
     <string name="event_detail_sample_hotpot">野生菌火锅</string>

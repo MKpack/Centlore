@@ -30,6 +30,7 @@ internal class DataStoreUserPreferencesRepository(
                 pendingLiabilityCents = prefs[KEY_PENDING_LIABILITY_CENTS] ?: 0L,
                 onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
                 hideAssetsByDefault = prefs[KEY_HIDE_ASSETS_BY_DEFAULT] ?: true,
+                quickTemplatesSerialized = prefs[KEY_QUICK_TEMPLATES] ?: "",
             )
         }
 
@@ -70,6 +71,10 @@ internal class DataStoreUserPreferencesRepository(
         context.centloreUserDataStore.edit { it[KEY_HIDE_ASSETS_BY_DEFAULT] = hidden }
     }
 
+    override suspend fun updateQuickTemplatesSerialized(serialized: String) {
+        context.centloreUserDataStore.edit { it[KEY_QUICK_TEMPLATES] = serialized }
+    }
+
     override suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData) {
         context.centloreUserDataStore.edit { prefs ->
             val current = ThemeConfigData(
@@ -98,6 +103,7 @@ internal class DataStoreUserPreferencesRepository(
         private val KEY_PENDING_LIABILITY_CENTS = longPreferencesKey("pending_liability_cents")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val KEY_HIDE_ASSETS_BY_DEFAULT = booleanPreferencesKey("hide_assets_by_default")
+        private val KEY_QUICK_TEMPLATES = stringPreferencesKey("quick_templates_v1")
 
         private val KEY_APPEARANCE_MODE = stringPreferencesKey("theme_appearance_mode")
         private val KEY_THEME_PRESET = stringPreferencesKey("theme_preset")

@@ -2,6 +2,8 @@ package com.centlore.app.feature.event.detail
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
+import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
@@ -46,20 +50,25 @@ import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGroup
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
+import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
 import com.centlore.app.core.designsystem.component.TransactionRowItem
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
+import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.theme.centloreSharedEventBadge
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.model.FlowerSemanticTone
-import com.centlore.app.core.model.LifeEvent
+import com.centlore.domain.model.TransactionAttachmentRecord
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import java.io.File
 
-// 08_事件详情（对齐 2026-12-12 15:52 定稿 08_事件详情.png）：
-// - 日期波浪进度条票根总览（持续时长 7 / 7 天 + 影像回忆 18 张 2 项票根胶囊）
-// - 「回忆 | 账目 | 统计」三视图挤压切换
-// - 影像缩略图横排 + 事件账目时间线 + 底部固定「+ 记一笔到此事件」主按钮
+// 08_事件详情：
+// - 日期波浪进度条票根总览（持续时长 + 真实相册张数）
+// - 「相册 | 账目 | 统计」三视图挤压切换
+// - 真实关联影像相册网格 + 事件账目时间线 + 底部固定「+ 记一笔到此事件」主按钮
 @Composable
 fun EventDetailRoute(
     eventId: String,
@@ -91,9 +100,23 @@ fun EventDetailScreen(
     onTransactionClick: (String) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val isDark = LocalCentloreSemanticPalettes.current.isDark
     val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.62f)
     var selectedSubTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
+
+    // 实时聚合该事件下全部账单的真实本地图片/视频附件（表 6 transaction_attachments）
+    val attachmentsFlow = remember(uiState.transactions) {
+        val flows = uiState.transactions.take(60).map { LedgerRepository.observeTransactionAttachments(it.id) }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
+    }
+    val rawAttachments: List<TransactionAttachmentRecord> by attachmentsFlow.collectAsState(initial = emptyList())
+    val existingMedia = remember(rawAttachments) {
+        rawAttachments.mapNotNull { att ->
+            val file = File(context.filesDir, att.relativePath)
+            if (file.exists()) att to file else null
+        }
+    }
 
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -123,12 +146,10 @@ fun EventDetailScreen(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    CircleIconButton(onClick = {}, contentDescription = stringResource(R.string.common_more_actions)) {
-                        VerticalMoreDotsIcon(tint = cs.onSurface)
-                    }
+                    Spacer(Modifier.size(40.dp))
                 }
 
-                // 无预算物理票根卡（记录笔数 / 日均花销 / 影像回忆）
+                // 无预算物理票根卡（持续时长 / 相册真实张数）
                 TicketNotchCard(
                     cornerRadius = 30.dp,
                     notchRadius = 11.dp,
@@ -194,7 +215,7 @@ fun EventDetailScreen(
                             )
                             EventStatStubPill(
                                 label = stringResource(R.string.event_detail_photos),
-                                value = stringResource(R.string.common_photo_count_format, uiState.photoCount),
+                                value = stringResource(R.string.common_photo_count_format, existingMedia.size),
                                 backgroundColor = stubBg,
                                 modifier = Modifier.weight(1f),
                             )
@@ -204,7 +225,7 @@ fun EventDetailScreen(
 
                 Spacer(Modifier.height(16.dp))
 
-                // 回忆 | 账目 | 统计 三视图切换
+                // 相册 | 账目 | 统计 三视图切换
                 ConnectedExpressiveFilterGroup(
                     options = listOf(
                         stringResource(R.string.event_detail_tab_memories),
@@ -217,46 +238,61 @@ fun EventDetailScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                // 影像缩略图横排（回忆 / 账目 视图展示）
-                val photoCards = listOf(
-                    Triple(stringResource(R.string.home_sample_photo_erhai), Color(0xFF2D656D), Color(0xFF9EB5AD)),
-                    Triple(stringResource(R.string.home_sample_photo_cangshan), Color(0xFF5C7564), Color(0xFFB1C4B1)),
-                    Triple(stringResource(R.string.common_more_photos_format, (uiState.photoCount - 3).coerceAtLeast(1)), Color(0xFF8C624A), Color(0xFFD9AE8E)),
-                )
                 if (selectedSubTab == 0) {
-                    // 回忆视图：两行完整影像网格
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            photoCards.forEach { (lbl, c1, c2) ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(104.dp)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(Brush.linearGradient(listOf(c1, c2)))
-                                        .padding(10.dp),
-                                    contentAlignment = Alignment.BottomStart,
-                                ) {
-                                    Text(lbl, style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
-                                }
-                            }
+                    // 相册视图：真实附件 3 列网格或空状态
+                    if (existingMedia.isEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(cs.surfaceContainerLow)
+                                .padding(horizontal = 20.dp, vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.event_album_empty_title),
+                                style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+                            )
+                            Text(
+                                text = stringResource(R.string.event_album_empty_hint),
+                                style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+                            )
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf(
-                                Triple(stringResource(R.string.event_detail_sample_hotpot), Color(0xFF7B5038), Color(0xFFC99B7B)),
-                                Triple(stringResource(R.string.event_detail_sample_snow), Color(0xFF395970), Color(0xFF99B4C6)),
-                                Triple(stringResource(R.string.event_detail_sample_bike), Color(0xFF426B5C), Color(0xFF95B8A8)),
-                            ).forEach { (lbl, c1, c2) ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(104.dp)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(Brush.linearGradient(listOf(c1, c2)))
-                                        .padding(10.dp),
-                                    contentAlignment = Alignment.BottomStart,
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            existingMedia.chunked(3).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Text(lbl, style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                                    rowItems.forEach { (att, file) ->
+                                        val isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(104.dp)
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    onClick = {
+                                                        if (att.transactionId.isNotBlank()) {
+                                                            onTransactionClick(att.transactionId)
+                                                        }
+                                                    },
+                                                ),
+                                        ) {
+                                            LocalMediaThumbnail(
+                                                file = file,
+                                                isVideo = isVideo,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
+                                    repeat(3 - rowItems.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -265,56 +301,82 @@ fun EventDetailScreen(
                     // 统计视图：事件内分类构成
                     val grouped = uiState.transactions.groupBy { it.categoryName }
                     val total = uiState.spendCents.coerceAtLeast(1L)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        val entries = grouped.entries.sortedByDescending { e -> e.value.sumOf { it.amountCents } }
-                        entries.forEachIndexed { idx, (catName, list) ->
-                            val sum = list.sumOf { it.amountCents }
-                            val frac = (sum.toFloat() / total.toFloat()).coerceIn(0.08f, 1f)
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(contiguousGroupItemShape(idx, entries.size))
-                                    .background(cs.surfaceContainerLow)
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(catName, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface))
-                                    Text(
-                                        text = "¥ ${com.centlore.app.core.designsystem.util.formatCentsGrouped(sum)}",
-                                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface, fontFeatureSettings = TABULAR_NUMS),
-                                    )
-                                }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(cs.surfaceContainer)) {
-                                    Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(3.dp)).background(cs.primary))
+                    if (grouped.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(cs.surfaceContainerLow)
+                                .padding(horizontal = 20.dp, vertical = 32.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.event_detail_records_empty),
+                                style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val entries = grouped.entries.sortedByDescending { e -> e.value.sumOf { it.amountCents } }
+                            entries.forEachIndexed { idx, (catName, list) ->
+                                val sum = list.sumOf { it.amountCents }
+                                val frac = (sum.toFloat() / total.toFloat()).coerceIn(0.08f, 1f)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(contiguousGroupItemShape(idx, entries.size))
+                                        .background(cs.surfaceContainerLow)
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(catName, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface))
+                                        Text(
+                                            text = "¥ ${com.centlore.app.core.designsystem.util.formatCentsGrouped(sum)}",
+                                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface, fontFeatureSettings = TABULAR_NUMS),
+                                        )
+                                    }
+                                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(cs.surfaceContainer)) {
+                                        Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(3.dp)).background(cs.primary))
+                                    }
                                 }
                             }
                         }
                     }
                 } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        photoCards.forEach { (lbl, c1, c2) ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(84.dp)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(Brush.linearGradient(listOf(c1, c2)))
-                                    .padding(10.dp),
-                                contentAlignment = Alignment.BottomStart,
-                            ) {
-                                Text(
-                                    text = lbl,
-                                    style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White),
-                                )
+                    // 账目视图：若有真实照片先展示最多 3 张真实缩略图预览，无则直接展示事件账目
+                    if (existingMedia.isNotEmpty()) {
+                        val preview = existingMedia.take(3)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            preview.forEach { (att, file) ->
+                                val isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(84.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { selectedSubTab = 0 },
+                                        ),
+                                ) {
+                                    LocalMediaThumbnail(
+                                        file = file,
+                                        isVideo = isVideo,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                            repeat(3 - preview.size) {
+                                Spacer(Modifier.weight(1f))
                             }
                         }
+                        Spacer(Modifier.height(18.dp))
                     }
-
-                    Spacer(Modifier.height(18.dp))
 
                     Row(
                         modifier = Modifier
@@ -345,14 +407,30 @@ fun EventDetailScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        uiState.transactions.forEachIndexed { idx, tx ->
-                            TransactionRowItem(
-                                transaction = tx,
-                                shape = contiguousGroupItemShape(idx, uiState.transactions.size),
-                                showEventBadge = false,
-                                onClick = { onTransactionClick(tx.id) },
+                    if (uiState.transactions.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(cs.surfaceContainerLow)
+                                .padding(horizontal = 20.dp, vertical = 30.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.event_detail_records_empty),
+                                style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
                             )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            uiState.transactions.forEachIndexed { idx, tx ->
+                                TransactionRowItem(
+                                    transaction = tx,
+                                    shape = contiguousGroupItemShape(idx, uiState.transactions.size),
+                                    showEventBadge = false,
+                                    onClick = { onTransactionClick(tx.id) },
+                                )
+                            }
                         }
                     }
                 }
