@@ -87,15 +87,17 @@ object CentloreMotion {
         slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { if (forward) -(it * 14) / 100 else (it * 14) / 100 } +
             fadeOut(tween(160))
 
-    // 二级页面推入 / 返回：对称实体水平视差滑动（临界平滑无回弹、不半路淡出或怪异缩小）
+    // 二级页面推入 / 返回：对称实体水平视差滑动 + 轻微层次明暗，无回弹无白屏
     fun pushEnter(): EnterTransition =
-        slideInHorizontally(tween(290, easing = FastOutSlowInEasing)) { it }
+        slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it }
 
     fun pushExit(): ExitTransition =
-        slideOutHorizontally(tween(290, easing = FastOutSlowInEasing)) { -(it * 24) / 100 }
+        slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -(it * 24) / 100 } +
+            fadeOut(tween(280, easing = FastOutSlowInEasing), targetAlpha = 0.88f)
 
     fun pushPopEnter(): EnterTransition =
-        slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -(it * 24) / 100 }
+        slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -(it * 24) / 100 } +
+            fadeIn(tween(260, easing = FastOutSlowInEasing), initialAlpha = 0.88f)
 
     fun pushPopExit(): ExitTransition =
         slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it }

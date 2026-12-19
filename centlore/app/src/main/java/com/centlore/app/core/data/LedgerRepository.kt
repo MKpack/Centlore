@@ -141,6 +141,9 @@ object LedgerRepository {
     private val _currencyCode = MutableStateFlow("CNY")
     val currencyCode: StateFlow<String> = _currencyCode.asStateFlow()
 
+    private val _hideAssetsByDefault = MutableStateFlow(true)
+    val hideAssetsByDefault: StateFlow<Boolean> = _hideAssetsByDefault.asStateFlow()
+
     // null 表示启动时 DataStore 尚未完成首次读取；读取完成后变为 true/false，防止冷启动闪现欢迎页
     private val _onboardingCompleted = MutableStateFlow<Boolean?>(null)
     val onboardingCompleted: StateFlow<Boolean?> = _onboardingCompleted.asStateFlow()
@@ -152,6 +155,13 @@ object LedgerRepository {
         _currencyCode.value = code
         container?.let { c ->
             ioScope.launch { c.userPreferencesRepository.updateCurrencyCode(code) }
+        }
+    }
+
+    fun setHideAssetsByDefault(hidden: Boolean) {
+        _hideAssetsByDefault.value = hidden
+        container?.let { c ->
+            ioScope.launch { c.userPreferencesRepository.setHideAssetsByDefault(hidden) }
         }
     }
 
@@ -196,6 +206,7 @@ object LedgerRepository {
                     useDynamicColor = cfg.useDynamicColor,
                 )
                 _currencyCode.value = profile.currencyCode
+                _hideAssetsByDefault.value = profile.hideAssetsByDefault
                 _onboardingCompleted.value = profile.onboardingCompleted
                 _startupReady.value = true
             }
@@ -458,17 +469,24 @@ object LedgerRepository {
         kind: TransactionKind,
         glyph: GlyphKind,
         tone: FlowerSemanticTone,
+        parentId: String? = null,
+        stickerKind: String = "GLYPH",
+        stickerValue: String = "",
+        statsGroupOverride: String? = null,
     ): String? {
-        val trimmed = name.trim().take(10)
+        val trimmed = name.trim().take(12)
         if (trimmed.isEmpty()) return null
         val domainKind = if (kind == TransactionKind.INCOME) {
             DomainTransactionKind.INCOME
         } else {
             DomainTransactionKind.EXPENSE
         }
-        val statsGroup = if (domainKind == DomainTransactionKind.INCOME) "自定义收入" else "自定义支出"
+        val parentCat = parentId?.let { pid -> _categories.value.firstOrNull { it.id == pid } }
+        val statsGroup = statsGroupOverride?.takeIf { it.isNotBlank() }
+            ?: parentCat?.statsGroup
+            ?: if (domainKind == DomainTransactionKind.INCOME) "自定义收入" else "自定义支出"
         val newId = "cat_custom_${System.currentTimeMillis()}"
-        val nextSort = (_categories.value.maxOfOrNull { it.sortOrder } ?: 30) + 1
+        val nextSort = (_categories.value.maxOfOrNull { it.sortOrder } ?: 150) + 1
         val record = CategoryRecord(
             id = newId,
             name = trimmed,
@@ -479,6 +497,9 @@ object LedgerRepository {
             isPreset = false,
             sortOrder = nextSort,
             isArchived = false,
+            parentId = parentId,
+            stickerKind = stickerKind,
+            stickerValue = stickerValue,
         )
         _categories.update { it + record }
         container?.let { c ->
@@ -487,6 +508,70 @@ object LedgerRepository {
             }
         }
         return newId
+    }
+
+    fun updateCategory(
+        categoryId: String,
+        name: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        stickerKind: String,
+        stickerValue: String,
+    ) {
+        val trimmed = name.trim().take(12)
+        if (trimmed.isEmpty()) return
+        val existing = _categories.value.firstOrNull { it.id == categoryId } ?: return
+        val updated = existing.copy(
+            name = trimmed,
+            glyphKey = glyph.name,
+            toneKey = tone.name,
+            stickerKind = stickerKind,
+            stickerValue = stickerValue,
+        )
+        _categories.update { list -> list.map { if (it.id == categoryId) updated else it } }
+        container?.let { c ->
+            ioScope.launch {
+                c.ledgerRepository.upsertCategory(updated)
+            }
+        }
+    }
+
+    suspend fun persistStickerImage(
+        context: Context,
+        uri: Uri,
+    ): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val storage = container?.attachmentStorageManager ?: AttachmentStorageManager(context.applicationContext)
+            val resolver = context.applicationContext.contentResolver
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sample = 1
+            while ((bounds.outWidth / sample) > 512 && (bounds.outHeight / sample) > 512) {
+                sample *= 2
+            }
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = resolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, opts)
+            } ?: return@runCatching null
+
+            // 居中裁切为正方形并缩放到 240x240，作为轻巧高清贴纸保存在私有目录
+            val side = minOf(decoded.width, decoded.height)
+            val left = (decoded.width - side) / 2
+            val top = (decoded.height - side) / 2
+            val cropped = android.graphics.Bitmap.createBitmap(decoded, left, top, side, side)
+            val scaled = android.graphics.Bitmap.createScaledBitmap(cropped, 240, 240, true)
+            if (cropped !== decoded) decoded.recycle()
+            if (scaled !== cropped) cropped.recycle()
+
+            val relPath = "${AttachmentStorageManager.BASE_DIR}/stickers/${UUID.randomUUID()}.jpg"
+            val destFile = storage.resolveFile(relPath)
+            destFile.outputStream().use { out ->
+                scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+            }
+            scaled.recycle()
+            relPath
+        }.getOrNull()
     }
 
     fun archiveCategory(categoryId: String) {
@@ -551,6 +636,8 @@ object LedgerRepository {
         toAccountId: String? = null,
         toAccountName: String? = null,
         attachments: List<TransactionAttachmentRecord> = emptyList(),
+        stickerKind: String = "GLYPH",
+        stickerValue: String = "",
     ) {
         if (amountCents <= 0L) return
         val accounts = _snapshot.value.accounts
@@ -628,6 +715,8 @@ object LedgerRepository {
             isToday = true,
             inCurrentMonth = true,
             note = note.trim(),
+            stickerKind = stickerKind,
+            stickerValue = stickerValue,
         )
         container?.let { c ->
             ioScope.launch {
@@ -677,6 +766,9 @@ object LedgerRepository {
                 isToday = tx.isToday,
                 inCurrentMonth = tx.inCurrentMonth,
                 note = tx.note,
+                categoryId = tx.categoryId,
+                stickerKind = tx.stickerKind,
+                stickerValue = tx.stickerValue,
             )
         }
 
@@ -887,4 +979,21 @@ private fun defaultPreviewCategories(): List<CategoryRecord> = listOf(
     CategoryRecord("cat_side", "兼职", DomainTransactionKind.INCOME, "兼职副业", "MONITOR_PC", "SALAD_WECHAT", true, 23),
     CategoryRecord("cat_reimburse", "报销", DomainTransactionKind.INCOME, "报销退款", "CASH_WALLET", "DINING", true, 24),
     CategoryRecord("cat_redpacket", "红包", DomainTransactionKind.INCOME, "人情往来", "GIFT_SOCIAL", "FITNESS_BANK", true, 25),
+    CategoryRecord("cat_sub_ksf_tea", "康师傅冰红茶", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "DINING", true, 100, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_ksf_iced_tea"),
+    CategoryRecord("cat_sub_luckin", "瑞幸咖啡", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "TRANSIT", true, 101, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_luckin"),
+    CategoryRecord("cat_sub_milk_tea", "奶茶", DomainTransactionKind.EXPENSE, "餐饮美食", "SALAD_BASKET", "SHOPPING_AMBER", true, 102, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_bubble_tea"),
+    CategoryRecord("cat_sub_heytea", "喜茶", DomainTransactionKind.EXPENSE, "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", true, 103, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_heytea"),
+    CategoryRecord("cat_sub_starbucks", "星巴克", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "PRIMARY_CONTAINER", true, 104, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_starbucks"),
+    CategoryRecord("cat_sub_cola", "可乐汽水", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "FITNESS_BANK", true, 105, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cola"),
+    CategoryRecord("cat_sub_noodle", "牛肉面", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "DINING", true, 110, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_noodle"),
+    CategoryRecord("cat_sub_hotpot", "火锅", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "FITNESS_BANK", true, 111, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_hotpot"),
+    CategoryRecord("cat_sub_burger", "汉堡快餐", DomainTransactionKind.EXPENSE, "餐饮美食", "COFFEE", "SHOPPING_AMBER", true, 112, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_burger"),
+    CategoryRecord("cat_sub_salad", "轻食沙拉", DomainTransactionKind.EXPENSE, "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", true, 113, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_salad"),
+    CategoryRecord("cat_sub_subway", "地铁", DomainTransactionKind.EXPENSE, "交通出行", "TRANSIT", "TRANSIT", true, 120, parentId = "cat_transit", stickerKind = "BRAND_STICKER", stickerValue = "sticker_subway"),
+    CategoryRecord("cat_sub_taxi", "打车", DomainTransactionKind.EXPENSE, "交通出行", "TRANSIT", "SHOPPING_AMBER", true, 121, parentId = "cat_transit", stickerKind = "BRAND_STICKER", stickerValue = "sticker_taxi"),
+    CategoryRecord("cat_sub_bike", "单车", DomainTransactionKind.EXPENSE, "交通出行", "TRANSIT", "SALAD_WECHAT", true, 122, parentId = "cat_transit", stickerKind = "BRAND_STICKER", stickerValue = "sticker_bike"),
+    CategoryRecord("cat_sub_mart", "超市日用", DomainTransactionKind.EXPENSE, "日常购物", "SHOPPING_BAG", "SALAD_WECHAT", true, 130, parentId = "cat_shopping", stickerKind = "BRAND_STICKER", stickerValue = "sticker_mart"),
+    CategoryRecord("cat_sub_parcel", "网购快递", DomainTransactionKind.EXPENSE, "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", true, 131, parentId = "cat_shopping", stickerKind = "BRAND_STICKER", stickerValue = "sticker_parcel"),
+    CategoryRecord("cat_sub_movie", "电影", DomainTransactionKind.EXPENSE, "日常购物", "PLAY_CIRCLE", "PRIMARY_CONTAINER", true, 140, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_movie"),
+    CategoryRecord("cat_sub_game", "游戏", DomainTransactionKind.EXPENSE, "日常购物", "PLAY_CIRCLE", "TRANSIT", true, 141, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_game"),
 )

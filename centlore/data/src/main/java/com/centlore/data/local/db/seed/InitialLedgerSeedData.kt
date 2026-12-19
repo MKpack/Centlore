@@ -35,20 +35,41 @@ internal object InitialLedgerSeedData {
         CategoryEntity("cat_digital", "数码", DomainTransactionKind.EXPENSE.name, "日常购物", "MONITOR_PC", "SHOPPING_AMBER", true, 9, false, now + 9),
         CategoryEntity("cat_travel", "旅行", DomainTransactionKind.EXPENSE.name, "交通出行", "PLANE", "TRANSIT", true, 10, false, now + 10),
         CategoryEntity("cat_hobby", "休闲", DomainTransactionKind.EXPENSE.name, "日常购物", "CLOCK_LEISURE", "DINING", true, 11, false, now + 11),
-        // 收入分类
+        // 收入一级大类
         CategoryEntity("cat_salary", "工资", DomainTransactionKind.INCOME.name, "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", true, 20, false, now + 20),
         CategoryEntity("cat_bonus", "奖金", DomainTransactionKind.INCOME.name, "工资收入", "SPARKLE_STAR", "SHOPPING_AMBER", true, 21, false, now + 21),
         CategoryEntity("cat_invest", "理财", DomainTransactionKind.INCOME.name, "理财收益", "BANK_HALL", "TRANSIT", true, 22, false, now + 22),
         CategoryEntity("cat_side", "兼职", DomainTransactionKind.INCOME.name, "兼职副业", "MONITOR_PC", "SALAD_WECHAT", true, 23, false, now + 23),
         CategoryEntity("cat_reimburse", "报销", DomainTransactionKind.INCOME.name, "报销退款", "CASH_WALLET", "DINING", true, 24, false, now + 24),
         CategoryEntity("cat_redpacket", "红包", DomainTransactionKind.INCOME.name, "人情往来", "GIFT_SOCIAL", "FITNESS_BANK", true, 25, false, now + 25),
+        // 二级细项 / 高辨识度品牌与单品贴纸（饮品）
+        CategoryEntity("cat_sub_ksf_tea", "康师傅冰红茶", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "DINING", true, 100, false, now + 100, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_ksf_iced_tea"),
+        CategoryEntity("cat_sub_luckin", "瑞幸咖啡", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "TRANSIT", true, 101, false, now + 101, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_luckin"),
+        CategoryEntity("cat_sub_milk_tea", "奶茶", DomainTransactionKind.EXPENSE.name, "餐饮美食", "SALAD_BASKET", "SHOPPING_AMBER", true, 102, false, now + 102, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_bubble_tea"),
+        CategoryEntity("cat_sub_heytea", "喜茶", DomainTransactionKind.EXPENSE.name, "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", true, 103, false, now + 103, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_heytea"),
+        CategoryEntity("cat_sub_starbucks", "星巴克", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "PRIMARY_CONTAINER", true, 104, false, now + 104, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_starbucks"),
+        CategoryEntity("cat_sub_cola", "可乐汽水", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "FITNESS_BANK", true, 105, false, now + 105, parentId = "cat_drink", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cola"),
+        // 二级细项（餐饮）
+        CategoryEntity("cat_sub_noodle", "牛肉面", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "DINING", true, 110, false, now + 110, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_noodle"),
+        CategoryEntity("cat_sub_hotpot", "火锅", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "FITNESS_BANK", true, 111, false, now + 111, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_hotpot"),
+        CategoryEntity("cat_sub_burger", "汉堡快餐", DomainTransactionKind.EXPENSE.name, "餐饮美食", "COFFEE", "SHOPPING_AMBER", true, 112, false, now + 112, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_burger"),
+        CategoryEntity("cat_sub_salad", "轻食沙拉", DomainTransactionKind.EXPENSE.name, "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", true, 113, false, now + 113, parentId = "cat_dining", stickerKind = "BRAND_STICKER", stickerValue = "sticker_salad"),
+        // 二级细项（通勤）
+        CategoryEntity("cat_sub_subway", "地铁", DomainTransactionKind.EXPENSE.name, "交通出行", "TRANSIT", "TRANSIT", true, 120, false, now + 120, parentId = "cat_transit", stickerKind = "BRAND_STICKER", stickerValue = "sticker_subway"),
+        CategoryEntity("cat_sub_taxi", "打车", DomainTransactionKind.EXPENSE.name, "交通出行", "TRANSIT", "SHOPPING_AMBER", true, 121, false, now + 121, parentId = "cat_transit", stickerKind = "BRAND_STICKER", stickerValue = "sticker_taxi"),
+        CategoryEntity("cat_sub_bike", "单车", DomainTransactionKind.EXPENSE.name, "交通出行", "TRANSIT", "SALAD_WECHAT", true, 122, false, now + 122, parentId = "cat_transit", stickerKind = "BRAND_STICKER", stickerValue = "sticker_bike"),
+        // 二级细项（购物 / 娱乐）
+        CategoryEntity("cat_sub_mart", "超市日用", DomainTransactionKind.EXPENSE.name, "日常购物", "SHOPPING_BAG", "SALAD_WECHAT", true, 130, false, now + 130, parentId = "cat_shopping", stickerKind = "BRAND_STICKER", stickerValue = "sticker_mart"),
+        CategoryEntity("cat_sub_parcel", "网购快递", DomainTransactionKind.EXPENSE.name, "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", true, 131, false, now + 131, parentId = "cat_shopping", stickerKind = "BRAND_STICKER", stickerValue = "sticker_parcel"),
+        CategoryEntity("cat_sub_movie", "电影", DomainTransactionKind.EXPENSE.name, "日常购物", "PLAY_CIRCLE", "PRIMARY_CONTAINER", true, 140, false, now + 140, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_movie"),
+        CategoryEntity("cat_sub_game", "游戏", DomainTransactionKind.EXPENSE.name, "日常购物", "PLAY_CIRCLE", "TRANSIT", true, 141, false, now + 141, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_game"),
     )
 
     // 表 4：主账单大表初始流水（accountId 置空以避免外键绑定未创建的初始账户）
     fun transactions(base: Long = System.currentTimeMillis()): List<TransactionEntity> = listOf(
-        TransactionEntity("tx_1", "瑞幸冰美式", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "COFFEE", "DINING", null, "微信支付", null, "ev_default", 1_650L, base - 1_000L, "09:18", "今天 · 11月18日", true, true, ""),
-        TransactionEntity("tx_2", "地铁通勤", DomainTransactionKind.EXPENSE.name, "cat_transit", "交通", "交通出行", "TRANSIT", "TRANSIT", null, "支付宝", null, "ev_default", 400L, base - 2_000L, "08:42", "今天 · 11月18日", true, true, ""),
-        TransactionEntity("tx_3", "轻食鸡肉沙拉", DomainTransactionKind.EXPENSE.name, "cat_dining", "餐饮", "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", null, "微信支付", null, "ev_default", 2_400L, base - 3_000L, "12:15", "今天 · 11月18日", true, true, ""),
+        TransactionEntity("tx_1", "瑞幸冰美式", DomainTransactionKind.EXPENSE.name, "cat_sub_luckin", "瑞幸咖啡", "餐饮美食", "COFFEE", "TRANSIT", null, "微信支付", null, "ev_default", 1_650L, base - 1_000L, "09:18", "今天 · 11月18日", true, true, "", "BRAND_STICKER", "sticker_luckin"),
+        TransactionEntity("tx_2", "地铁通勤", DomainTransactionKind.EXPENSE.name, "cat_sub_subway", "地铁", "交通出行", "TRANSIT", "TRANSIT", null, "支付宝", null, "ev_default", 400L, base - 2_000L, "08:42", "今天 · 11月18日", true, true, "", "BRAND_STICKER", "sticker_subway"),
+        TransactionEntity("tx_3", "轻食鸡肉沙拉", DomainTransactionKind.EXPENSE.name, "cat_sub_salad", "轻食沙拉", "餐饮美食", "SALAD_BASKET", "SALAD_WECHAT", null, "微信支付", null, "ev_default", 2_400L, base - 3_000L, "12:15", "今天 · 11月18日", true, true, "", "BRAND_STICKER", "sticker_salad"),
         TransactionEntity("tx_4", "月度薪资", DomainTransactionKind.INCOME.name, "cat_salary", "工资", "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", null, "招商银行储蓄卡", null, "ev_default", 500_000L, base - 86_400_000L, "10:00", "昨天 · 11月17日", false, true, ""),
         TransactionEntity("tx_5", "健身房月卡续费", DomainTransactionKind.EXPENSE.name, "cat_fitness", "运动", "居住生活", "FITNESS_DUMBBELL", "FITNESS_BANK", null, "招商银行储蓄卡", null, "ev_fitness", 19_900L, base - 86_500_000L, "18:30", "昨天 · 11月17日", false, true, ""),
         TransactionEntity("tx_6", "盒马日用品采买", DomainTransactionKind.EXPENSE.name, "cat_shopping", "购物", "日常购物", "SHOPPING_BAG", "SHOPPING_AMBER", null, "微信支付", null, "ev_default", 12_900L, base - 86_600_000L, "19:40", "昨天 · 11月17日", false, true, ""),

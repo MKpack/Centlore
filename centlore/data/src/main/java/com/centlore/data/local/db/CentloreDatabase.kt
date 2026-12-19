@@ -32,7 +32,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         TransactionItemEntity::class,
         TransactionAttachmentEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 internal abstract class CentloreDatabase : RoomDatabase() {
@@ -52,6 +52,17 @@ internal abstract class CentloreDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE categories ADD COLUMN parentId TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE categories ADD COLUMN stickerKind TEXT NOT NULL DEFAULT 'GLYPH'")
+                db.execSQL("ALTER TABLE categories ADD COLUMN stickerValue TEXT NOT NULL DEFAULT ''")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_categories_parentId` ON `categories` (`parentId`)")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN stickerKind TEXT NOT NULL DEFAULT 'GLYPH'")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN stickerValue TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun createEncrypted(
             context: Context,
             passphraseProvider: DatabasePassphraseProvider,
@@ -67,7 +78,7 @@ internal abstract class CentloreDatabase : RoomDatabase() {
                 DB_NAME,
             )
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration()
                 .build()
         }

@@ -21,4 +21,6 @@ data class TransactionRecord(
     val isToday: Boolean = false,
     val inCurrentMonth: Boolean = true,
     val note: String = "",
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
 )

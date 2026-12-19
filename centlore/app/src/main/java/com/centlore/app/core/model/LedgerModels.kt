@@ -147,6 +147,9 @@ data class Transaction(
     val isToday: Boolean = false,
     val inCurrentMonth: Boolean = true,
     val note: String = "",
+    val categoryId: String = "",
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
 )
 
 data class QuickTemplateItem(

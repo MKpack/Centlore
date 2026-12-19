@@ -5,8 +5,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
@@ -96,12 +99,10 @@ import com.centlore.app.feature.category.AddCustomCategorySheet
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
 import kotlin.math.abs
 
-// 09_记一笔（M3 Expressive 全面焕新版）：
-// - 移除自制数字键盘，完全使用系统数字键盘，点击「完成记账」时再统一校验金额
-// - 金额大舞台支持系统输入、清空按钮与校验反馈
-// - 丰富预置分类网格（支出 12+ / 收入 6+）+ 内联「+ 自定义」入口 + 顶栏「管理分类」直达
-// - 全新支付方式卡片与选择抽屉：清晰展示银行/支付图标、账户备注（subtitle）与余额
-// - 真实照片与视频选择（PickMultipleVisualMedia）与缩略图预览，落库至表 6 transaction_attachments
+// 09_记一笔（「默认极简 + 局部超细贴纸 + 细记粗统」版）：
+// - 一级分类保持 12 支出 / 6 收入克制八瓣花盘，不选子类也可一步记账
+// - 选中一级分类后按需滑出一行「二级细项 / 品牌贴纸」条（如饮品下展开康师傅冰红茶、瑞幸、奶茶等 + 常喝/常买）
+// - 点选细项后备注留空即自动记为该细项名与专属贴纸，无需打字
 @Composable
 fun AddTransactionRoute(
     preselectedEventId: String?,
@@ -133,6 +134,7 @@ fun AddTransactionRoute(
         onSelectKind = viewModel::onSelectKind,
         onAmountChanged = viewModel::onAmountChanged,
         onSelectCategory = viewModel::onSelectCategory,
+        onToggleSubCategory = viewModel::onToggleSubCategory,
         onAddCustomCategory = viewModel::onAddCustomCategory,
         onManageCategories = onManageCategories,
         onNoteChanged = viewModel::onNoteChanged,
@@ -168,7 +170,15 @@ fun AddTransactionScreen(
     onSelectKind: (TransactionKind) -> Unit,
     onAmountChanged: (String) -> Unit,
     onSelectCategory: (String) -> Unit,
-    onAddCustomCategory: (String, GlyphKind, FlowerSemanticTone) -> Unit = { _, _, _ -> },
+    onToggleSubCategory: (String) -> Unit = {},
+    onAddCustomCategory: (
+        name: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        parentId: String?,
+        stickerKind: String,
+        stickerValue: String,
+    ) -> Unit = { _, _, _, _, _, _ -> },
     onManageCategories: () -> Unit = {},
     onNoteChanged: (String) -> Unit,
     onSelectAccount: (String) -> Unit,
@@ -187,7 +197,7 @@ fun AddTransactionScreen(
 
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountPickerMode by remember { mutableStateOf<AccountPickerTarget?>(null) }
-    var showAddCategorySheet by remember { mutableStateOf(false) }
+    var addCategoryTarget by remember { mutableStateOf<AddCategoryModalTarget?>(null) }
 
     CentloreCanvas {
         Column(
@@ -197,7 +207,7 @@ fun AddTransactionScreen(
                 .centloreImeAwareBottomPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            // 1. 顶栏：关闭 + 支出/收入/转账胶囊 + 归属事件选择
+            // 1. 顶栏
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -278,7 +288,7 @@ fun AddTransactionScreen(
                 }
             }
 
-            // 2. 主内容可滚动区（兼容系统软键盘弹出，布局呼吸舒展不拥挤）
+            // 2. 主内容滚动区
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -287,7 +297,7 @@ fun AddTransactionScreen(
                     .padding(bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // 2.1 M3E 金额大舞台（系统数字键盘直输 + 完成时校验提示）
+                // 2.1 M3E 金额大舞台
                 val hasError = uiState.validationErrorRes != null
                 val heroShape = RoundedCornerShape(28.dp)
                 Column(
@@ -295,9 +305,7 @@ fun AddTransactionScreen(
                         .fillMaxWidth()
                         .clip(heroShape)
                         .background(cs.primaryContainer)
-                        .then(
-                            if (hasError) Modifier.border(1.5.dp, cs.error, heroShape) else Modifier,
-                        )
+                        .then(if (hasError) Modifier.border(1.5.dp, cs.error, heroShape) else Modifier)
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -311,15 +319,50 @@ fun AddTransactionScreen(
                             TransactionKind.INCOME -> R.string.record_amount_label_income
                             TransactionKind.TRANSFER -> R.string.record_amount_label_transfer
                         }
-                        Text(
-                            text = stringResource(kindLabelRes),
-                            style = TextStyle(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onPrimaryContainer.copy(alpha = 0.78f),
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(kindLabelRes),
+                                style = TextStyle(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onPrimaryContainer.copy(alpha = 0.78f),
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            // 当已选二级贴纸时，在金额舞台左上呈现小巧已选贴纸胶囊
+                            uiState.selectedSubCategory?.let { sub ->
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(cs.surface.copy(alpha = 0.8f))
+                                        .padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    CategoryStickerBadge(
+                                        glyph = sub.glyph,
+                                        tone = sub.tone,
+                                        stickerKind = sub.stickerKind,
+                                        stickerValue = sub.stickerValue,
+                                        size = 20.dp,
+                                        iconSize = 11.dp,
+                                    )
+                                    Text(
+                                        text = sub.name,
+                                        style = TextStyle(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.primary,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -442,7 +485,7 @@ fun AddTransactionScreen(
                     }
                 }
 
-                // 2.2 高频快捷模板（支出模式下显示）
+                // 2.2 高频快捷模板
                 if (uiState.kind == TransactionKind.EXPENSE) {
                     Row(
                         modifier = Modifier
@@ -488,7 +531,7 @@ fun AddTransactionScreen(
                     }
                 }
 
-                // 2.3 分类网格（支出 / 收入模式：丰富预置 + 内联「+ 自定义」 + 顶部「管理分类 ›」）
+                // 2.3 一级分类网格 + 按需滑出的「二级细项 / 品牌贴纸」行
                 if (uiState.kind != TransactionKind.TRANSFER) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -530,7 +573,7 @@ fun AddTransactionScreen(
                             )
                         }
 
-                        // 构建包含所有活跃分类 + 末尾「+ 自定义」项的 4 列网格
+                        // 一级大类网格（默认极简，不增加额外步骤）
                         val gridEntries: List<RecordCategoryOption?> = uiState.categories + listOf(null)
                         Column(
                             modifier = Modifier
@@ -553,9 +596,11 @@ fun AddTransactionScreen(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
-                                                FlowerDiscIcon(
+                                                CategoryStickerBadge(
                                                     glyph = catOrNull.glyph,
                                                     tone = catOrNull.tone,
+                                                    stickerKind = catOrNull.stickerKind,
+                                                    stickerValue = catOrNull.stickerValue,
                                                     size = 48.dp,
                                                     iconSize = 20.dp,
                                                     selected = selected,
@@ -577,7 +622,6 @@ fun AddTransactionScreen(
                                                 )
                                             }
                                         } else {
-                                            // 内联「+ 自定义」分类按钮
                                             val dashColor = cs.primary.copy(alpha = 0.5f)
                                             Column(
                                                 modifier = Modifier.weight(1f),
@@ -595,9 +639,7 @@ fun AddTransactionScreen(
                                                                 radius = (size.minDimension / 2f) - 1.dp.toPx(),
                                                                 style = Stroke(
                                                                     width = 1.4.dp.toPx(),
-                                                                    pathEffect = PathEffect.dashPathEffect(
-                                                                        floatArrayOf(10f, 8f),
-                                                                    ),
+                                                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
                                                                 ),
                                                             )
                                                         }
@@ -607,7 +649,7 @@ fun AddTransactionScreen(
                                                             role = Role.Button,
                                                             onClick = {
                                                                 focusManager.clearFocus()
-                                                                showAddCategorySheet = true
+                                                                addCategoryTarget = AddCategoryModalTarget.Level1
                                                             },
                                                         ),
                                                     contentAlignment = Alignment.Center,
@@ -627,9 +669,138 @@ fun AddTransactionScreen(
                                             }
                                         }
                                     }
-                                    // 补齐末行空位保持 4 列等宽对齐
                                     repeat(4 - rowEntries.size) {
                                         Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+
+                        // 按需滑出的二级细项 / 品牌贴纸行（选完一级分类自动呈现，不选也可直接完成记账）
+                        val activeParent = uiState.selectedCategory
+                        AnimatedVisibility(
+                            visible = activeParent != null,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            activeParent?.let { parent ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(cs.surfaceContainerLow.copy(alpha = 0.85f))
+                                        .border(1.dp, cs.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.record_sub_bar_title_format, parent.name),
+                                        style = TextStyle(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onSurfaceVariant,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        uiState.subCategories.forEach { sub ->
+                                            val subSelected = sub.id == uiState.selectedSubCategoryId
+                                            val chipShape = RoundedCornerShape(18.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(chipShape)
+                                                    .background(
+                                                        if (subSelected) cs.primaryContainer else cs.surface,
+                                                    )
+                                                    .border(
+                                                        width = if (subSelected) 1.5.dp else 1.dp,
+                                                        color = if (subSelected) cs.primary else cs.outlineVariant.copy(alpha = 0.5f),
+                                                        shape = chipShape,
+                                                    )
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        role = Role.RadioButton,
+                                                        onClick = {
+                                                            focusManager.clearFocus()
+                                                            onToggleSubCategory(sub.id)
+                                                        },
+                                                    )
+                                                    .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                            ) {
+                                                CategoryStickerBadge(
+                                                    glyph = sub.glyph,
+                                                    tone = sub.tone,
+                                                    stickerKind = sub.stickerKind,
+                                                    stickerValue = sub.stickerValue,
+                                                    size = 34.dp,
+                                                    iconSize = 16.dp,
+                                                    selected = subSelected,
+                                                )
+                                                Text(
+                                                    text = sub.name,
+                                                    maxLines = 1,
+                                                    style = TextStyle(
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = if (subSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                        color = if (subSelected) cs.primary else cs.onSurface,
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                    ),
+                                                )
+                                            }
+                                        }
+
+                                        // 末尾「+ 常喝 / 常买」快捷贴纸新增按钮
+                                        val dashColor = cs.primary.copy(alpha = 0.5f)
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(18.dp))
+                                                .background(cs.primaryContainer.copy(alpha = 0.35f))
+                                                .drawBehind {
+                                                    drawRoundRect(
+                                                        color = dashColor,
+                                                        cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                                                        style = Stroke(
+                                                            width = 1.2.dp.toPx(),
+                                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f)),
+                                                        ),
+                                                    )
+                                                }
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = {
+                                                        focusManager.clearFocus()
+                                                        addCategoryTarget = AddCategoryModalTarget.SubItem(
+                                                            parentId = parent.id,
+                                                            parentName = parent.name,
+                                                        )
+                                                    },
+                                                )
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            PlusGlyphIcon(tint = cs.primary, size = 14.dp, strokeWidthDp = 2.4.dp)
+                                            Text(
+                                                text = stringResource(R.string.record_sub_add_frequent),
+                                                style = TextStyle(
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.primary,
+                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -637,7 +808,7 @@ fun AddTransactionScreen(
                     }
                 }
 
-                // 2.4 支付方式 / 账户选择卡片（清晰展示图标 + 名称 + 备注 + 余额）
+                // 2.4 支付方式 / 账户选择卡片
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val accountHeaderRes = when (uiState.kind) {
                         TransactionKind.EXPENSE -> R.string.record_section_account_pay
@@ -753,7 +924,12 @@ fun AddTransactionScreen(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        // 备注输入框
+                        val activeSubName = uiState.selectedSubCategory?.name
+                        val dynamicNotePlaceholder = if (!activeSubName.isNullOrBlank()) {
+                            stringResource(R.string.record_note_placeholder_sub_format, activeSubName)
+                        } else {
+                            stringResource(R.string.record_note_placeholder)
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -789,8 +965,9 @@ fun AddTransactionScreen(
                                     ) {
                                         if (noteValue.isEmpty()) {
                                             Text(
-                                                text = stringResource(R.string.record_note_placeholder),
+                                                text = dynamicNotePlaceholder,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 style = TextStyle(
                                                     fontSize = 14.sp,
                                                     color = cs.onSurfaceVariant.copy(alpha = 0.7f),
@@ -821,7 +998,6 @@ fun AddTransactionScreen(
                             }
                         }
 
-                        // 照片 / 视频选择条
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -907,7 +1083,7 @@ fun AddTransactionScreen(
                 }
             }
 
-            // 3. 底部悬浮完成按钮（贴合软键盘或导航栏安全区）
+            // 3. 底部悬浮完成按钮
             ExpressivePrimaryPillButton(
                 text = if (uiState.isSaving) {
                     stringResource(R.string.record_submit_saving)
@@ -973,19 +1149,32 @@ fun AddTransactionScreen(
         )
     }
 
-    if (showAddCategorySheet) {
+    addCategoryTarget?.let { target ->
         AddCustomCategorySheet(
             kind = uiState.kind,
-            onDismiss = { showAddCategorySheet = false },
-            onConfirm = { name, glyph, tone ->
-                onAddCustomCategory(name, glyph, tone)
-                showAddCategorySheet = false
+            parentName = (target as? AddCategoryModalTarget.SubItem)?.parentName,
+            onDismiss = { addCategoryTarget = null },
+            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
+                onAddCustomCategory(
+                    name,
+                    glyph,
+                    tone,
+                    (target as? AddCategoryModalTarget.SubItem)?.parentId,
+                    stickerKind,
+                    stickerValue,
+                )
+                addCategoryTarget = null
             },
         )
     }
 }
 
 private enum class AccountPickerTarget { FROM, TO }
+
+private sealed interface AddCategoryModalTarget {
+    data object Level1 : AddCategoryModalTarget
+    data class SubItem(val parentId: String, val parentName: String) : AddCategoryModalTarget
+}
 
 @Composable
 private fun SelectedAccountCard(

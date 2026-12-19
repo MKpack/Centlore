@@ -9,4 +9,5 @@ data class UserProfileData(
     val monthlyBudgetCents: Long = 500_000L,
     val pendingLiabilityCents: Long = 0L,
     val onboardingCompleted: Boolean = false,
+    val hideAssetsByDefault: Boolean = true,
 )

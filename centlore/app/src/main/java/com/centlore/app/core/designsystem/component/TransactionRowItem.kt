@@ -59,9 +59,11 @@ fun TransactionRowItem(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FlowerDiscIcon(
+            CategoryStickerBadge(
                 glyph = transaction.glyph,
                 tone = transaction.tone,
+                stickerKind = transaction.stickerKind,
+                stickerValue = transaction.stickerValue,
                 size = 42.dp,
                 iconSize = 18.dp,
                 onClick = onClick,

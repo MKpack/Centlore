@@ -57,6 +57,8 @@ internal data class TransactionEntity(
     val isToday: Boolean,
     val inCurrentMonth: Boolean,
     val note: String,
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
 )
 
 internal fun TransactionEntity.toDomain() = TransactionRecord(
@@ -79,6 +81,8 @@ internal fun TransactionEntity.toDomain() = TransactionRecord(
     isToday = isToday,
     inCurrentMonth = inCurrentMonth,
     note = note,
+    stickerKind = stickerKind,
+    stickerValue = stickerValue,
 )
 
 internal fun TransactionRecord.toEntity() = TransactionEntity(
@@ -101,4 +105,6 @@ internal fun TransactionRecord.toEntity() = TransactionEntity(
     isToday = isToday,
     inCurrentMonth = inCurrentMonth,
     note = note,
+    stickerKind = stickerKind,
+    stickerValue = stickerValue,
 )

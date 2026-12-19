@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.feature.statistics.components.CategoryDrilldownSheet
 import com.centlore.app.feature.statistics.components.resolveStatsSlotColor
 
 // 07_统计（对齐 2026-12-12 定稿 07_统计.png）：
@@ -73,6 +75,7 @@ import com.centlore.app.feature.statistics.components.resolveStatsSlotColor
 fun StatisticsRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
@@ -88,6 +91,7 @@ fun StatisticsRoute(
         onSelectBar = viewModel::onSelectBar,
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
+        onTransactionClick = onTransactionClick,
         onAvatarClick = onAvatarClick,
         showBottomBar = showBottomBar,
         showTopAvatar = showTopAvatar,
@@ -105,12 +109,14 @@ fun StatisticsScreen(
     onSelectBar: (MonthlyBarPoint) -> Unit = {},
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
+    var drilldownSlice by remember { mutableStateOf<CategoryRankSliceUi?>(null) }
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -482,12 +488,11 @@ fun StatisticsScreen(
                         ),
                     )
                     Text(
-                        text = stringResource(R.string.stats_total_reconcile_format, formatCentsGrouped(uiState.totalCents)),
+                        text = stringResource(R.string.stats_drilldown_hint),
                         style = TextStyle(
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = cs.onSurfaceVariant,
-                            fontFeatureSettings = TABULAR_NUMS,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.primary,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
@@ -504,6 +509,12 @@ fun StatisticsScreen(
                                 .fillMaxWidth()
                                 .clip(shape)
                                 .background(cs.surfaceContainerLow)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { drilldownSlice = item },
+                                )
                                 .padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -513,7 +524,7 @@ fun StatisticsScreen(
                                 tone = item.tone,
                                 size = 42.dp,
                                 iconSize = 18.dp,
-                                onClick = {},
+                                onClick = { drilldownSlice = item },
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -548,7 +559,7 @@ fun StatisticsScreen(
                                         )
                                     }
                                     Text(
-                                        text = "¥ ${formatCentsGrouped(item.amountCents)}",
+                                        text = "¥ ${formatCentsGrouped(item.amountCents)} ›",
                                         style = TextStyle(
                                             fontSize = 14.5.sp,
                                             fontWeight = FontWeight.Bold,
@@ -591,5 +602,22 @@ fun StatisticsScreen(
                 )
             }
         }
+    }
+
+    drilldownSlice?.let { target ->
+        val periodCaption = if (uiState.period == StatsPeriodTab.MONTH) {
+            "${uiState.activeYear}年${uiState.activeMonth}月"
+        } else {
+            "${uiState.activeYear}年"
+        }
+        CategoryDrilldownSheet(
+            slice = target,
+            periodCaption = periodCaption,
+            onTransactionClick = { txId ->
+                drilldownSlice = null
+                onTransactionClick(txId)
+            },
+            onDismiss = { drilldownSlice = null },
+        )
     }
 }

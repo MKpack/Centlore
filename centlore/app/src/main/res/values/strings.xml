@@ -431,4 +431,43 @@
     <string name="category_sheet_icon_label">选择图标</string>
     <string name="category_sheet_color_label">选择色系</string>
     <string name="category_sheet_confirm">添加分类</string>
+
+    <!-- Profile Privacy & General Settings -->
+    <string name="profile_settings_title">偏好与隐私设置</string>
+    <string name="profile_settings_section_privacy">资产隐私</string>
+    <string name="profile_settings_hide_assets_title">打开账户页默认隐藏资产</string>
+    <string name="profile_settings_hide_assets_sub_on">当前默认隐藏：点击头像进入后自动遮罩金额，点小眼睛或单项可临时查看</string>
+    <string name="profile_settings_hide_assets_sub_off">当前默认显示：点击头像进入后直接展示总资产与各账户余额</string>
+    <string name="profile_settings_section_general">记账与外观</string>
+    <string name="profile_settings_categories_sub">管理一级大类与二级品牌/单品贴纸</string>
+    <string name="profile_settings_theme_sub">切换浅深色模式与 HCT 主题调色板</string>
+
+    <!-- Sub-Category Stickers & Brand Atlas -->
+    <string name="record_sub_bar_title_format">%1$s · 细分贴纸（可选）</string>
+    <string name="record_sub_add_frequent">常喝 / 常买</string>
+    <string name="record_note_placeholder_sub_format">留空将默认记为「%1$s」</string>
+    <string name="category_sheet_title_sub_format">在「%1$s」下添加细项</string>
+    <string name="category_sheet_title_edit">编辑分类 / 贴纸</string>
+    <string name="category_sheet_save">保存修改</string>
+    <string name="category_sheet_mode_sticker">单品贴纸</string>
+    <string name="category_sheet_mode_emoji">单字/Emoji</string>
+    <string name="category_sheet_mode_photo">相册小图</string>
+    <string name="category_sheet_mode_glyph">极简线稿</string>
+    <string name="category_sheet_emoji_label">输入 1 个 Emoji 或汉字</string>
+    <string name="category_sheet_emoji_placeholder">如：🧋、☕、茶、猫</string>
+    <string name="category_sheet_photo_pick">从相册选取并自动裁切</string>
+    <string name="category_sheet_photo_change">重新选择照片</string>
+    <string name="category_mgmt_sub_count_format">%1$d 个细项贴纸</string>
+    <string name="category_mgmt_add_sub_btn">+ 添加细项 / 品牌贴纸</string>
+    <string name="category_mgmt_edit_btn">编辑</string>
+
+    <!-- Statistics Drilldown Atlas -->
+    <string name="stats_drilldown_hint">点击大类查看单品图鉴 ›</string>
+    <string name="stats_drilldown_title_format">%1$s · 消费图鉴</string>
+    <string name="stats_drilldown_summary_format">共 %1$d 笔 · 合计 ¥ %2$s</string>
+    <string name="stats_drilldown_ranking_title">单品 / 品牌排行榜</string>
+    <string name="stats_drilldown_count_format">%1$d 次</string>
+    <string name="stats_drilldown_recent_title">相关账单明细</string>
+    <string name="stats_drilldown_photos_title">关联生活影像</string>
+    <string name="stats_drilldown_empty">该周期暂无细分消费记录</string>
 </resources>

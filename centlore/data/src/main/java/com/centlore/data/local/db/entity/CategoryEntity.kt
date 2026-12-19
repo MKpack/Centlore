@@ -6,11 +6,12 @@ import androidx.room.PrimaryKey
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
 
-// 表 3：预置与用户可扩展分类表（通勤、餐饮等预置项，支持用户持续添加）
+// 表 3：预置与用户可扩展分类表（支持一级大类与二级细项/品牌贴纸关联）
 @Entity(
     tableName = "categories",
     indices = [
         Index(value = ["kind", "isArchived", "sortOrder"]),
+        Index(value = ["parentId"]),
     ],
 )
 internal data class CategoryEntity(
@@ -24,6 +25,9 @@ internal data class CategoryEntity(
     val sortOrder: Int,
     val isArchived: Boolean,
     val createdAtEpochMs: Long,
+    val parentId: String? = null,
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
 )
 
 internal fun CategoryEntity.toDomain() = CategoryRecord(
@@ -37,6 +41,9 @@ internal fun CategoryEntity.toDomain() = CategoryRecord(
     sortOrder = sortOrder,
     isArchived = isArchived,
     createdAtEpochMs = createdAtEpochMs,
+    parentId = parentId,
+    stickerKind = stickerKind,
+    stickerValue = stickerValue,
 )
 
 internal fun CategoryRecord.toEntity() = CategoryEntity(
@@ -50,4 +57,7 @@ internal fun CategoryRecord.toEntity() = CategoryEntity(
     sortOrder = sortOrder,
     isArchived = isArchived,
     createdAtEpochMs = createdAtEpochMs,
+    parentId = parentId,
+    stickerKind = stickerKind,
+    stickerValue = stickerValue,
 )

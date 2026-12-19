@@ -8,7 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,7 +20,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -27,9 +27,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -57,6 +60,7 @@ import com.centlore.app.feature.onboarding.OnboardingFlowRoute
 import com.centlore.app.feature.onboarding.accounts.InitialBalanceStandaloneRoute
 import com.centlore.app.feature.onboarding.profile.ProfileSetupStandaloneRoute
 import com.centlore.app.feature.profile.ProfileRoute
+import com.centlore.app.feature.profile.ProfileSettingsRoute
 import com.centlore.app.feature.record.AddTransactionRoute
 import com.centlore.app.feature.security.ProtectedPageGate
 import com.centlore.app.feature.statistics.StatisticsRoute
@@ -98,7 +102,9 @@ fun CentloreNavHost(
             MainTab.STATS -> CentloreDestinations.STATISTICS
             MainTab.MEMORIES -> CentloreDestinations.MEMORIES
         }
-        if (currentRoute == target) return
+        // 实时读取 navController 当前路由，避免被手势协程捕获过期路由导致无法滑回首页
+        val liveRoute = navController.currentDestination?.route.orEmpty()
+        if (liveRoute == target) return
         navController.navigate(target) {
             popUpTo(CentloreDestinations.HOME) {
                 saveState = true
@@ -109,7 +115,8 @@ fun CentloreNavHost(
     }
 
     fun openProfileAccounts() {
-        if (currentRoute == CentloreDestinations.PROFILE_ACCOUNTS) return
+        val liveRoute = navController.currentDestination?.route.orEmpty()
+        if (liveRoute == CentloreDestinations.PROFILE_ACCOUNTS) return
         navController.navigate(CentloreDestinations.PROFILE_ACCOUNTS) {
             launchSingleTop = true
         }
@@ -133,7 +140,7 @@ fun CentloreNavHost(
 
     val globalSnapshot by LedgerRepository.snapshot.collectAsState()
     val latestActiveTab by rememberUpdatedState(activeMainTab)
-    var tabDragAccumX by remember { mutableFloatStateOf(0f) }
+    val latestSwitchTab by rememberUpdatedState(::switchMainTab)
 
     fun routeTabOrdinal(route: String): Int = when (route) {
         CentloreDestinations.HOME, CentloreDestinations.HOME_EVENT_VIEW, CentloreDestinations.HOME_QUICK_MENU -> 0
@@ -155,29 +162,48 @@ fun CentloreNavHost(
                         .fillMaxSize()
                         .then(if (showQuickMenu) Modifier.blur(14.dp) else Modifier)
                         .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { tabDragAccumX = 0f },
-                                onHorizontalDrag = { _, dragAmount ->
-                                    if (latestActiveTab != null) {
-                                        tabDragAccumX += dragAmount
+                            val thresholdPx = 64.dp.toPx()
+                            val touchSlopPx = viewConfiguration.touchSlop
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val startTab = latestActiveTab ?: return@awaitEachGesture
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                var cancelled = false
+
+                                while (true) {
+                                    // 在 Main 阶段读取事件：若子级横向滑动控件（照片条、趋势卡等）已消费事件，则主动让位不抢手势
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                        ?: event.changes.firstOrNull()
+                                        ?: break
+                                    if (!change.pressed) break
+                                    if (change.isConsumed) {
+                                        cancelled = true
+                                        break
                                     }
-                                },
-                                onDragEnd = {
-                                    val curTab = latestActiveTab
-                                    val thresholdPx = 68.dp.toPx()
-                                    if (curTab != null) {
-                                        val tabs = MainTab.entries
-                                        val curIdx = curTab.ordinal
-                                        if (tabDragAccumX <= -thresholdPx && curIdx < tabs.lastIndex) {
-                                            switchMainTab(tabs[curIdx + 1])
-                                        } else if (tabDragAccumX >= thresholdPx && curIdx > 0) {
-                                            switchMainTab(tabs[curIdx - 1])
-                                        }
+                                    val delta = change.positionChange()
+                                    totalDx += delta.x
+                                    totalDy += delta.y
+                                    if (abs(totalDy) > touchSlopPx && abs(totalDy) > abs(totalDx) * 1.15f) {
+                                        cancelled = true
+                                        break
                                     }
-                                    tabDragAccumX = 0f
-                                },
-                                onDragCancel = { tabDragAccumX = 0f },
-                            )
+                                }
+
+                                if (!cancelled &&
+                                    abs(totalDx) >= thresholdPx &&
+                                    abs(totalDx) > abs(totalDy) * 1.45f
+                                ) {
+                                    val tabs = MainTab.entries
+                                    val curIdx = startTab.ordinal
+                                    if (totalDx < 0f && curIdx < tabs.lastIndex) {
+                                        latestSwitchTab(tabs[curIdx + 1])
+                                    } else if (totalDx > 0f && curIdx > 0) {
+                                        latestSwitchTab(tabs[curIdx - 1])
+                                    }
+                                }
+                            }
                         },
                 ) {
                     NavHost(
@@ -259,6 +285,7 @@ fun CentloreNavHost(
                             CentloreMotion.pushExit()
                         }
                     },
+                    popEnterTransition = { CentloreMotion.pushPopEnter() },
                     popExitTransition = { CentloreMotion.pushPopExit() },
                 ) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
@@ -340,6 +367,7 @@ fun CentloreNavHost(
                         StatisticsRoute(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { navController.navigate(CentloreDestinations.addTransaction()) },
+                            onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             showBottomBar = false,
                             showTopAvatar = false,
@@ -384,8 +412,6 @@ fun CentloreNavHost(
                             defaultValue = 1
                         },
                     ),
-                    enterTransition = { CentloreMotion.pushEnter() },
-                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) { entry ->
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         val eventId = entry.arguments?.getString("eventId") ?: "ev_grad_trip"
@@ -441,8 +467,6 @@ fun CentloreNavHost(
 
                 composable(
                     route = CentloreDestinations.PROFILE_ACCOUNTS,
-                    enterTransition = { CentloreMotion.pushEnter() },
-                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) {
                     ProtectedPageGate(
                         destination = ProtectedDestination.PROFILE_ACCOUNTS,
@@ -452,6 +476,7 @@ fun CentloreNavHost(
                             onBack = { navController.popBackStack() },
                             onEditProfile = { navController.navigate(CentloreDestinations.EDIT_PROFILE_STANDALONE) },
                             onEditAccounts = { navController.navigate(CentloreDestinations.EDIT_ACCOUNTS_STANDALONE) },
+                            onOpenSettings = { navController.navigate(CentloreDestinations.PROFILE_SETTINGS) },
                             onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
                             onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
                         )
@@ -459,9 +484,17 @@ fun CentloreNavHost(
                 }
 
                 composable(
+                    route = CentloreDestinations.PROFILE_SETTINGS,
+                ) {
+                    ProfileSettingsRoute(
+                        onBack = { navController.popBackStack() },
+                        onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
+                        onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
+                    )
+                }
+
+                composable(
                     route = CentloreDestinations.THEME_SETTINGS,
-                    enterTransition = { CentloreMotion.pushEnter() },
-                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) {
                     ThemeSettingsRoute(
                         onBack = { navController.popBackStack() },
@@ -471,8 +504,6 @@ fun CentloreNavHost(
 
                 composable(
                     route = CentloreDestinations.CATEGORY_MANAGEMENT,
-                    enterTransition = { CentloreMotion.pushEnter() },
-                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) {
                     CategoryManagementRoute(
                         onBack = { navController.popBackStack() },
@@ -481,8 +512,6 @@ fun CentloreNavHost(
 
                 composable(
                     route = CentloreDestinations.EDIT_PROFILE_STANDALONE,
-                    enterTransition = { CentloreMotion.pushEnter() },
-                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) {
                     ProfileSetupStandaloneRoute(
                         onBack = { navController.popBackStack() },
@@ -492,8 +521,6 @@ fun CentloreNavHost(
 
                 composable(
                     route = CentloreDestinations.EDIT_ACCOUNTS_STANDALONE,
-                    enterTransition = { CentloreMotion.pushEnter() },
-                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) {
                     InitialBalanceStandaloneRoute(
                         onBack = { navController.popBackStack() },

@@ -45,6 +45,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
+import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
@@ -208,10 +209,12 @@ fun TransactionDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        FlowerDiscIcon(
+                        CategoryStickerBadge(
                             glyph = tx.glyph,
                             tone = tx.tone,
-                            size = 56.dp,
+                            stickerKind = tx.stickerKind,
+                            stickerValue = tx.stickerValue,
+                            size = 58.dp,
                             iconSize = 24.dp,
                         )
                         Text(

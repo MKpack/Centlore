@@ -13,5 +13,6 @@ interface UserPreferencesRepository {
     suspend fun updateDefaultEventName(name: String)
     suspend fun updateCurrencyCode(code: String)
     suspend fun setOnboardingCompleted(completed: Boolean)
+    suspend fun setHideAssetsByDefault(hidden: Boolean)
     suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData)
 }

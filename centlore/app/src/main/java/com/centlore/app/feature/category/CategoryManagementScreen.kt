@@ -1,5 +1,10 @@
 package com.centlore.app.feature.category
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
@@ -39,14 +49,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGroup
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
-import com.centlore.app.core.designsystem.component.FlowerDiscIcon
+import com.centlore.app.core.designsystem.component.PencilEditIcon
 import com.centlore.app.core.designsystem.component.TrashCanIcon
-import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
@@ -59,35 +70,89 @@ fun CategoryManagementRoute(
 ) {
     val allCategories by LedgerRepository.categories.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = 支出, 1 = 收入
-    var showAddSheet by remember { mutableStateOf(false) }
+    var showAddLevel1Sheet by remember { mutableStateOf(false) }
+    var addingSubForParent by remember { mutableStateOf<CategoryRecord?>(null) }
+    var editingCategory by remember { mutableStateOf<CategoryRecord?>(null) }
 
     val activeKind = if (selectedTab == 0) TransactionKind.EXPENSE else TransactionKind.INCOME
     val domainKind = if (selectedTab == 0) DomainTransactionKind.EXPENSE else DomainTransactionKind.INCOME
-    val filtered = remember(allCategories, domainKind) {
+    val activeOfKind = remember(allCategories, domainKind) {
         allCategories.filter { !it.isArchived && it.kind == domainKind }
+    }
+    val level1List = remember(activeOfKind) {
+        activeOfKind.filter { !it.isSubCategory }
+    }
+    val subByParent = remember(activeOfKind) {
+        activeOfKind.filter { it.isSubCategory }.groupBy { it.parentId.orEmpty() }
     }
 
     CategoryManagementScreen(
         selectedTab = selectedTab,
-        categories = filtered,
+        level1Categories = level1List,
+        subCategoriesByParent = subByParent,
         onBack = onBack,
         onSelectTab = { selectedTab = it },
-        onAddCategoryClick = { showAddSheet = true },
+        onAddLevel1Click = { showAddLevel1Sheet = true },
+        onAddSubClick = { parent -> addingSubForParent = parent },
+        onEditCategory = { cat -> editingCategory = cat },
         onDeleteCategory = { LedgerRepository.archiveCategory(it.id) },
     )
 
-    if (showAddSheet) {
+    if (showAddLevel1Sheet) {
         AddCustomCategorySheet(
             kind = activeKind,
-            onDismiss = { showAddSheet = false },
-            onConfirm = { name, glyph, tone ->
+            onDismiss = { showAddLevel1Sheet = false },
+            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
                 LedgerRepository.addCustomCategory(
                     name = name,
                     kind = activeKind,
                     glyph = glyph,
                     tone = tone,
+                    parentId = null,
+                    stickerKind = stickerKind,
+                    stickerValue = stickerValue,
                 )
-                showAddSheet = false
+                showAddLevel1Sheet = false
+            },
+        )
+    }
+
+    addingSubForParent?.let { parent ->
+        AddCustomCategorySheet(
+            kind = activeKind,
+            parentName = parent.name,
+            onDismiss = { addingSubForParent = null },
+            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
+                LedgerRepository.addCustomCategory(
+                    name = name,
+                    kind = activeKind,
+                    glyph = glyph,
+                    tone = tone,
+                    parentId = parent.id,
+                    stickerKind = stickerKind,
+                    stickerValue = stickerValue,
+                    statsGroupOverride = parent.statsGroup,
+                )
+                addingSubForParent = null
+            },
+        )
+    }
+
+    editingCategory?.let { target ->
+        AddCustomCategorySheet(
+            kind = if (target.kind == DomainTransactionKind.INCOME) TransactionKind.INCOME else TransactionKind.EXPENSE,
+            editingCategory = target,
+            onDismiss = { editingCategory = null },
+            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
+                LedgerRepository.updateCategory(
+                    categoryId = target.id,
+                    name = name,
+                    glyph = glyph,
+                    tone = tone,
+                    stickerKind = stickerKind,
+                    stickerValue = stickerValue,
+                )
+                editingCategory = null
             },
         )
     }
@@ -96,13 +161,19 @@ fun CategoryManagementRoute(
 @Composable
 fun CategoryManagementScreen(
     selectedTab: Int,
-    categories: List<CategoryRecord>,
+    level1Categories: List<CategoryRecord>,
+    subCategoriesByParent: Map<String, List<CategoryRecord>>,
     onBack: () -> Unit,
     onSelectTab: (Int) -> Unit,
-    onAddCategoryClick: () -> Unit,
+    onAddLevel1Click: () -> Unit,
+    onAddSubClick: (CategoryRecord) -> Unit,
+    onEditCategory: (CategoryRecord) -> Unit,
     onDeleteCategory: (CategoryRecord) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    var expandedParentIds by remember(selectedTab) {
+        mutableStateOf(setOf("cat_drink", "cat_dining"))
+    }
 
     CentloreCanvas {
         Column(
@@ -147,7 +218,7 @@ fun CategoryManagementScreen(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = stringResource(R.string.category_mgmt_count_format, categories.size),
+                text = stringResource(R.string.category_mgmt_count_format, level1Categories.size),
                 modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                 style = TextStyle(
                     fontSize = 12.5.sp,
@@ -162,87 +233,246 @@ fun CategoryManagementScreen(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                categories.forEachIndexed { idx, cat ->
+                level1Categories.forEach { cat ->
                     val glyph = runCatching { GlyphKind.valueOf(cat.glyphKey) }.getOrDefault(GlyphKind.MORE_DOTS)
-                    val tone = runCatching { FlowerSemanticTone.valueOf(cat.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER)
-                    val shape = contiguousGroupItemShape(idx, categories.size)
-                    Row(
+                    val tone = runCatching { FlowerSemanticTone.valueOf(cat.toneKey) }
+                        .getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER)
+                    val children = subCategoriesByParent[cat.id].orEmpty()
+                    val isExpanded = cat.id in expandedParentIds
+
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(shape)
-                            .background(cs.surfaceContainerLow)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(cs.surfaceContainerLow),
                     ) {
-                        FlowerDiscIcon(
-                            glyph = glyph,
-                            tone = tone,
-                            size = 42.dp,
-                            iconSize = 19.dp,
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                text = cat.name,
-                                style = TextStyle(
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.onSurface,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                            Text(
-                                text = cat.statsGroup,
-                                style = TextStyle(
-                                    fontSize = 12.sp,
-                                    color = cs.onSurfaceVariant,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-
-                        Box(
+                        // 一级大类主行（点击展开/收起二级细项贴纸）
+                        Row(
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .background(if (cat.isPreset) cs.surfaceContainer else cs.primaryContainer)
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                                .fillMaxWidth()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        expandedParentIds = if (isExpanded) {
+                                            expandedParentIds - cat.id
+                                        } else {
+                                            expandedParentIds + cat.id
+                                        }
+                                    },
+                                )
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(
-                                text = if (cat.isPreset) {
-                                    stringResource(R.string.category_mgmt_preset_badge)
-                                } else {
-                                    stringResource(R.string.category_mgmt_custom_badge)
-                                },
-                                style = TextStyle(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (cat.isPreset) cs.onSurfaceVariant else cs.onPrimaryContainer,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
+                            CategoryStickerBadge(
+                                glyph = glyph,
+                                tone = tone,
+                                stickerKind = cat.stickerKind,
+                                stickerValue = cat.stickerValue,
+                                size = 42.dp,
+                                iconSize = 19.dp,
                             )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = cat.name,
+                                        style = TextStyle(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(if (cat.isPreset) cs.surfaceContainer else cs.primaryContainer)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(
+                                            text = if (cat.isPreset) {
+                                                stringResource(R.string.category_mgmt_preset_badge)
+                                            } else {
+                                                stringResource(R.string.category_mgmt_custom_badge)
+                                            },
+                                            style = TextStyle(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (cat.isPreset) cs.onSurfaceVariant else cs.onPrimaryContainer,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (children.isNotEmpty()) {
+                                        "${cat.statsGroup} · ${stringResource(R.string.category_mgmt_sub_count_format, children.size)}"
+                                    } else {
+                                        cat.statsGroup
+                                    },
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        color = cs.onSurfaceVariant,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+
+                            if (!cat.isPreset) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(cs.surfaceContainer)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = { onEditCategory(cat) },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    PencilEditIcon(tint = cs.onSurfaceVariant, size = 14.dp)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(cs.errorContainer.copy(alpha = 0.72f))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = { onDeleteCategory(cat) },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    TrashCanIcon(tint = cs.error, size = 15.dp)
+                                }
+                            }
+
+                            ChevronDownSmallIcon(tint = cs.onSurfaceVariant, size = 16.dp)
                         }
 
-                        // 允许删除用户自定义分类（以及保留至少 1 个分类的前提下隐藏多余项）
-                        if (!cat.isPreset) {
-                            Box(
+                        // 展开区域：该大类下的二级细项 / 品牌贴纸列表 + 添加按钮
+                        AnimatedVisibility(
+                            visible = isExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            Column(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(cs.errorContainer.copy(alpha = 0.72f))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = { onDeleteCategory(cat) },
-                                    ),
-                                contentAlignment = Alignment.Center,
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                TrashCanIcon(tint = cs.error, size = 16.dp)
+                                children.forEach { sub ->
+                                    val subGlyph = runCatching { GlyphKind.valueOf(sub.glyphKey) }.getOrDefault(glyph)
+                                    val subTone = runCatching { FlowerSemanticTone.valueOf(sub.toneKey) }.getOrDefault(tone)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(cs.surface)
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        CategoryStickerBadge(
+                                            glyph = subGlyph,
+                                            tone = subTone,
+                                            stickerKind = sub.stickerKind,
+                                            stickerValue = sub.stickerValue,
+                                            size = 38.dp,
+                                            iconSize = 17.dp,
+                                        )
+                                        Text(
+                                            text = sub.name,
+                                            modifier = Modifier.weight(1f),
+                                            style = TextStyle(
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = cs.onSurface,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(cs.surfaceContainerLow)
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = { onEditCategory(sub) },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            PencilEditIcon(tint = cs.onSurfaceVariant, size = 13.dp)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(cs.errorContainer.copy(alpha = 0.65f))
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = { onDeleteCategory(sub) },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            TrashCanIcon(tint = cs.error, size = 14.dp)
+                                        }
+                                    }
+                                }
+
+                                val dashColor = cs.primary.copy(alpha = 0.45f)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(cs.primaryContainer.copy(alpha = 0.32f))
+                                        .drawBehind {
+                                            drawRoundRect(
+                                                color = dashColor,
+                                                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                                                style = Stroke(
+                                                    width = 1.2.dp.toPx(),
+                                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+                                                ),
+                                            )
+                                        }
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = { onAddSubClick(cat) },
+                                        )
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.category_mgmt_add_sub_btn),
+                                        style = TextStyle(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.primary,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -254,7 +484,7 @@ fun CategoryManagementScreen(
                 leadingPlus = true,
                 heightDp = 56,
                 modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
-                onClick = onAddCategoryClick,
+                onClick = onAddLevel1Click,
             )
         }
     }

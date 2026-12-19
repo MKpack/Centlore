@@ -33,6 +33,9 @@ data class RecordCategoryOption(
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
     val isPreset: Boolean = true,
+    val parentId: String? = null,
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
 )
 
 data class RecordEventOption(
@@ -49,8 +52,10 @@ data class AddTransactionUiState(
     val kind: TransactionKind = TransactionKind.EXPENSE,
     val currencyCode: String = "CNY",
     val timeText: String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
-    val categories: List<RecordCategoryOption> = emptyList(),
+    val categories: List<RecordCategoryOption> = emptyList(), // 仅一级大类（默认极简）
     val selectedCategoryId: String = "",
+    val subCategories: List<RecordCategoryOption> = emptyList(), // 当前一级大类下的二级细项/品牌贴纸
+    val selectedSubCategoryId: String? = null,
     val accountOptions: List<Account> = emptyList(),
     val selectedAccountId: String? = null,
     val selectedToAccountId: String? = null,
@@ -71,10 +76,18 @@ data class AddTransactionUiState(
 
     val selectedCategory: RecordCategoryOption?
         get() = categories.firstOrNull { it.id == selectedCategoryId } ?: categories.firstOrNull()
+
+    val selectedSubCategory: RecordCategoryOption?
+        get() = selectedSubCategoryId?.let { subId -> subCategories.firstOrNull { it.id == subId } }
+
+    // 最终生效的分类：若用户点选了二级贴纸，则以细项入账；否则直接以一级大类入账（不增加步骤）
+    val effectiveCategory: RecordCategoryOption?
+        get() = selectedSubCategory ?: selectedCategory
 }
 
 private data class RecordFormMeta(
     val selectedCategoryId: String,
+    val selectedSubCategoryId: String?,
     val selectedAccountId: String?,
     val selectedToAccountId: String?,
     val selectedEventId: String,
@@ -89,6 +102,7 @@ class AddTransactionViewModel(
 
     private val kind = MutableStateFlow(TransactionKind.EXPENSE)
     private val selectedCategoryId = MutableStateFlow("")
+    private val selectedSubCategoryId = MutableStateFlow<String?>(null)
     private val selectedAccountId = MutableStateFlow<String?>(null)
     private val selectedToAccountId = MutableStateFlow<String?>(null)
     private val selectedEventId = MutableStateFlow("ev_default")
@@ -106,13 +120,16 @@ class AddTransactionViewModel(
     private val currentTimeText = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
 
     private val formMetaFlow = combine(
-        combine(selectedCategoryId, selectedAccountId, selectedToAccountId) { c, a, to -> Triple(c, a, to) },
+        combine(selectedCategoryId, selectedSubCategoryId, selectedAccountId, selectedToAccountId) { c, sub, a, to ->
+            Quad(c, sub, a, to)
+        },
         combine(selectedEventId, pickedMedia, validationErrorRes, isSaving) { ev, media, err, saving ->
             Quad(ev, media, err, saving)
         },
-    ) { (catId, accId, toAccId), (evId, media, err, saving) ->
+    ) { (catId, subId, accId, toAccId), (evId, media, err, saving) ->
         RecordFormMeta(
             selectedCategoryId = catId,
+            selectedSubCategoryId = subId,
             selectedAccountId = accId,
             selectedToAccountId = toAccId,
             selectedEventId = evId,
@@ -137,7 +154,7 @@ class AddTransactionViewModel(
         } else {
             DomainTransactionKind.EXPENSE
         }
-        val filteredCategories = allCategories
+        val activeForKind = allCategories
             .filter { !it.isArchived && it.kind == targetDomainKind }
             .map { rec ->
                 RecordCategoryOption(
@@ -148,14 +165,20 @@ class AddTransactionViewModel(
                     tone = runCatching { FlowerSemanticTone.valueOf(rec.toneKey) }
                         .getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
                     isPreset = rec.isPreset,
+                    parentId = rec.parentId,
+                    stickerKind = rec.stickerKind,
+                    stickerValue = rec.stickerValue,
                 )
             }
 
-        val resolvedCatId = if (filteredCategories.any { it.id == meta.selectedCategoryId }) {
+        val level1Categories = activeForKind.filter { it.parentId.isNullOrBlank() }
+        val resolvedCatId = if (level1Categories.any { it.id == meta.selectedCategoryId }) {
             meta.selectedCategoryId
         } else {
-            filteredCategories.firstOrNull()?.id.orEmpty()
+            level1Categories.firstOrNull()?.id.orEmpty()
         }
+        val subCategories = activeForKind.filter { it.parentId == resolvedCatId }
+        val resolvedSubId = meta.selectedSubCategoryId?.takeIf { id -> subCategories.any { it.id == id } }
 
         val accounts = snap.accounts
         val resolvedFromId = meta.selectedAccountId?.takeIf { id -> accounts.any { it.id == id } }
@@ -168,8 +191,10 @@ class AddTransactionViewModel(
             kind = k,
             currencyCode = currCode,
             timeText = currentTimeText,
-            categories = filteredCategories,
+            categories = level1Categories,
             selectedCategoryId = resolvedCatId,
+            subCategories = subCategories,
+            selectedSubCategoryId = resolvedSubId,
             accountOptions = accounts,
             selectedAccountId = resolvedFromId,
             selectedToAccountId = resolvedToId,
@@ -196,6 +221,7 @@ class AddTransactionViewModel(
         if (kind.value == next) return
         kind.value = next
         selectedCategoryId.value = ""
+        selectedSubCategoryId.value = null
         validationErrorRes.value = null
     }
 
@@ -210,22 +236,48 @@ class AddTransactionViewModel(
     }
 
     fun onSelectCategory(categoryId: String) {
-        selectedCategoryId.value = categoryId
+        if (selectedCategoryId.value != categoryId) {
+            selectedCategoryId.value = categoryId
+            selectedSubCategoryId.value = null
+        }
+    }
+
+    // 点选二级细项/贴纸（再次点击可取消，回到仅选一级大类）
+    fun onToggleSubCategory(subCategoryId: String) {
+        selectedSubCategoryId.value = if (selectedSubCategoryId.value == subCategoryId) {
+            null
+        } else {
+            subCategoryId
+        }
     }
 
     fun onAddCustomCategory(
         name: String,
         glyph: GlyphKind,
         tone: FlowerSemanticTone,
+        parentId: String? = null,
+        stickerKind: String = "GLYPH",
+        stickerValue: String = "",
     ) {
+        val parentCat = parentId?.let { pid -> uiState.value.categories.firstOrNull { it.id == pid } }
         val newId = repository.addCustomCategory(
             name = name,
             kind = kind.value,
             glyph = glyph,
             tone = tone,
+            parentId = parentId,
+            stickerKind = stickerKind,
+            stickerValue = stickerValue,
+            statsGroupOverride = parentCat?.statsGroup,
         )
         if (newId != null) {
-            selectedCategoryId.value = newId
+            if (parentId.isNullOrBlank()) {
+                selectedCategoryId.value = newId
+                selectedSubCategoryId.value = null
+            } else {
+                selectedCategoryId.value = parentId
+                selectedSubCategoryId.value = newId
+            }
         }
     }
 
@@ -266,6 +318,7 @@ class AddTransactionViewModel(
         val matched = uiState.value.categories.firstOrNull { it.name in targetCategoryNames }
         if (matched != null) {
             selectedCategoryId.value = matched.id
+            selectedSubCategoryId.value = null
         }
     }
 
@@ -320,7 +373,7 @@ class AddTransactionViewModel(
         validationErrorRes.value = null
         isSaving.value = true
         val mediaSnapshot = state.pickedMedia.map { it.uri to it.isVideo }
-        val chosenCat = state.selectedCategory
+        val chosenCat = state.effectiveCategory
         val remarkSnapshot = noteInput.trim()
 
         viewModelScope.launch {
@@ -362,6 +415,8 @@ class AddTransactionViewModel(
                 toAccountId = if (state.kind == TransactionKind.TRANSFER) toAcc?.id else null,
                 toAccountName = if (state.kind == TransactionKind.TRANSFER) toAcc?.profileName else null,
                 attachments = savedAttachments,
+                stickerKind = if (state.kind == TransactionKind.TRANSFER) "GLYPH" else chosenCat?.stickerKind ?: "GLYPH",
+                stickerValue = if (state.kind == TransactionKind.TRANSFER) "" else chosenCat?.stickerValue.orEmpty(),
             )
             isSaving.value = false
             onSavedAndClose()

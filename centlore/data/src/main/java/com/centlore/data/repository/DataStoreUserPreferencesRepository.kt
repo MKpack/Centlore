@@ -29,6 +29,7 @@ internal class DataStoreUserPreferencesRepository(
                 monthlyBudgetCents = prefs[KEY_MONTHLY_BUDGET_CENTS] ?: 500_000L,
                 pendingLiabilityCents = prefs[KEY_PENDING_LIABILITY_CENTS] ?: 0L,
                 onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
+                hideAssetsByDefault = prefs[KEY_HIDE_ASSETS_BY_DEFAULT] ?: true,
             )
         }
 
@@ -65,6 +66,10 @@ internal class DataStoreUserPreferencesRepository(
         context.centloreUserDataStore.edit { it[KEY_ONBOARDING_COMPLETED] = completed }
     }
 
+    override suspend fun setHideAssetsByDefault(hidden: Boolean) {
+        context.centloreUserDataStore.edit { it[KEY_HIDE_ASSETS_BY_DEFAULT] = hidden }
+    }
+
     override suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData) {
         context.centloreUserDataStore.edit { prefs ->
             val current = ThemeConfigData(
@@ -92,6 +97,7 @@ internal class DataStoreUserPreferencesRepository(
         private val KEY_MONTHLY_BUDGET_CENTS = longPreferencesKey("monthly_budget_cents")
         private val KEY_PENDING_LIABILITY_CENTS = longPreferencesKey("pending_liability_cents")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        private val KEY_HIDE_ASSETS_BY_DEFAULT = booleanPreferencesKey("hide_assets_by_default")
 
         private val KEY_APPEARANCE_MODE = stringPreferencesKey("theme_appearance_mode")
         private val KEY_THEME_PRESET = stringPreferencesKey("theme_preset")

@@ -8,6 +8,11 @@ import kotlinx.coroutines.flow.StateFlow
 class ProfileViewModel : ViewModel() {
     val snapshot: StateFlow<LedgerSnapshot> = LedgerRepository.snapshot
     val currencyCode: StateFlow<String> = LedgerRepository.currencyCode
+    val hideAssetsByDefault: StateFlow<Boolean> = LedgerRepository.hideAssetsByDefault
+
+    fun setHideAssetsByDefault(hidden: Boolean) {
+        LedgerRepository.setHideAssetsByDefault(hidden)
+    }
 
     fun deleteAccount(accountId: String) {
         LedgerRepository.deleteAccount(accountId)

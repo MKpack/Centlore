@@ -17,6 +17,7 @@ object CentloreDestinations {
     const val EVENT_DETAIL = "event/detail/{eventId}?tab={tab}"
     const val TRANSACTION_DETAIL = "transaction/detail/{txId}"
     const val PROFILE_ACCOUNTS = "profile/accounts"
+    const val PROFILE_SETTINGS = "profile/settings"
     const val THEME_SETTINGS = "profile/theme"
     const val CATEGORY_MANAGEMENT = "profile/categories"
 

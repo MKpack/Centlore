@@ -74,12 +74,14 @@ fun ProfileRoute(
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onEditAccounts: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onOpenThemeSettings: () -> Unit,
     onOpenCategoryManagement: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
     val currCode by viewModel.currencyCode.collectAsState()
+    val hideAssetsByDefault by viewModel.hideAssetsByDefault.collectAsState()
     val currencyOpt = SupportedCurrencyOptions.firstOrNull { it.code == currCode }
         ?: SupportedCurrencyOptions.first()
     var showAddDialog by remember { mutableStateOf(false) }
@@ -89,10 +91,12 @@ fun ProfileRoute(
         snapshot = snapshot,
         currencyCode = currencyOpt.code,
         currencySymbol = currencyOpt.symbol,
+        defaultHideAssets = hideAssetsByDefault,
         onBack = onBack,
         onEditProfile = onEditProfile,
         onAccountClick = { acc -> editingAccount = acc },
         onReorderAccounts = viewModel::reorderAccounts,
+        onOpenSettings = onOpenSettings,
         onOpenThemeSettings = onOpenThemeSettings,
         onOpenCategoryManagement = onOpenCategoryManagement,
         onAddNewAccountClick = { showAddDialog = true },
@@ -146,18 +150,20 @@ fun ProfileScreen(
     snapshot: LedgerSnapshot,
     currencyCode: String = "CNY",
     currencySymbol: String = "¥",
+    defaultHideAssets: Boolean = true,
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
     onAccountClick: (Account) -> Unit = {},
     onReorderAccounts: (List<String>) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenThemeSettings: () -> Unit,
     onOpenCategoryManagement: () -> Unit = {},
     onAddNewAccountClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    var isMasked by remember { mutableStateOf(false) }
-    var revealedAccountIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isMasked by remember(defaultHideAssets) { mutableStateOf(defaultHideAssets) }
+    var revealedAccountIds by remember(defaultHideAssets) { mutableStateOf<Set<String>>(emptySet()) }
 
     CentloreCanvas(modifier = modifier) {
         Column(
@@ -188,7 +194,7 @@ fun ProfileScreen(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                CircleIconButton(onClick = onOpenThemeSettings, contentDescription = stringResource(R.string.profile_action_theme)) {
+                CircleIconButton(onClick = onOpenSettings, contentDescription = stringResource(R.string.profile_settings_title)) {
                     SettingsGearIcon(tint = cs.onSurface, size = 18.dp)
                 }
             }
@@ -482,7 +488,7 @@ fun ProfileScreen(
                     ProfileSettingTile(
                         label = stringResource(R.string.profile_action_security),
                         icon = { LockShieldIcon(tint = cs.primary, size = 20.dp) },
-                        onClick = { /* 后续接入隐私锁配置页 */ },
+                        onClick = onOpenSettings,
                         modifier = Modifier.weight(1f),
                     )
                     ProfileSettingTile(
