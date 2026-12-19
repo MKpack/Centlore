@@ -1,8 +1,16 @@
 package com.centlore.app.feature.statistics
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,11 +34,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
@@ -69,7 +82,9 @@ fun StatisticsRoute(
     StatisticsScreen(
         uiState = uiState,
         onSelectPeriod = viewModel::onSelectPeriod,
+        onSelectKind = viewModel::onSelectKind,
         onSelectDimension = viewModel::onSelectDimension,
+        onStepPeriod = viewModel::onStepPeriod,
         onSelectBar = viewModel::onSelectBar,
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
@@ -84,8 +99,10 @@ fun StatisticsRoute(
 fun StatisticsScreen(
     uiState: StatisticsUiState,
     onSelectPeriod: (StatsPeriodTab) -> Unit,
+    onSelectKind: (StatsKindTab) -> Unit = {},
     onSelectDimension: (Int) -> Unit,
-    onSelectBar: (Int) -> Unit,
+    onStepPeriod: (Int) -> Unit = {},
+    onSelectBar: (MonthlyBarPoint) -> Unit = {},
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
@@ -93,6 +110,7 @@ fun StatisticsScreen(
     showTopAvatar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -178,27 +196,152 @@ fun StatisticsScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
 
-                // 6 个月柱状趋势卡片
+                // 支出 / 收入 分类切换胶囊 + 左右滑动切换月份提示
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surfaceContainerLow)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        StatsKindTab.entries.forEach { kTab ->
+                            val active = kTab == uiState.kind
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) cs.primary else Color.Transparent)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Tab,
+                                        onClick = { onSelectKind(kTab) },
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(kTab.labelRes),
+                                    style = TextStyle(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) cs.onPrimary else cs.onSurfaceVariant,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.stats_swipe_month_hint),
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // 6 个月柱状趋势卡片（支持在卡片上左右滑动直接切换上/下月）
+                var accumulatedDragX by remember { mutableFloatStateOf(0f) }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(30.dp))
                         .background(cs.surfaceContainerLow)
+                        .pointerInput(uiState.period) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { accumulatedDragX = 0f },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    accumulatedDragX += dragAmount
+                                },
+                                onDragEnd = {
+                                    val thresholdPx = 56.dp.toPx()
+                                    when {
+                                        accumulatedDragX <= -thresholdPx -> {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onStepPeriod(1)
+                                        }
+                                        accumulatedDragX >= thresholdPx -> {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onStepPeriod(-1)
+                                        }
+                                    }
+                                    accumulatedDragX = 0f
+                                },
+                                onDragCancel = { accumulatedDragX = 0f },
+                            )
+                        }
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                 ) {
+                    val periodHeadline = when {
+                        uiState.period == StatsPeriodTab.MONTH && uiState.kind == StatsKindTab.EXPENSE ->
+                            stringResource(R.string.stats_period_month_expense_format, uiState.activeYear, uiState.activeMonth)
+                        uiState.period == StatsPeriodTab.MONTH && uiState.kind == StatsKindTab.INCOME ->
+                            stringResource(R.string.stats_period_month_income_format, uiState.activeYear, uiState.activeMonth)
+                        uiState.kind == StatsKindTab.EXPENSE ->
+                            stringResource(R.string.stats_period_year_expense_format, uiState.activeYear)
+                        else ->
+                            stringResource(R.string.stats_period_year_income_format, uiState.activeYear)
+                    }
+                    val deltaBadgeText = if (uiState.period == StatsPeriodTab.MONTH) {
+                        stringResource(R.string.stats_delta_month_format, uiState.deltaPercentText)
+                    } else {
+                        stringResource(R.string.stats_delta_year_format, uiState.deltaPercentText)
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = uiState.periodTitle,
-                            style = TextStyle(
-                                fontSize = 12.5.sp,
-                                color = cs.onSurfaceVariant,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "‹",
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { onStepPeriod(-1) },
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                            )
+                            Text(
+                                text = periodHeadline,
+                                style = TextStyle(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.onSurfaceVariant,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Text(
+                                text = "›",
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { onStepPeriod(1) },
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -206,7 +349,7 @@ fun StatisticsScreen(
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                text = uiState.deltaText,
+                                text = deltaBadgeText,
                                 style = TextStyle(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
@@ -220,17 +363,28 @@ fun StatisticsScreen(
 
                     Spacer(Modifier.height(6.dp))
 
-                    Text(
-                        text = "¥ ${formatCentsGrouped(uiState.totalCents)}",
-                        style = TextStyle(
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-1.2).sp,
-                            color = cs.onSurface,
-                            fontFeatureSettings = TABULAR_NUMS,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
+                    val animKey = uiState.activeYear * 100 + uiState.activeMonth
+                    AnimatedContent(
+                        targetState = Triple(animKey, uiState.kind, uiState.totalCents),
+                        transitionSpec = {
+                            val forward = targetState.first >= initialState.first
+                            (slideInHorizontally(tween(200)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(180)))
+                                .togetherWith(slideOutHorizontally(tween(160)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(140)))
+                        },
+                        label = "stats_month_total_anim",
+                    ) { (_, _, cents) ->
+                        Text(
+                            text = "¥ ${formatCentsGrouped(cents)}",
+                            style = TextStyle(
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-1.2).sp,
+                                color = cs.onSurface,
+                                fontFeatureSettings = TABULAR_NUMS,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
 
                     Spacer(Modifier.height(18.dp))
 
@@ -254,7 +408,7 @@ fun StatisticsScreen(
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
-                                        onClick = { onSelectBar(idx) },
+                                        onClick = { onSelectBar(bar) },
                                     ),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Bottom,
@@ -308,10 +462,15 @@ fun StatisticsScreen(
                 ) {
                     Text(
                         text = stringResource(
-                            if (uiState.dimension == StatsDimensionTab.BY_CATEGORY) {
-                                R.string.stats_breakdown_category
-                            } else {
-                                R.string.stats_breakdown_event
+                            when {
+                                uiState.kind == StatsKindTab.INCOME && uiState.dimension == StatsDimensionTab.BY_CATEGORY ->
+                                    R.string.stats_breakdown_income_category
+                                uiState.kind == StatsKindTab.INCOME ->
+                                    R.string.stats_breakdown_income_event
+                                uiState.dimension == StatsDimensionTab.BY_CATEGORY ->
+                                    R.string.stats_breakdown_category
+                                else ->
+                                    R.string.stats_breakdown_event
                             },
                         ),
                         style = TextStyle(

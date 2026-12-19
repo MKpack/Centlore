@@ -169,11 +169,15 @@
     <!-- ========================================================= -->
     <!-- 05 Home & 05d Quick Record Menu                           -->
     <!-- ========================================================= -->
+    <string name="home_today_date_badge_format">%1$d月%2$d日</string>
     <string name="home_switch_scope_title">切换首页视角</string>
     <string name="home_monthly_expense">本月支出</string>
     <string name="home_monthly_income">本月收入</string>
     <string name="home_monthly_balance">本月结余</string>
-    <string name="home_today_records">今日记录</string>
+    <string name="home_today_records">最近记录</string>
+    <string name="home_recent_records_count_format">最近 %1$d 笔</string>
+    <string name="home_daily_photos_title">生活照片记录</string>
+    <string name="home_daily_photos_more">查看回忆 ›</string>
     <string name="home_recent_events">最近事件</string>
     <string name="home_ongoing_events_format">%1$d 个进行中</string>
     <string name="home_event_net_spend">事件累计净支出</string>
@@ -204,6 +208,37 @@
     <string name="ledger_summary_expense">月支出</string>
     <string name="ledger_summary_income">月收入</string>
     <string name="ledger_summary_count_label">共记录</string>
+    <string name="ledger_calendar_title">选择日期</string>
+    <string name="ledger_calendar_year_month_format">%1$d年 %2$d月</string>
+    <string name="ledger_calendar_mode_expense">支出深浅</string>
+    <string name="ledger_calendar_mode_income">收入深浅</string>
+    <string name="ledger_calendar_view_full_month">查看整月</string>
+    <string name="ledger_calendar_legend_low">少</string>
+    <string name="ledger_calendar_legend_high">多</string>
+    <string name="ledger_calendar_day_selected_format">%1$d月%2$d日</string>
+    <string name="ledger_calendar_weekday_mon">一</string>
+    <string name="ledger_calendar_weekday_tue">二</string>
+    <string name="ledger_calendar_weekday_wed">三</string>
+    <string name="ledger_calendar_weekday_thu">四</string>
+    <string name="ledger_calendar_weekday_fri">五</string>
+    <string name="ledger_calendar_weekday_sat">六</string>
+    <string name="ledger_calendar_weekday_sun">日</string>
+    <string name="ledger_empty_date_hint">所选日期暂无账目记录</string>
+
+    <string name="tx_detail_title">账单详情</string>
+    <string name="tx_detail_delete">删除账单</string>
+    <string name="tx_detail_not_found">未找到该笔账单记录</string>
+    <string name="tx_detail_section_info">账单信息</string>
+    <string name="tx_detail_field_account">支付账户</string>
+    <string name="tx_detail_field_category">消费分类</string>
+    <string name="tx_detail_field_event">所属事件</string>
+    <string name="tx_detail_field_time">记录时间</string>
+    <string name="tx_detail_field_note">备注说明</string>
+    <string name="tx_detail_no_note">暂无备注</string>
+    <string name="tx_detail_section_items">点单 / 商品明细</string>
+    <string name="tx_detail_item_qty_format">×%1$d</string>
+    <string name="tx_detail_section_photos">关联影像记录</string>
+    <string name="tx_detail_no_photos">该笔账单暂未附加照片小票</string>
 
     <string name="delete_tx_title">删除这笔记录?</string>
     <string name="delete_tx_desc">删除后将从账目、统计与所属事件中移除，账户余额会同步回退。</string>
@@ -214,15 +249,22 @@
     <string name="stats_title">统计</string>
     <string name="stats_period_month">月</string>
     <string name="stats_period_year">年</string>
+    <string name="stats_kind_expense">支出</string>
+    <string name="stats_kind_income">收入</string>
     <string name="stats_dim_category">按分类</string>
     <string name="stats_dim_event">按事件</string>
-    <string name="stats_breakdown_category">分类构成</string>
-    <string name="stats_breakdown_event">事件构成</string>
-    <string name="stats_total_reconcile_format">与按事件总额一致 · ¥ %1$s</string>
-    <string name="stats_month_headline">2026年11月 · 总支出</string>
-    <string name="stats_year_headline">2026年 · 年度总支出</string>
-    <string name="stats_month_delta">较上月 -8.4%</string>
-    <string name="stats_year_delta">较去年 -3.2%</string>
+    <string name="stats_breakdown_category">支出分类构成</string>
+    <string name="stats_breakdown_event">支出事件构成</string>
+    <string name="stats_breakdown_income_category">收入分类构成</string>
+    <string name="stats_breakdown_income_event">收入事件构成</string>
+    <string name="stats_swipe_month_hint">左右滑动切换月份</string>
+    <string name="stats_total_reconcile_format">合计 ¥ %1$s</string>
+    <string name="stats_period_month_expense_format">%1$d年%2$d月 · 总支出</string>
+    <string name="stats_period_month_income_format">%1$d年%2$d月 · 总收入</string>
+    <string name="stats_period_year_expense_format">%1$d年 · 年度总支出</string>
+    <string name="stats_period_year_income_format">%1$d年 · 年度总收入</string>
+    <string name="stats_delta_month_format">较上月 %1$s</string>
+    <string name="stats_delta_year_format">较去年 %1$s</string>
 
     <!-- ========================================================= -->
     <!-- 08 Memories, Event Detail, Event List & D03 Select Event  -->

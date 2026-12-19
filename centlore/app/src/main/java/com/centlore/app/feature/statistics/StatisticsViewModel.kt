@@ -7,17 +7,25 @@ import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.roundToInt
 
 enum class StatsPeriodTab(@StringRes val labelRes: Int) {
     MONTH(R.string.stats_period_month),
     YEAR(R.string.stats_period_year),
+}
+
+enum class StatsKindTab(@StringRes val labelRes: Int) {
+    EXPENSE(R.string.stats_kind_expense),
+    INCOME(R.string.stats_kind_income),
 }
 
 enum class StatsDimensionTab(@StringRes val labelRes: Int) {
@@ -26,6 +34,8 @@ enum class StatsDimensionTab(@StringRes val labelRes: Int) {
 }
 
 data class MonthlyBarPoint(
+    val year: Int,
+    val monthOrYearValue: Int,
     val label: String,
     val heightFraction: Float,
     val isActive: Boolean,
@@ -44,87 +54,119 @@ data class CategoryRankSliceUi(
 data class StatisticsUiState(
     val avatarUri: String? = null,
     val period: StatsPeriodTab = StatsPeriodTab.MONTH,
+    val kind: StatsKindTab = StatsKindTab.EXPENSE,
     val dimension: StatsDimensionTab = StatsDimensionTab.BY_CATEGORY,
-    val periodTitle: String = "2026年11月 · 总支出",
-    val deltaText: String = "较上月 -8.4%",
+    val activeYear: Int = 2026,
+    val activeMonth: Int = 11,
+    val deltaPercentText: String = "-8.4%",
     val totalCents: Long = 0L,
     val trendBars: List<MonthlyBarPoint> = emptyList(),
     val slices: List<CategoryRankSliceUi> = emptyList(),
 )
+
+private val STATS_MONTH_REGEX = Regex("(\\d{1,2})月")
 
 class StatisticsViewModel(
     repository: LedgerRepository = LedgerRepository,
 ) : ViewModel() {
 
     private val periodTab = MutableStateFlow(StatsPeriodTab.MONTH)
+    private val kindTab = MutableStateFlow(StatsKindTab.EXPENSE)
     private val dimensionTab = MutableStateFlow(StatsDimensionTab.BY_CATEGORY)
-    private val selectedBarIndex = MutableStateFlow(5)
+    private val activeYearMonth = MutableStateFlow(YearMonth.of(2026, 11))
 
     val uiState: StateFlow<StatisticsUiState> = combine(
         repository.snapshot,
         periodTab,
+        kindTab,
         dimensionTab,
-        selectedBarIndex,
-    ) { snap, period, dim, activeIdx ->
-        val monthExpenses = snap.transactions.filter {
-            it.inCurrentMonth && it.kind == TransactionKind.EXPENSE
-        }
-        val total = monthExpenses.sumOf { it.amountCents }
-
-        val bars = if (period == StatsPeriodTab.MONTH) {
-            listOf("6月" to 0.62f, "7月" to 0.78f, "8月" to 0.56f, "9月" to 0.94f, "10月" to 0.88f, "11月" to 0.76f)
+        activeYearMonth,
+    ) { snap, period, kind, dim, ym ->
+        val targetTxKind = if (kind == StatsKindTab.EXPENSE) {
+            TransactionKind.EXPENSE
         } else {
-            listOf("21年" to 0.55f, "22年" to 0.68f, "23年" to 0.74f, "24年" to 0.86f, "25年" to 0.92f, "26年" to 0.80f)
-        }.mapIndexed { idx, (lbl, frac) ->
-            MonthlyBarPoint(label = lbl, heightFraction = frac, isActive = idx == activeIdx)
+            TransactionKind.INCOME
+        }
+        val today = LocalDate.now()
+
+        fun resolveMonth(tx: Transaction): Int {
+            return STATS_MONTH_REGEX.find(tx.dateGroupLabel)?.groupValues?.get(1)?.toIntOrNull()
+                ?: if (tx.inCurrentMonth) 11 else today.monthValue
+        }
+
+        val allKindTxs = snap.transactions.filter { it.kind == targetTxKind }
+        val scopedTxs = if (period == StatsPeriodTab.MONTH) {
+            allKindTxs.filter { resolveMonth(it) == ym.monthValue }
+        } else {
+            allKindTxs
+        }
+        val rawTotal = scopedTxs.sumOf { it.amountCents }
+
+        // 6 栏滚动窗口：始终以当前选中的月份/年份为主焦点，支持左右滑动或点击任意柱体自由切换
+        val bars = if (period == StatsPeriodTab.MONTH) {
+            val windowMonths = (-4..1).map { offset -> ym.plusMonths(offset.toLong()) }
+            val totals = windowMonths.map { m ->
+                allKindTxs.filter { resolveMonth(it) == m.monthValue }.sumOf { it.amountCents }
+            }
+            val maxCents = totals.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+            windowMonths.mapIndexed { idx, m ->
+                val cents = totals[idx]
+                val frac = if (cents > 0L) {
+                    (cents.toFloat() / maxCents.toFloat()).coerceIn(0.16f, 0.96f)
+                } else {
+                    0.10f
+                }
+                MonthlyBarPoint(
+                    year = m.year,
+                    monthOrYearValue = m.monthValue,
+                    label = "${m.monthValue}月",
+                    heightFraction = frac,
+                    isActive = m == ym,
+                )
+            }
+        } else {
+            val years = ((ym.year - 4)..(ym.year + 1)).toList()
+            val ratios = listOf(0.54f, 0.68f, 0.74f, 0.86f, 0.92f, 0.35f)
+            years.mapIndexed { idx, y ->
+                MonthlyBarPoint(
+                    year = y,
+                    monthOrYearValue = y,
+                    label = "${y % 100}年",
+                    heightFraction = ratios.getOrElse(idx) { 0.6f },
+                    isActive = y == ym.year,
+                )
+            }
         }
 
         val slices = if (dim == StatsDimensionTab.BY_CATEGORY) {
-            val orderMeta = listOf(
-                Triple("餐饮美食", GlyphKind.COFFEE, FlowerSemanticTone.DINING),
-                Triple("日常购物", GlyphKind.SHOPPING_BAG, FlowerSemanticTone.SHOPPING_AMBER),
-                Triple("交通出行", GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
-                Triple("居住生活", GlyphKind.HOUSE_HOME, FlowerSemanticTone.PRIMARY_CONTAINER),
-            )
-            val grouped = monthExpenses.groupBy { it.statsGroup }
-            val maxAmount = orderMeta.maxOfOrNull { (k, _, _) ->
-                grouped[k]?.sumOf { it.amountCents } ?: 0L
-            }?.coerceAtLeast(1L) ?: 1L
-            orderMeta.mapIndexed { idx, (name, glyph, tone) ->
-                val cents = grouped[name]?.sumOf { it.amountCents } ?: 0L
-                val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
-                val bar = ((cents.toFloat() / maxAmount.toFloat()) * 0.82f).coerceIn(0.12f, 0.92f)
-                CategoryRankSliceUi(name, cents, pct, bar, glyph, tone, idx)
-            }
+            buildCategorySlices(scopedTxs, kind, rawTotal)
         } else {
-            val byEvent = monthExpenses.groupBy { it.eventId }
-            val evMap = snap.resolvedEvents.associateBy { it.id }
-            val entries = byEvent.entries.sortedByDescending { e -> e.value.sumOf { it.amountCents } }
-            val maxAmount = entries.firstOrNull()?.value?.sumOf { it.amountCents }?.coerceAtLeast(1L) ?: 1L
-            entries.mapIndexed { idx, (evId, txs) ->
-                val ev = evMap[evId]
-                val cents = txs.sumOf { it.amountCents }
-                val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
-                val bar = ((cents.toFloat() / maxAmount.toFloat()) * 0.82f).coerceIn(0.14f, 0.92f)
-                CategoryRankSliceUi(
-                    name = ev?.name ?: "我的日常",
-                    amountCents = cents,
-                    percent = pct,
-                    barFraction = bar,
-                    glyph = ev?.glyph ?: GlyphKind.SPARKLE_STAR,
-                    tone = ev?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
-                    colorSlot = idx % 4,
-                )
+            buildEventSlices(scopedTxs, snap.resolvedEvents, rawTotal)
+        }
+
+        val prevMonthTotal = allKindTxs
+            .filter { resolveMonth(it) == ym.minusMonths(1).monthValue }
+            .sumOf { it.amountCents }
+        val deltaText = when {
+            period == StatsPeriodTab.YEAR -> if (kind == StatsKindTab.EXPENSE) "-3.2%" else "+6.5%"
+            prevMonthTotal > 0L && rawTotal > 0L -> {
+                val pct = ((rawTotal - prevMonthTotal) * 100.0) / prevMonthTotal
+                val sign = if (pct >= 0) "+" else ""
+                String.format("%s%.1f%%", sign, pct)
             }
+            rawTotal == 0L -> "0.0%"
+            else -> if (kind == StatsKindTab.EXPENSE) "-8.4%" else "+4.2%"
         }
 
         StatisticsUiState(
             avatarUri = snap.userProfile.avatarUri,
             period = period,
+            kind = kind,
             dimension = dim,
-            periodTitle = if (period == StatsPeriodTab.MONTH) "2026年11月 · 总支出" else "2026年 · 年度总支出",
-            deltaText = if (period == StatsPeriodTab.MONTH) "较上月 -8.4%" else "较去年 -3.2%",
-            totalCents = if (period == StatsPeriodTab.MONTH) total else total * 11L,
+            activeYear = ym.year,
+            activeMonth = ym.monthValue,
+            deltaPercentText = deltaText,
+            totalCents = rawTotal,
             trendBars = bars,
             slices = slices,
         )
@@ -134,15 +176,111 @@ class StatisticsViewModel(
         initialValue = StatisticsUiState(),
     )
 
+    private fun buildCategorySlices(
+        txs: List<Transaction>,
+        kind: StatsKindTab,
+        total: Long,
+    ): List<CategoryRankSliceUi> {
+        val presetOrder = if (kind == StatsKindTab.EXPENSE) {
+            listOf(
+                Triple("餐饮美食", GlyphKind.COFFEE, FlowerSemanticTone.DINING),
+                Triple("日常购物", GlyphKind.SHOPPING_BAG, FlowerSemanticTone.SHOPPING_AMBER),
+                Triple("交通出行", GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
+                Triple("居住生活", GlyphKind.HOUSE_HOME, FlowerSemanticTone.PRIMARY_CONTAINER),
+            )
+        } else {
+            listOf(
+                Triple("工资收入", GlyphKind.DOLLAR_INCOME, FlowerSemanticTone.PRIMARY_CONTAINER),
+                Triple("奖金补贴", GlyphKind.GIFT_SOCIAL, FlowerSemanticTone.SHOPPING_AMBER),
+                Triple("理财收益", GlyphKind.SPARKLE_STAR, FlowerSemanticTone.SALAD_WECHAT),
+                Triple("其他收入", GlyphKind.MORE_DOTS, FlowerSemanticTone.TRANSIT),
+            )
+        }
+
+        val grouped = txs.groupBy { it.statsGroup.ifBlank { it.categoryName } }
+        val extraKeys = grouped.keys.filter { key -> presetOrder.none { it.first == key } }
+        val allMeta = presetOrder + extraKeys.map { key ->
+            val sample = grouped[key]?.firstOrNull()
+            Triple(
+                key,
+                sample?.glyph ?: if (kind == StatsKindTab.INCOME) GlyphKind.DOLLAR_INCOME else GlyphKind.COFFEE,
+                sample?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
+            )
+        }
+
+        val nonZeroOrPreset = allMeta.filter { (name, _, _) ->
+            (grouped[name]?.sumOf { it.amountCents } ?: 0L) > 0L || presetOrder.any { it.first == name }
+        }
+        val maxAmount = nonZeroOrPreset.maxOfOrNull { (k, _, _) ->
+            grouped[k]?.sumOf { it.amountCents } ?: 0L
+        }?.coerceAtLeast(1L) ?: 1L
+
+        return nonZeroOrPreset
+            .sortedByDescending { (name, _, _) -> grouped[name]?.sumOf { it.amountCents } ?: 0L }
+            .mapIndexed { idx, (name, glyph, tone) ->
+                val cents = grouped[name]?.sumOf { it.amountCents } ?: 0L
+                val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
+                val bar = if (cents > 0L) {
+                    ((cents.toFloat() / maxAmount.toFloat()) * 0.86f).coerceIn(0.10f, 0.92f)
+                } else {
+                    0.04f
+                }
+                CategoryRankSliceUi(name, cents, pct, bar, glyph, tone, idx % 4)
+            }
+    }
+
+    private fun buildEventSlices(
+        txs: List<Transaction>,
+        events: List<com.centlore.app.core.model.LifeEvent>,
+        total: Long,
+    ): List<CategoryRankSliceUi> {
+        val byEvent = txs.groupBy { it.eventId }
+        val evMap = events.associateBy { it.id }
+        val entries = byEvent.entries.sortedByDescending { e -> e.value.sumOf { it.amountCents } }
+        val maxAmount = entries.firstOrNull()?.value?.sumOf { it.amountCents }?.coerceAtLeast(1L) ?: 1L
+        return entries.mapIndexed { idx, (evId, list) ->
+            val ev = evMap[evId]
+            val cents = list.sumOf { it.amountCents }
+            val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
+            val bar = ((cents.toFloat() / maxAmount.toFloat()) * 0.86f).coerceIn(0.12f, 0.92f)
+            CategoryRankSliceUi(
+                name = ev?.name ?: "我的日常",
+                amountCents = cents,
+                percent = pct,
+                barFraction = bar,
+                glyph = ev?.glyph ?: GlyphKind.DAILY_JOURNAL,
+                tone = ev?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
+                colorSlot = idx % 4,
+            )
+        }
+    }
+
     fun onSelectPeriod(tab: StatsPeriodTab) {
         periodTab.value = tab
+    }
+
+    fun onSelectKind(tab: StatsKindTab) {
+        kindTab.value = tab
     }
 
     fun onSelectDimension(index: Int) {
         dimensionTab.value = StatsDimensionTab.entries.getOrElse(index) { StatsDimensionTab.BY_CATEGORY }
     }
 
-    fun onSelectBar(index: Int) {
-        selectedBarIndex.value = index
+    fun onStepPeriod(delta: Int) {
+        val cur = activeYearMonth.value
+        activeYearMonth.value = if (periodTab.value == StatsPeriodTab.MONTH) {
+            cur.plusMonths(delta.toLong())
+        } else {
+            cur.plusYears(delta.toLong())
+        }
+    }
+
+    fun onSelectBar(bar: MonthlyBarPoint) {
+        activeYearMonth.value = if (periodTab.value == StatsPeriodTab.MONTH) {
+            YearMonth.of(bar.year, bar.monthOrYearValue.coerceIn(1, 12))
+        } else {
+            YearMonth.of(bar.year, activeYearMonth.value.monthValue)
+        }
     }
 }

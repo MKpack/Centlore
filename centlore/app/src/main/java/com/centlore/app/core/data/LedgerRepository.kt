@@ -16,15 +16,19 @@ import com.centlore.data.di.CentloreDataContainer
 import com.centlore.domain.model.AccountRecord
 import com.centlore.domain.model.DomainTransactionKind
 import com.centlore.domain.model.LifeEventRecord
+import com.centlore.domain.model.TransactionAttachmentRecord
+import com.centlore.domain.model.TransactionItemRecord
 import com.centlore.domain.model.TransactionRecord
 import com.centlore.domain.model.UserProfileData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -388,6 +392,12 @@ object LedgerRepository {
             cur.copy(accounts = cur.accounts.filterNot { it.id == accountId })
         }
     }
+
+    fun observeTransactionItems(txId: String): Flow<List<TransactionItemRecord>> =
+        container?.ledgerRepository?.observeTransactionItems(txId) ?: flowOf(emptyList())
+
+    fun observeTransactionAttachments(txId: String): Flow<List<TransactionAttachmentRecord>> =
+        container?.ledgerRepository?.observeTransactionAttachments(txId) ?: flowOf(emptyList())
 
     fun deleteTransaction(txId: String) {
         container?.let { c ->

@@ -15,6 +15,7 @@ object CentloreDestinations {
     const val RECORD_ROUTE = "modal/add-tx?eventId={eventId}"
 
     const val EVENT_DETAIL = "event/detail/{eventId}"
+    const val TRANSACTION_DETAIL = "transaction/detail/{txId}"
     const val PROFILE_ACCOUNTS = "profile/accounts"
     const val THEME_SETTINGS = "profile/theme"
 
@@ -27,4 +28,6 @@ object CentloreDestinations {
         if (eventId != null) "modal/add-tx?eventId=$eventId" else "modal/add-tx"
 
     fun eventDetail(eventId: String): String = "event/detail/$eventId"
+
+    fun transactionDetail(txId: String): String = "transaction/detail/$txId"
 }

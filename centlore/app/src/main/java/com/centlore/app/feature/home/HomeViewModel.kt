@@ -6,6 +6,7 @@ import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
+import com.centlore.app.core.model.MemoryStoryItem
 import com.centlore.app.core.model.QuickTemplateItem
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
@@ -38,7 +39,8 @@ data class HomeUiState(
     val monthDayTotal: Int = 30,
     val monthlyTxCount: Int = 42,
     val todayExpenseCents: Long = 0L,
-    val todayTransactions: List<Transaction> = emptyList(),
+    val recentTransactions: List<Transaction> = emptyList(),
+    val dailyPhotoStories: List<MemoryStoryItem> = emptyList(),
     val recentEvents: List<HomeEventCardModel> = emptyList(),
     val quickTemplates: List<QuickTemplateItem> = emptyList(),
 )
@@ -73,7 +75,8 @@ class HomeViewModel(
             monthDayTotal = (defaultEv?.durationDays ?: 30).coerceAtLeast(1),
             monthlyTxCount = snap.monthlyTxCount,
             todayExpenseCents = snap.todayExpenseCents,
-            todayTransactions = snap.todayTransactions.take(4),
+            recentTransactions = snap.transactions.take(5),
+            dailyPhotoStories = snap.memoryStories,
             recentEvents = events
                 .filter { !it.isDefault }
                 .take(3)

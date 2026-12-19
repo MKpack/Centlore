@@ -45,6 +45,7 @@ import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.event.detail.EventDetailRoute
 import com.centlore.app.feature.home.HomeRoute
 import com.centlore.app.feature.ledger.LedgerRoute
+import com.centlore.app.feature.ledger.detail.TransactionDetailRoute
 import com.centlore.app.feature.memories.MemoriesMode
 import com.centlore.app.feature.memories.MemoriesRoute
 import com.centlore.app.feature.onboarding.OnboardingFlowRoute
@@ -159,8 +160,6 @@ fun CentloreNavHost(
                     when {
                         from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
                             CentloreMotion.tabExit()
-                        to.startsWith("modal/add-tx") ->
-                            CentloreMotion.recordSheetUnderlyingExit()
                         from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
                             CentloreMotion.onboardingCompleteExit()
                         else -> CentloreMotion.pushExit()
@@ -170,7 +169,6 @@ fun CentloreNavHost(
                     val from = initialState.destination.route.orEmpty()
                     val to = targetState.destination.route.orEmpty()
                     when {
-                        from.startsWith("modal/add-tx") -> CentloreMotion.recordSheetUnderlyingPopEnter()
                         from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
                             CentloreMotion.tabEnter()
                         else -> CentloreMotion.pushPopEnter()
@@ -188,8 +186,8 @@ fun CentloreNavHost(
             ) {
                 composable(
                     route = CentloreDestinations.WELCOME,
-                    exitTransition = { CentloreMotion.welcomeExit() },
-                    popEnterTransition = { CentloreMotion.welcomePopEnter() },
+                    exitTransition = { CentloreMotion.pushExit() },
+                    popEnterTransition = { CentloreMotion.pushPopEnter() },
                 ) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         WelcomeScreen(
@@ -205,7 +203,7 @@ fun CentloreNavHost(
 
                 composable(
                     route = CentloreDestinations.ONBOARDING_FLOW,
-                    enterTransition = { CentloreMotion.fromWelcomeEnter(density) },
+                    enterTransition = { CentloreMotion.pushEnter() },
                     exitTransition = {
                         if (targetState.destination.route == CentloreDestinations.HOME) {
                             CentloreMotion.onboardingCompleteExit()
@@ -213,7 +211,7 @@ fun CentloreNavHost(
                             CentloreMotion.pushExit()
                         }
                     },
-                    popExitTransition = { CentloreMotion.toWelcomePopExit(density) },
+                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         OnboardingFlowRoute(
@@ -234,6 +232,7 @@ fun CentloreNavHost(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
+                            onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             onScopeEventChanged = { activeHomeScopeEventId = it },
                             showBottomBar = false,
@@ -248,6 +247,7 @@ fun CentloreNavHost(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
+                            onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             initialEventScopeId = "ev_nanjing",
                             onScopeEventChanged = { activeHomeScopeEventId = it },
@@ -263,6 +263,7 @@ fun CentloreNavHost(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { evId -> navController.navigate(CentloreDestinations.addTransaction(evId)) },
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
+                            onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             initialShowQuickMenu = false,
                             onScopeEventChanged = { activeHomeScopeEventId = it },
@@ -278,6 +279,7 @@ fun CentloreNavHost(
                             onSelectTab = ::switchMainTab,
                             onAddTransactionClick = { navController.navigate(CentloreDestinations.addTransaction()) },
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
+                            onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
                             onAvatarClick = ::openProfileAccounts,
                             showBottomBar = false,
                             showTopAvatar = false,
@@ -342,6 +344,22 @@ fun CentloreNavHost(
                 }
 
                 composable(
+                    route = CentloreDestinations.TRANSACTION_DETAIL,
+                    arguments = listOf(navArgument("txId") { type = NavType.StringType }),
+                    enterTransition = { CentloreMotion.pushEnter() },
+                    exitTransition = { CentloreMotion.pushExit() },
+                    popEnterTransition = { CentloreMotion.pushPopEnter() },
+                    popExitTransition = { CentloreMotion.pushPopExit() },
+                ) { entry ->
+                    val txId = entry.arguments?.getString("txId").orEmpty()
+                    TransactionDetailRoute(
+                        txId = txId,
+                        onBack = { navController.popBackStack() },
+                        onOpenEvent = { evId -> navController.navigate(CentloreDestinations.eventDetail(evId)) },
+                    )
+                }
+
+                composable(
                     route = CentloreDestinations.RECORD_ROUTE,
                     arguments = listOf(
                         navArgument("eventId") {
@@ -350,9 +368,10 @@ fun CentloreNavHost(
                             defaultValue = null
                         },
                     ),
-                    enterTransition = { CentloreMotion.recordSheetEnter() },
-                    exitTransition = { CentloreMotion.recordSheetExit() },
-                    popExitTransition = { CentloreMotion.recordSheetExit() },
+                    enterTransition = { CentloreMotion.pushEnter() },
+                    exitTransition = { CentloreMotion.pushExit() },
+                    popEnterTransition = { CentloreMotion.pushPopEnter() },
+                    popExitTransition = { CentloreMotion.pushPopExit() },
                 ) { entry ->
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         AddTransactionRoute(

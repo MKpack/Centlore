@@ -1,6 +1,8 @@
 package com.centlore.app.feature.ledger
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,20 +41,21 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.BatchCheckBoxIcon
+import com.centlore.app.core.designsystem.component.CalendarMiniIcon
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
+import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGroup
 import com.centlore.app.core.designsystem.component.MainTab
-import com.centlore.app.core.designsystem.component.MonthMicroBadge
 import com.centlore.app.core.designsystem.component.SearchGlassIcon
 import com.centlore.app.core.designsystem.component.TransactionRowItem
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
-import com.centlore.app.core.designsystem.component.dialog.DeleteConfirmDialog
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Transaction
+import com.centlore.app.feature.ledger.components.LedgerDatePickerBottomSheet
 import kotlin.math.abs
 
 // 06_账目（对齐 2026-12-12 定稿 06_账目.png）：
@@ -63,22 +66,23 @@ import kotlin.math.abs
 fun LedgerRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
-    onEventClick: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onEventClick: (String) -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var pendingDeleteTx by remember { mutableStateOf<Transaction?>(null) }
+    var showCalendarSheet by remember { mutableStateOf(false) }
 
     LedgerScreen(
         uiState = uiState,
         searchQueryValue = viewModel.searchQueryInput,
-        onCycleMonth = viewModel::cycleMonth,
+        onOpenDatePicker = { showCalendarSheet = true },
         onSelectFilter = viewModel::onSelectFilter,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
-        onTransactionClick = { tx -> pendingDeleteTx = tx },
+        onTransactionClick = { tx -> onTransactionClick(tx.id) },
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
         onAvatarClick = onAvatarClick,
@@ -86,14 +90,16 @@ fun LedgerRoute(
         showTopAvatar = showTopAvatar,
     )
 
-    pendingDeleteTx?.let { tx ->
-        DeleteConfirmDialog(
-            transaction = tx,
-            onDismiss = { pendingDeleteTx = null },
-            onConfirmDelete = {
-                viewModel.deleteTransaction(tx.id)
-                pendingDeleteTx = null
-            },
+    if (showCalendarSheet) {
+        LedgerDatePickerBottomSheet(
+            year = uiState.activeYear,
+            month = uiState.activeMonth,
+            selectedDay = uiState.selectedDay,
+            dailyExpenseCents = uiState.dailyExpenseMap,
+            dailyIncomeCents = uiState.dailyIncomeMap,
+            onChangeMonth = viewModel::onChangeYearMonth,
+            onSelectDay = viewModel::onSelectDay,
+            onDismiss = { showCalendarSheet = false },
         )
     }
 }
@@ -102,7 +108,7 @@ fun LedgerRoute(
 fun LedgerScreen(
     uiState: LedgerUiState,
     searchQueryValue: String = uiState.searchQuery,
-    onCycleMonth: () -> Unit,
+    onOpenDatePicker: () -> Unit,
     onSelectFilter: (Int) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onTransactionClick: (Transaction) -> Unit,
@@ -145,13 +151,43 @@ fun LedgerScreen(
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
-                        MonthMicroBadge(
-                            monthNumber = uiState.activeMonth,
-                            onClick = {
-                                focusManager.clearFocus()
-                                onCycleMonth()
-                            },
-                        )
+                        val dateBadgeLabel = if (uiState.selectedDay != null) {
+                            stringResource(R.string.ledger_calendar_day_selected_format, uiState.activeMonth, uiState.selectedDay)
+                        } else {
+                            stringResource(R.string.common_month_format, uiState.activeMonth)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (uiState.selectedDay != null) cs.primaryContainer else cs.surfaceContainerLow)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onOpenDatePicker()
+                                    },
+                                )
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CalendarMiniIcon(tint = cs.primary, size = 12.dp)
+                            Text(
+                                text = dateBadgeLabel,
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (uiState.selectedDay != null) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            ChevronDownSmallIcon(
+                                tint = if (uiState.selectedDay != null) cs.primary else cs.onSurfaceVariant,
+                                size = 12.dp,
+                            )
+                        }
                     }
 
                     Row(
@@ -232,6 +268,24 @@ fun LedgerScreen(
                     }
 
                     Spacer(Modifier.height(18.dp))
+                }
+
+                if (uiState.dayGroups.isEmpty()) {
+                    item(key = "empty_date") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(cs.surfaceContainerLow)
+                                .padding(horizontal = 20.dp, vertical = 28.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ledger_empty_date_hint),
+                                style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
+                            )
+                        }
+                    }
                 }
 
                 uiState.dayGroups.forEach { group ->

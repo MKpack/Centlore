@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
 
 enum class LedgerFilter(@StringRes val labelRes: Int, val targetKind: TransactionKind?) {
     ALL(R.string.tx_kind_all, null),
@@ -31,21 +32,28 @@ data class LedgerDayGroupUi(
 
 data class LedgerUiState(
     val avatarUri: String? = null,
+    val activeYear: Int = 2026,
     val activeMonth: Int = 11,
+    val selectedDay: Int? = null,
     val selectedFilter: LedgerFilter = LedgerFilter.ALL,
     val searchQuery: String = "",
     val monthlyExpenseCents: Long = 0L,
     val monthlyIncomeCents: Long = 0L,
-    val monthlyTxCount: Int = 42,
+    val monthlyTxCount: Int = 0,
+    val dailyExpenseMap: Map<Int, Long> = emptyMap(),
+    val dailyIncomeMap: Map<Int, Long> = emptyMap(),
     val dayGroups: List<LedgerDayGroupUi> = emptyList(),
 )
+
+private val MONTH_DAY_REGEX = Regex("(\\d{1,2})月(\\d{1,2})日")
 
 class LedgerViewModel(
     private val repository: LedgerRepository = LedgerRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(LedgerFilter.ALL)
-    private val activeMonth = MutableStateFlow(11)
+    private val activeYearMonth = MutableStateFlow(2026 to 11)
+    private val selectedDay = MutableStateFlow<Int?>(null)
     private val searchQuery = MutableStateFlow("")
 
     // 同步搜索输入状态，避免经过 Flow.combine 异步回流导致光标回跳
@@ -55,18 +63,42 @@ class LedgerViewModel(
     val uiState: StateFlow<LedgerUiState> = combine(
         repository.snapshot,
         filter,
-        activeMonth,
+        activeYearMonth,
+        selectedDay,
         searchQuery,
-    ) { snap, currentFilter, month, query ->
+    ) { snap, currentFilter, (year, month), pickedDay, query ->
+        val today = LocalDate.now()
+        val parsedList = snap.transactions.map { tx ->
+            val match = MONTH_DAY_REGEX.find(tx.dateGroupLabel)
+            val txMonth = match?.groupValues?.get(1)?.toIntOrNull()
+                ?: if (tx.inCurrentMonth) 11 else today.monthValue
+            val txDay = match?.groupValues?.get(2)?.toIntOrNull()
+                ?: today.dayOfMonth
+            Triple(tx, txMonth, txDay)
+        }
+
+        // 当月每日热力图聚合数据（供日历深浅色块使用）
+        val monthItems = parsedList.filter { (_, m, _) -> m == month }
+        val dailyExpense = mutableMapOf<Int, Long>()
+        val dailyIncome = mutableMapOf<Int, Long>()
+        monthItems.forEach { (tx, _, d) ->
+            when (tx.kind) {
+                TransactionKind.EXPENSE -> dailyExpense[d] = (dailyExpense[d] ?: 0L) + tx.amountCents
+                TransactionKind.INCOME -> dailyIncome[d] = (dailyIncome[d] ?: 0L) + tx.amountCents
+                TransactionKind.TRANSFER -> Unit
+            }
+        }
+
         val trimmedQuery = query.trim()
-        val filtered = snap.transactions.filter { tx ->
-            val monthMatch = if (month == 11) tx.inCurrentMonth else !tx.inCurrentMonth
+        val filtered = monthItems.filter { (tx, _, d) ->
+            val dayMatch = pickedDay == null || d == pickedDay
             val kindMatch = currentFilter.targetKind == null || tx.kind == currentFilter.targetKind
             val queryMatch = trimmedQuery.isEmpty() ||
                 tx.title.contains(trimmedQuery, ignoreCase = true) ||
                 tx.categoryName.contains(trimmedQuery, ignoreCase = true)
-            monthMatch && kindMatch && queryMatch
-        }
+            dayMatch && kindMatch && queryMatch
+        }.map { it.first }
+
         val grouped = LinkedHashMap<String, MutableList<Transaction>>()
         filtered.forEach { tx ->
             grouped.getOrPut(tx.dateGroupLabel) { mutableListOf() }.add(tx)
@@ -85,14 +117,27 @@ class LedgerViewModel(
                 items = list,
             )
         }
+
+        val scopedForSummary = if (pickedDay == null) {
+            monthItems.map { it.first }
+        } else {
+            monthItems.filter { (_, _, d) -> d == pickedDay }.map { it.first }
+        }
+        val summaryExpense = scopedForSummary.filter { it.kind == TransactionKind.EXPENSE }.sumOf { it.amountCents }
+        val summaryIncome = scopedForSummary.filter { it.kind == TransactionKind.INCOME }.sumOf { it.amountCents }
+
         LedgerUiState(
             avatarUri = snap.userProfile.avatarUri,
+            activeYear = year,
             activeMonth = month,
+            selectedDay = pickedDay,
             selectedFilter = currentFilter,
             searchQuery = query,
-            monthlyExpenseCents = snap.monthlyExpenseCents,
-            monthlyIncomeCents = snap.monthlyIncomeCents,
-            monthlyTxCount = snap.monthlyTxCount,
+            monthlyExpenseCents = summaryExpense,
+            monthlyIncomeCents = summaryIncome,
+            monthlyTxCount = scopedForSummary.size,
+            dailyExpenseMap = dailyExpense,
+            dailyIncomeMap = dailyIncome,
             dayGroups = dayGroups,
         )
     }.stateIn(
@@ -105,8 +150,13 @@ class LedgerViewModel(
         filter.value = LedgerFilter.entries.getOrElse(index) { LedgerFilter.ALL }
     }
 
-    fun cycleMonth() {
-        activeMonth.value = if (activeMonth.value == 11) 10 else 11
+    fun onChangeYearMonth(year: Int, month: Int) {
+        activeYearMonth.value = year to month.coerceIn(1, 12)
+        selectedDay.value = null
+    }
+
+    fun onSelectDay(day: Int?) {
+        selectedDay.value = day
     }
 
     fun onSearchQueryChanged(q: String) {

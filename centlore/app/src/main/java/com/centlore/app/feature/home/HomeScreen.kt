@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
+import com.centlore.app.core.designsystem.component.CalendarMiniIcon
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
@@ -74,6 +78,7 @@ fun HomeRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: (String?) -> Unit,
     onEventClick: (String) -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     initialEventScopeId: String? = null,
     initialShowQuickMenu: Boolean = false,
@@ -112,6 +117,7 @@ fun HomeRoute(
             showQuickMenu = false
         },
         onEventClick = onEventClick,
+        onTransactionClick = onTransactionClick,
         onAvatarClick = onAvatarClick,
     )
 
@@ -147,6 +153,7 @@ fun HomeScreen(
     onDismissQuickMenu: () -> Unit,
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
     onEventClick: (String) -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBottomBar: Boolean = true,
@@ -206,7 +213,31 @@ fun HomeScreen(
                         }
 
                         if (activeEvent == null) {
-                            MonthMicroBadge(monthNumber = 11)
+                            val today = remember { java.time.LocalDate.now() }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(cs.surfaceContainerLow)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                CalendarMiniIcon(tint = cs.primary, size = 12.dp)
+                                Text(
+                                    text = stringResource(
+                                        R.string.home_today_date_badge_format,
+                                        today.monthValue,
+                                        today.dayOfMonth,
+                                    ),
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onSurfaceVariant,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
                         }
                     }
 
@@ -238,6 +269,7 @@ fun HomeScreen(
                     pillBg = pillBg,
                     onExitEventScope = onExitEventScope,
                     onOpenEventDetail = { onEventClick(activeEvent.id) },
+                    onTransactionClick = onTransactionClick,
                 )
             } else {
                 // 05_首页 / 05b_首页_深色（无预算纯票根总览 + 隐私小眼睛）
@@ -297,23 +329,33 @@ fun HomeScreen(
 
                         Spacer(Modifier.height(6.dp))
 
-                        if (uiState.isAmountMasked) {
-                            Text(
-                                text = "¥ ****",
-                                style = TextStyle(
-                                    fontSize = 40.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = cs.onPrimaryContainer,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        } else {
-                            SplitAmountText(
-                                cents = uiState.monthlyExpenseCents,
-                                currencySize = 20.sp,
-                                wholeSize = 42.sp,
-                                decimalSize = 21.sp,
-                            )
+                        // 固定高度金额槽位：隐藏/显示切换时零高度跳动，不影响下方任何组件
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (uiState.isAmountMasked) {
+                                Text(
+                                    text = "¥ ****",
+                                    maxLines = 1,
+                                    style = TextStyle(
+                                        fontSize = 38.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = cs.onPrimaryContainer,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            } else {
+                                SplitAmountText(
+                                    cents = uiState.monthlyExpenseCents,
+                                    currencySize = 20.sp,
+                                    wholeSize = 42.sp,
+                                    decimalSize = 21.sp,
+                                )
+                            }
                         }
 
                         Spacer(Modifier.height(10.dp))
@@ -345,7 +387,7 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(20.dp))
 
-                // 今日记录
+                // 最近记录（可点击任意一条查看账单详情页）
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -362,34 +404,145 @@ fun HomeScreen(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    Text(
-                        text = if (uiState.isAmountMasked) {
-                            "****"
-                        } else {
-                            "- ¥ ${formatCentsGrouped(uiState.todayExpenseCents)}"
-                        },
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = cs.onSurfaceVariant,
-                            fontFeatureSettings = TABULAR_NUMS,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
+                    Box(
+                        modifier = Modifier.widthIn(min = 84.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_recent_records_count_format, uiState.recentTransactions.size),
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = cs.onSurfaceVariant,
+                                fontFeatureSettings = TABULAR_NUMS,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(10.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    uiState.todayTransactions.forEachIndexed { idx, tx ->
+                    uiState.recentTransactions.forEachIndexed { idx, tx ->
                         TransactionRowItem(
                             transaction = tx,
-                            shape = contiguousGroupItemShape(idx, uiState.todayTransactions.size),
+                            shape = contiguousGroupItemShape(idx, uiState.recentTransactions.size),
+                            onClick = { onTransactionClick(tx.id) },
                         )
                     }
                 }
 
                 Spacer(Modifier.height(20.dp))
+
+                // 日常生活照片记录横排栏
+                if (uiState.dailyPhotoStories.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_daily_photos_title),
+                            style = TextStyle(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        Text(
+                            text = stringResource(R.string.home_daily_photos_more),
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onSelectTab(MainTab.MEMORIES) },
+                            ),
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.primary,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        uiState.dailyPhotoStories.forEach { story ->
+                            val colors = story.gradientColors.map { Color(it) }
+                            Box(
+                                modifier = Modifier
+                                    .width(148.dp)
+                                    .height(112.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(Brush.linearGradient(colors))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { onEventClick(story.eventId) },
+                                    )
+                                    .padding(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.28f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = story.dateBig,
+                                        style = TextStyle(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.align(Alignment.BottomStart),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = story.title,
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Text(
+                                        text = story.mediaBadge,
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            fontSize = 10.5.sp,
+                                            color = Color.White.copy(alpha = 0.82f),
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                }
 
                 // 最近事件
                 Row(
@@ -465,6 +618,7 @@ private fun HomeEventScopeContent(
     pillBg: Color,
     @Suppress("UNUSED_PARAMETER") onExitEventScope: () -> Unit,
     onOpenEventDetail: () -> Unit,
+    onTransactionClick: (String) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val dailyAvgCents = event.spendCents / event.durationDays.coerceAtLeast(1)
@@ -564,6 +718,7 @@ private fun HomeEventScopeContent(
                 transaction = tx,
                 shape = contiguousGroupItemShape(idx, evTxs.size),
                 showEventBadge = false,
+                onClick = { onTransactionClick(tx.id) },
             )
         }
     }
@@ -677,15 +832,23 @@ private fun HomeStubPill(
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
-        Text(
-            text = valueText,
-            style = TextStyle(
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.onPrimaryContainer,
-                fontFeatureSettings = TABULAR_NUMS,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-            ),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(20.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = valueText,
+                maxLines = 1,
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onPrimaryContainer,
+                    fontFeatureSettings = TABULAR_NUMS,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
     }
 }

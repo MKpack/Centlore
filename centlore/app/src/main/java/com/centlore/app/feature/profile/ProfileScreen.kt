@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -152,6 +153,7 @@ fun ProfileScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     var isMasked by remember { mutableStateOf(false) }
+    var revealedAccountIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     CentloreCanvas(modifier = modifier) {
         Column(
@@ -273,7 +275,10 @@ fun ProfileScreen(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Button,
-                            onClick = { isMasked = !isMasked },
+                            onClick = {
+                                isMasked = !isMasked
+                                revealedAccountIds = emptySet()
+                            },
                         ),
                     ) {
                         val headerTitle = if (currencyCode == "NONE") {
@@ -314,23 +319,34 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                if (isMasked) {
-                    Text(
-                        text = maskedText,
-                        style = TextStyle(
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.Black,
-                            color = cs.onPrimaryContainer,
-                        ),
-                    )
-                } else {
-                    SplitAmountText(
-                        cents = snapshot.totalAssetsCents,
-                        currencySymbol = currencySymbol,
-                        currencySize = 18.sp,
-                        wholeSize = 38.sp,
-                        decimalSize = 19.sp,
-                    )
+                // 固定宽高占位槽位，确保隐藏/显示切换时零高度跳动、不影响下方任何组件
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (isMasked) {
+                        Text(
+                            text = maskedText,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight.Black,
+                                color = cs.onPrimaryContainer,
+                                fontFeatureSettings = TABULAR_NUMS,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    } else {
+                        SplitAmountText(
+                            cents = snapshot.totalAssetsCents,
+                            currencySymbol = currencySymbol,
+                            currencySize = 18.sp,
+                            wholeSize = 38.sp,
+                            decimalSize = 19.sp,
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -347,15 +363,23 @@ fun ProfileScreen(
                 } else {
                     stringResource(R.string.profile_total_assets_summary_format, snapshot.accounts.size)
                 }
-                Text(
-                    text = caption,
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        color = cs.onPrimaryContainer.copy(alpha = 0.66f),
-                        fontFeatureSettings = TABULAR_NUMS,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(18.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = caption,
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            color = cs.onPrimaryContainer.copy(alpha = 0.66f),
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -409,9 +433,17 @@ fun ProfileScreen(
                         AccountContiguousRow(
                             account = account,
                             currencySymbol = currencySymbol,
-                            isMasked = isMasked,
+                            isGlobalMasked = isMasked,
+                            isIndividuallyRevealed = account.id in revealedAccountIds,
                             shape = shape,
                             isDragging = isDragging,
+                            onToggleIndividualReveal = {
+                                revealedAccountIds = if (account.id in revealedAccountIds) {
+                                    revealedAccountIds - account.id
+                                } else {
+                                    revealedAccountIds + account.id
+                                }
+                            },
                             onClick = { guardTap { onAccountClick(account) } },
                         )
                     }
@@ -489,16 +521,19 @@ private fun ProfileSettingTile(
 private fun AccountContiguousRow(
     account: Account,
     currencySymbol: String,
-    isMasked: Boolean,
+    isGlobalMasked: Boolean,
+    isIndividuallyRevealed: Boolean,
     shape: RoundedCornerShape,
     isDragging: Boolean = false,
+    onToggleIndividualReveal: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val cents = account.currentBalanceCents
     val isNegative = cents < 0L
-    val formattedBalance = if (isMasked) {
+    val effectivelyMasked = isGlobalMasked && !isIndividuallyRevealed
+    val formattedBalance = if (effectivelyMasked) {
         if (currencySymbol.isNotEmpty()) "$currencySymbol ****" else "****"
     } else {
         buildString {
@@ -554,14 +589,38 @@ private fun AccountContiguousRow(
             }
         }
 
-        Text(
-            text = formattedBalance,
-            style = TextStyle(
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (!isMasked && isNegative) cs.error else cs.onSurface,
-                fontFeatureSettings = TABULAR_NUMS,
-            ),
-        )
+        // 处于隐藏态时点击右侧金额区域仅切换该行显隐，不触发进入编辑弹窗；预设最小宽度防止显隐时挤压左侧文字
+        val amountBoxModifier = Modifier
+            .widthIn(min = 104.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (isGlobalMasked) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onToggleIndividualReveal,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+        Box(
+            modifier = amountBoxModifier,
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Text(
+                text = formattedBalance,
+                maxLines = 1,
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (!effectivelyMasked && isNegative) cs.error else cs.onSurface,
+                    fontFeatureSettings = TABULAR_NUMS,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
     }
 }
