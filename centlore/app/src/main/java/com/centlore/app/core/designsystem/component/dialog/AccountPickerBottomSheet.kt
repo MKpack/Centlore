@@ -39,19 +39,15 @@ import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
-import com.centlore.app.core.designsystem.util.TABULAR_NUMS
-import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Account
-import kotlin.math.abs
 
-// M3E 支付方式 / 账户选择底部面板：清晰展示银行/支付图标、账户名称、备注信息与当前余额
+// M3E 支付方式 / 账户选择底部面板：清晰展示银行/支付图标、账户名称与备注信息（不展示余额，保持选卡聚焦简洁）
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountPickerBottomSheet(
     title: String,
     accounts: List<Account>,
     selectedAccountId: String?,
-    currencySymbol: String,
     onSelectAccount: (Account) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -134,15 +130,6 @@ fun AccountPickerBottomSheet(
                 ) {
                     accounts.forEach { acc ->
                         val selected = acc.id == selectedAccountId
-                        val isNegative = acc.currentBalanceCents < 0L
-                        val balanceText = buildString {
-                            if (isNegative) append('-')
-                            if (currencySymbol.isNotEmpty()) {
-                                append(currencySymbol)
-                                append(' ')
-                            }
-                            append(formatCentsGrouped(abs(acc.currentBalanceCents)))
-                        }
                         val rowShape = RoundedCornerShape(22.dp)
                         Row(
                             modifier = Modifier
@@ -210,34 +197,6 @@ fun AccountPickerBottomSheet(
                                         )
                                     }
                                 }
-                            }
-
-                            Column(
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = balanceText,
-                                    style = TextStyle(
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isNegative) cs.error else cs.onSurface,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Text(
-                                    text = if (isNegative) {
-                                        stringResource(R.string.record_account_picker_credit_debt)
-                                    } else {
-                                        stringResource(R.string.record_account_picker_balance_prefix)
-                                    },
-                                    style = TextStyle(
-                                        fontSize = 10.5.sp,
-                                        color = cs.onSurfaceVariant,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
                             }
 
                             if (selected) {

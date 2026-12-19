@@ -84,20 +84,16 @@ import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.GalleryPhotoIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
-import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.component.dialog.AccountPickerBottomSheet
 import com.centlore.app.core.designsystem.component.dialog.SelectEventBottomSheet
 import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
-import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
-import com.centlore.app.feature.category.AddCustomCategorySheet
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
-import kotlin.math.abs
 
 // 09_记一笔（「默认极简 + 局部超细贴纸 + 细记粗统」版）：
 // - 一级分类保持 12 支出 / 6 收入克制八瓣花盘，不选子类也可一步记账
@@ -107,7 +103,6 @@ import kotlin.math.abs
 fun AddTransactionRoute(
     preselectedEventId: String?,
     onClose: () -> Unit,
-    onManageCategories: () -> Unit = {},
     viewModel: AddTransactionViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -135,8 +130,6 @@ fun AddTransactionRoute(
         onAmountChanged = viewModel::onAmountChanged,
         onSelectCategory = viewModel::onSelectCategory,
         onToggleSubCategory = viewModel::onToggleSubCategory,
-        onAddCustomCategory = viewModel::onAddCustomCategory,
-        onManageCategories = onManageCategories,
         onNoteChanged = viewModel::onNoteChanged,
         onSelectAccount = viewModel::onSelectAccount,
         onSelectToAccount = viewModel::onSelectToAccount,
@@ -171,15 +164,6 @@ fun AddTransactionScreen(
     onAmountChanged: (String) -> Unit,
     onSelectCategory: (String) -> Unit,
     onToggleSubCategory: (String) -> Unit = {},
-    onAddCustomCategory: (
-        name: String,
-        glyph: GlyphKind,
-        tone: FlowerSemanticTone,
-        parentId: String?,
-        stickerKind: String,
-        stickerValue: String,
-    ) -> Unit = { _, _, _, _, _, _ -> },
-    onManageCategories: () -> Unit = {},
     onNoteChanged: (String) -> Unit,
     onSelectAccount: (String) -> Unit,
     onSelectToAccount: (String) -> Unit = {},
@@ -197,7 +181,6 @@ fun AddTransactionScreen(
 
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountPickerMode by remember { mutableStateOf<AccountPickerTarget?>(null) }
-    var addCategoryTarget by remember { mutableStateOf<AddCategoryModalTarget?>(null) }
 
     CentloreCanvas {
         Column(
@@ -531,50 +514,21 @@ fun AddTransactionScreen(
                     }
                 }
 
-                // 2.3 一级分类网格 + 按需滑出的「二级细项 / 品牌贴纸」行
+                // 2.3 一级分类网格 + 按需滑出的「二级细项 / 品牌贴纸」行（纯选不增，分类管理统一收口于「我与账户 → 分类管理」）
                 if (uiState.kind != TransactionKind.TRANSFER) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.record_section_category),
-                                style = TextStyle(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.onSurface,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                            Text(
-                                text = stringResource(R.string.record_manage_categories),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = {
-                                            focusManager.clearFocus()
-                                            onManageCategories()
-                                        },
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                                style = TextStyle(
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = cs.primary,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.record_section_category),
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
 
                         // 一级大类网格（默认极简，不增加额外步骤）
-                        val gridEntries: List<RecordCategoryOption?> = uiState.categories + listOf(null)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -583,90 +537,42 @@ fun AddTransactionScreen(
                                 .padding(horizontal = 10.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            gridEntries.chunked(4).forEach { rowEntries ->
+                            uiState.categories.chunked(4).forEach { rowEntries ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    rowEntries.forEach { catOrNull ->
-                                        if (catOrNull != null) {
-                                            val selected = catOrNull.id == uiState.selectedCategoryId
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                CategoryStickerBadge(
-                                                    glyph = catOrNull.glyph,
-                                                    tone = catOrNull.tone,
-                                                    stickerKind = catOrNull.stickerKind,
-                                                    stickerValue = catOrNull.stickerValue,
-                                                    size = 48.dp,
-                                                    iconSize = 20.dp,
-                                                    selected = selected,
-                                                    onClick = {
-                                                        focusManager.clearFocus()
-                                                        onSelectCategory(catOrNull.id)
-                                                    },
-                                                )
-                                                Text(
-                                                    text = catOrNull.name,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    style = TextStyle(
-                                                        fontSize = 12.sp,
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                        color = if (selected) cs.primary else cs.onSurfaceVariant,
-                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                    ),
-                                                )
-                                            }
-                                        } else {
-                                            val dashColor = cs.primary.copy(alpha = 0.5f)
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .clip(CircleShape)
-                                                        .background(cs.primaryContainer.copy(alpha = 0.4f))
-                                                        .drawBehind {
-                                                            drawCircle(
-                                                                color = dashColor,
-                                                                radius = (size.minDimension / 2f) - 1.dp.toPx(),
-                                                                style = Stroke(
-                                                                    width = 1.4.dp.toPx(),
-                                                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
-                                                                ),
-                                                            )
-                                                        }
-                                                        .clickable(
-                                                            interactionSource = remember { MutableInteractionSource() },
-                                                            indication = null,
-                                                            role = Role.Button,
-                                                            onClick = {
-                                                                focusManager.clearFocus()
-                                                                addCategoryTarget = AddCategoryModalTarget.Level1
-                                                            },
-                                                        ),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    PlusGlyphIcon(tint = cs.primary, size = 18.dp, strokeWidthDp = 2.4.dp)
-                                                }
-                                                Text(
-                                                    text = stringResource(R.string.record_category_custom_add),
-                                                    maxLines = 1,
-                                                    style = TextStyle(
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = cs.primary,
-                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                    ),
-                                                )
-                                            }
+                                    rowEntries.forEach { cat ->
+                                        val selected = cat.id == uiState.selectedCategoryId
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            CategoryStickerBadge(
+                                                glyph = cat.glyph,
+                                                tone = cat.tone,
+                                                stickerKind = cat.stickerKind,
+                                                stickerValue = cat.stickerValue,
+                                                size = 48.dp,
+                                                iconSize = 20.dp,
+                                                selected = selected,
+                                                onClick = {
+                                                    focusManager.clearFocus()
+                                                    onSelectCategory(cat.id)
+                                                },
+                                            )
+                                            Text(
+                                                text = cat.name,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = TextStyle(
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (selected) cs.primary else cs.onSurfaceVariant,
+                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                ),
+                                            )
                                         }
                                     }
                                     repeat(4 - rowEntries.size) {
@@ -676,10 +582,10 @@ fun AddTransactionScreen(
                             }
                         }
 
-                        // 按需滑出的二级细项 / 品牌贴纸行（选完一级分类自动呈现，不选也可直接完成记账）
+                        // 按需滑出的二级细项 / 品牌贴纸行（仅当当前一级大类下存在细项时展开）
                         val activeParent = uiState.selectedCategory
                         AnimatedVisibility(
-                            visible = activeParent != null,
+                            visible = activeParent != null && uiState.subCategories.isNotEmpty(),
                             enter = expandVertically() + fadeIn(),
                             exit = shrinkVertically() + fadeOut(),
                         ) {
@@ -757,50 +663,6 @@ fun AddTransactionScreen(
                                                 )
                                             }
                                         }
-
-                                        // 末尾「+ 常喝 / 常买」快捷贴纸新增按钮
-                                        val dashColor = cs.primary.copy(alpha = 0.5f)
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(18.dp))
-                                                .background(cs.primaryContainer.copy(alpha = 0.35f))
-                                                .drawBehind {
-                                                    drawRoundRect(
-                                                        color = dashColor,
-                                                        cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
-                                                        style = Stroke(
-                                                            width = 1.2.dp.toPx(),
-                                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f)),
-                                                        ),
-                                                    )
-                                                }
-                                                .clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    role = Role.Button,
-                                                    onClick = {
-                                                        focusManager.clearFocus()
-                                                        addCategoryTarget = AddCategoryModalTarget.SubItem(
-                                                            parentId = parent.id,
-                                                            parentName = parent.name,
-                                                        )
-                                                    },
-                                                )
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            PlusGlyphIcon(tint = cs.primary, size = 14.dp, strokeWidthDp = 2.4.dp)
-                                            Text(
-                                                text = stringResource(R.string.record_sub_add_frequent),
-                                                style = TextStyle(
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = cs.primary,
-                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                ),
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -830,7 +692,6 @@ fun AddTransactionScreen(
                         SelectedAccountCard(
                             badgeLabel = stringResource(R.string.record_transfer_from_label),
                             account = uiState.selectedAccount,
-                            currencySymbol = currencySymbol,
                             onClick = {
                                 focusManager.clearFocus()
                                 accountPickerMode = AccountPickerTarget.FROM
@@ -865,7 +726,6 @@ fun AddTransactionScreen(
                         SelectedAccountCard(
                             badgeLabel = stringResource(R.string.record_transfer_to_label),
                             account = uiState.selectedToAccount,
-                            currencySymbol = currencySymbol,
                             onClick = {
                                 focusManager.clearFocus()
                                 accountPickerMode = AccountPickerTarget.TO
@@ -875,7 +735,6 @@ fun AddTransactionScreen(
                         SelectedAccountCard(
                             badgeLabel = null,
                             account = uiState.selectedAccount,
-                            currencySymbol = currencySymbol,
                             onClick = {
                                 focusManager.clearFocus()
                                 accountPickerMode = AccountPickerTarget.FROM
@@ -1137,7 +996,6 @@ fun AddTransactionScreen(
                 AccountPickerTarget.FROM -> uiState.selectedAccount?.id
                 AccountPickerTarget.TO -> uiState.selectedToAccount?.id
             },
-            currencySymbol = currencySymbol,
             onSelectAccount = { acc ->
                 when (target) {
                     AccountPickerTarget.FROM -> onSelectAccount(acc.id)
@@ -1148,39 +1006,14 @@ fun AddTransactionScreen(
             onDismiss = { accountPickerMode = null },
         )
     }
-
-    addCategoryTarget?.let { target ->
-        AddCustomCategorySheet(
-            kind = uiState.kind,
-            parentName = (target as? AddCategoryModalTarget.SubItem)?.parentName,
-            onDismiss = { addCategoryTarget = null },
-            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
-                onAddCustomCategory(
-                    name,
-                    glyph,
-                    tone,
-                    (target as? AddCategoryModalTarget.SubItem)?.parentId,
-                    stickerKind,
-                    stickerValue,
-                )
-                addCategoryTarget = null
-            },
-        )
-    }
 }
 
 private enum class AccountPickerTarget { FROM, TO }
-
-private sealed interface AddCategoryModalTarget {
-    data object Level1 : AddCategoryModalTarget
-    data class SubItem(val parentId: String, val parentName: String) : AddCategoryModalTarget
-}
 
 @Composable
 private fun SelectedAccountCard(
     badgeLabel: String?,
     account: Account?,
-    currencySymbol: String,
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -1298,25 +1131,6 @@ private fun SelectedAccountCard(
                 }
             }
 
-            val isNeg = account.currentBalanceCents < 0L
-            val balText = buildString {
-                if (isNeg) append('-')
-                if (currencySymbol.isNotEmpty()) {
-                    append(currencySymbol)
-                    append(' ')
-                }
-                append(formatCentsGrouped(abs(account.currentBalanceCents)))
-            }
-            Text(
-                text = balText,
-                style = TextStyle(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isNeg) cs.error else cs.onSurface,
-                    fontFeatureSettings = TABULAR_NUMS,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
             ChevronDownSmallIcon(tint = cs.onSurfaceVariant, size = 16.dp)
         }
     }
