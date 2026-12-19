@@ -88,6 +88,7 @@ fun MemoriesRoute(
     onAvatarClick: () -> Unit,
     initialMode: MemoriesMode = MemoriesMode.BY_EVENT,
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
     viewModel: MemoriesViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -109,6 +110,7 @@ fun MemoriesRoute(
         onEventClick = onEventClick,
         onAvatarClick = onAvatarClick,
         showBottomBar = showBottomBar,
+        showTopAvatar = showTopAvatar,
     )
 
     if (showCreateDialog) {
@@ -157,6 +159,7 @@ fun MemoriesScreen(
     onEventClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     CentloreCanvas {
@@ -237,12 +240,16 @@ fun MemoriesScreen(
                                 PlusGlyphIcon(tint = cs.primary, size = 18.dp, strokeWidthDp = 2.4.dp)
                             }
                         }
-                        CentloreUserAvatar(
-                            avatarUri = uiState.avatarUri,
-                            size = 40.dp,
-                            frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
-                            onClick = onAvatarClick,
-                        )
+                        if (showTopAvatar) {
+                            CentloreUserAvatar(
+                                avatarUri = uiState.avatarUri,
+                                size = 40.dp,
+                                frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                                onClick = onAvatarClick,
+                            )
+                        } else {
+                            Spacer(Modifier.size(40.dp))
+                        }
                     }
                 }
 

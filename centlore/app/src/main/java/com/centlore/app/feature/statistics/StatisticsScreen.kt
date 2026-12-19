@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -61,6 +62,7 @@ fun StatisticsRoute(
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
     viewModel: StatisticsViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -73,6 +75,7 @@ fun StatisticsRoute(
         onAddTransactionClick = onAddTransactionClick,
         onAvatarClick = onAvatarClick,
         showBottomBar = showBottomBar,
+        showTopAvatar = showTopAvatar,
     )
 }
 
@@ -87,6 +90,7 @@ fun StatisticsScreen(
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     CentloreCanvas {
@@ -94,14 +98,13 @@ fun StatisticsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 14.dp, start = 2.dp, end = 2.dp),
+                        .padding(top = 6.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -156,13 +159,24 @@ fun StatisticsScreen(
                         }
                     }
 
-                    CentloreUserAvatar(
-                        avatarUri = uiState.avatarUri,
-                        size = 40.dp,
-                        frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
-                        onClick = onAvatarClick,
-                    )
+                    if (showTopAvatar) {
+                        CentloreUserAvatar(
+                            avatarUri = uiState.avatarUri,
+                            size = 40.dp,
+                            frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                            onClick = onAvatarClick,
+                        )
+                    } else {
+                        Spacer(Modifier.size(40.dp))
+                    }
                 }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
 
                 // 6 个月柱状趋势卡片
                 Column(
@@ -405,6 +419,7 @@ fun StatisticsScreen(
                 }
 
                 Spacer(Modifier.height(110.dp))
+                }
             }
 
             if (showBottomBar) {

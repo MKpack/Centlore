@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.theme.centlorePressScale
-import com.centlore.app.core.designsystem.theme.centloreSharedRecordFab
 
 enum class MainTab(@StringRes val labelRes: Int) {
     HOME(R.string.nav_home),
@@ -141,7 +140,6 @@ fun CentloreBottomBar(
             val addRecordDesc = stringResource(R.string.nav_add_record)
             Box(
                 modifier = Modifier
-                    .centloreSharedRecordFab()
                     .size(60.dp)
                     .centlorePressScale(fabInteraction)
                     .shadow(

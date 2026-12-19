@@ -60,7 +60,6 @@ import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.GalleryPhotoIcon
 import com.centlore.app.core.designsystem.component.dialog.SelectEventBottomSheet
 import com.centlore.app.core.designsystem.theme.CentloreTheme
-import com.centlore.app.core.designsystem.theme.centloreSharedRecordFab
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.record.components.AmountKeypad
@@ -117,7 +116,7 @@ fun AddTransactionScreen(
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
 
-    CentloreCanvas(modifier = Modifier.centloreSharedRecordFab()) {
+    CentloreCanvas {
         Column(
             modifier = Modifier
                 .fillMaxSize()

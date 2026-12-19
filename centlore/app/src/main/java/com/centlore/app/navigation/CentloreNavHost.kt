@@ -7,8 +7,12 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +33,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
+import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
 import com.centlore.app.core.designsystem.theme.CentloreMotion
@@ -119,9 +125,15 @@ fun CentloreNavHost(
     var activeHomeScopeEventId by remember { mutableStateOf<String?>(null) }
     var showQuickMenu by remember { mutableStateOf(startDestination == CentloreDestinations.HOME_QUICK_MENU) }
 
+    val globalSnapshot by LedgerRepository.snapshot.collectAsState()
+
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface),
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -148,7 +160,7 @@ fun CentloreNavHost(
                         from in CentloreDestinations.MAIN_TABS && to in CentloreDestinations.MAIN_TABS ->
                             CentloreMotion.tabExit()
                         to.startsWith("modal/add-tx") ->
-                            CentloreMotion.tabExit()
+                            CentloreMotion.recordSheetUnderlyingExit()
                         from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
                             CentloreMotion.onboardingCompleteExit()
                         else -> CentloreMotion.pushExit()
@@ -225,6 +237,7 @@ fun CentloreNavHost(
                             onAvatarClick = ::openProfileAccounts,
                             onScopeEventChanged = { activeHomeScopeEventId = it },
                             showBottomBar = false,
+                            showTopAvatar = false,
                         )
                     }
                 }
@@ -239,6 +252,7 @@ fun CentloreNavHost(
                             initialEventScopeId = "ev_nanjing",
                             onScopeEventChanged = { activeHomeScopeEventId = it },
                             showBottomBar = false,
+                            showTopAvatar = false,
                         )
                     }
                 }
@@ -253,6 +267,7 @@ fun CentloreNavHost(
                             initialShowQuickMenu = false,
                             onScopeEventChanged = { activeHomeScopeEventId = it },
                             showBottomBar = false,
+                            showTopAvatar = false,
                         )
                     }
                 }
@@ -265,6 +280,7 @@ fun CentloreNavHost(
                             onEventClick = { id -> navController.navigate(CentloreDestinations.eventDetail(id)) },
                             onAvatarClick = ::openProfileAccounts,
                             showBottomBar = false,
+                            showTopAvatar = false,
                         )
                     }
                 }
@@ -276,6 +292,7 @@ fun CentloreNavHost(
                             onAddTransactionClick = { navController.navigate(CentloreDestinations.addTransaction()) },
                             onAvatarClick = ::openProfileAccounts,
                             showBottomBar = false,
+                            showTopAvatar = false,
                         )
                     }
                 }
@@ -289,6 +306,7 @@ fun CentloreNavHost(
                             onAvatarClick = ::openProfileAccounts,
                             initialMode = MemoriesMode.BY_EVENT,
                             showBottomBar = false,
+                            showTopAvatar = false,
                         )
                     }
                 }
@@ -302,6 +320,7 @@ fun CentloreNavHost(
                             onAvatarClick = ::openProfileAccounts,
                             initialMode = MemoriesMode.BY_TIMELINE,
                             showBottomBar = false,
+                            showTopAvatar = false,
                         )
                     }
                 }
@@ -408,28 +427,44 @@ fun CentloreNavHost(
                 navController.popBackStack()
             }
 
+            // 全局常驻右上角 40dp 头像：4 个主 Tab 切换期间固定不动、零闪烁
+            AnimatedVisibility(
+                visible = activeMainTab != null,
+                enter = fadeIn(tween(140)),
+                exit = fadeOut(tween(100)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 6.dp, end = 20.dp),
+            ) {
+                CentloreUserAvatar(
+                    avatarUri = globalSnapshot.userProfile.avatarUri,
+                    size = 40.dp,
+                    frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                    onClick = ::openProfileAccounts,
+                )
+            }
+
             // 单一常驻悬浮底部栏：4 个主 Tab 切换期间永不卸载、永不触发重复 sharedBounds 导致右侧 + 按钮抖动/变形
             AnimatedVisibility(
                 visible = activeMainTab != null,
                 enter = fadeIn(tween(160)),
-                exit = fadeOut(tween(140)),
+                exit = fadeOut(tween(100)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 var displayedTab by remember { mutableStateOf(activeMainTab ?: MainTab.HOME) }
                 if (activeMainTab != null) {
                     displayedTab = activeMainTab
                 }
-                CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                    CentloreBottomBar(
-                        currentTab = displayedTab,
-                        onSelectTab = ::switchMainTab,
-                        onAddClick = {
-                            val eventId = if (displayedTab == MainTab.HOME) activeHomeScopeEventId else null
-                            navController.navigate(CentloreDestinations.addTransaction(eventId))
-                        },
-                        onAddLongPress = { showQuickMenu = true },
-                    )
-                }
+                CentloreBottomBar(
+                    currentTab = displayedTab,
+                    onSelectTab = ::switchMainTab,
+                    onAddClick = {
+                        val eventId = if (displayedTab == MainTab.HOME) activeHomeScopeEventId else null
+                        navController.navigate(CentloreDestinations.addTransaction(eventId))
+                    },
+                    onAddLongPress = { showQuickMenu = true },
+                )
             }
                 }
 

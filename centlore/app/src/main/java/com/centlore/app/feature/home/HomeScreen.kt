@@ -79,6 +79,7 @@ fun HomeRoute(
     initialShowQuickMenu: Boolean = false,
     onScopeEventChanged: (String?) -> Unit = {},
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
     viewModel: HomeViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -98,6 +99,7 @@ fun HomeRoute(
         uiState = uiState,
         showQuickMenu = showQuickMenu,
         showBottomBar = showBottomBar,
+        showTopAvatar = showTopAvatar,
         onToggleMask = viewModel::toggleAmountMask,
         onOpenScopeSheet = { showEventSelector = true },
         onExitEventScope = { viewModel.selectScopeEvent(null) },
@@ -148,6 +150,7 @@ fun HomeScreen(
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = LocalCentloreSemanticPalettes.current.isDark
@@ -164,58 +167,68 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 116.dp),
-            ) {
-            // 顶栏
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(top = 6.dp, bottom = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = 20.dp),
             ) {
+                // 固定顶栏（与全局 40dp 头像像素对齐，内容滚动不遮挡）
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onOpenScopeSheet,
-                        ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = activeEvent?.name ?: uiState.defaultEventName,
-                            style = TextStyle(
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-0.8).sp,
-                                color = cs.onSurface,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        Row(
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onOpenScopeSheet,
                             ),
-                        )
-                        ChevronDownSmallIcon(tint = cs.onSurfaceVariant, size = 18.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = activeEvent?.name ?: uiState.defaultEventName,
+                                style = TextStyle(
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-0.8).sp,
+                                    color = cs.onSurface,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            ChevronDownSmallIcon(tint = cs.onSurfaceVariant, size = 18.dp)
+                        }
+
+                        if (activeEvent == null) {
+                            MonthMicroBadge(monthNumber = 11)
+                        }
                     }
 
-                    if (activeEvent == null) {
-                        MonthMicroBadge(monthNumber = 11)
+                    if (showTopAvatar) {
+                        CentloreUserAvatar(
+                            avatarUri = uiState.avatarUri,
+                            size = 40.dp,
+                            frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                            onClick = onAvatarClick,
+                        )
+                    } else {
+                        Spacer(Modifier.size(40.dp))
                     }
                 }
 
-                CentloreUserAvatar(
-                    avatarUri = uiState.avatarUri,
-                    size = 40.dp,
-                    frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
-                    onClick = onAvatarClick,
-                )
-            }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 116.dp),
+                ) {
 
             if (activeEvent != null) {
                 // 05c_首页_事件视角
@@ -412,6 +425,7 @@ fun HomeScreen(
                     events = uiState.recentEvents,
                     onEventClick = onEventClick,
                 )
+                }
             }
         }
 

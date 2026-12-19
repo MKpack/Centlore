@@ -66,6 +66,7 @@ fun LedgerRoute(
     onEventClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
     viewModel: LedgerViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -82,6 +83,7 @@ fun LedgerRoute(
         onAddTransactionClick = onAddTransactionClick,
         onAvatarClick = onAvatarClick,
         showBottomBar = showBottomBar,
+        showTopAvatar = showTopAvatar,
     )
 
     pendingDeleteTx?.let { tx ->
@@ -108,6 +110,7 @@ fun LedgerScreen(
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
+    showTopAvatar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -115,68 +118,78 @@ fun LedgerScreen(
 
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp),
-                contentPadding = PaddingValues(bottom = 110.dp),
             ) {
-                item(key = "top_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 14.dp, start = 2.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.ledger_title),
-                                style = TextStyle(
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-0.8).sp,
-                                    color = cs.onSurface,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                            MonthMicroBadge(
-                                monthNumber = uiState.activeMonth,
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    onCycleMonth()
-                                },
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.ledger_title),
+                            style = TextStyle(
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-0.8).sp,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        MonthMicroBadge(
+                            monthNumber = uiState.activeMonth,
+                            onClick = {
+                                focusManager.clearFocus()
+                                onCycleMonth()
+                            },
+                        )
+                    }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircleIconButton(
+                            onClick = { searchOpen = !searchOpen },
+                            contentDescription = stringResource(R.string.ledger_search_desc),
                         ) {
-                            CircleIconButton(
-                                onClick = { searchOpen = !searchOpen },
-                                contentDescription = stringResource(R.string.ledger_search_desc),
-                            ) {
-                                SearchGlassIcon(tint = cs.onSurface, size = 18.dp)
-                            }
-                            CircleIconButton(
-                                onClick = { /* 批量归集预留 */ },
-                                contentDescription = stringResource(R.string.ledger_batch_desc),
-                            ) {
-                                BatchCheckBoxIcon(tint = cs.onSurface, size = 18.dp)
-                            }
+                            SearchGlassIcon(tint = cs.onSurface, size = 18.dp)
+                        }
+                        CircleIconButton(
+                            onClick = { /* 批量归集预留 */ },
+                            contentDescription = stringResource(R.string.ledger_batch_desc),
+                        ) {
+                            BatchCheckBoxIcon(tint = cs.onSurface, size = 18.dp)
+                        }
+                        if (showTopAvatar) {
                             CentloreUserAvatar(
                                 avatarUri = uiState.avatarUri,
                                 size = 40.dp,
                                 frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
                                 onClick = onAvatarClick,
                             )
+                        } else {
+                            Spacer(Modifier.width(40.dp))
                         }
                     }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 110.dp),
+                ) {
+                    item(key = "top_header") {
 
                     if (searchOpen) {
                         OutlinedTextField(
@@ -267,6 +280,7 @@ fun LedgerScreen(
                             Spacer(Modifier.height(if (isLast) 16.dp else 3.dp))
                         }
                     }
+                }
                 }
             }
 
