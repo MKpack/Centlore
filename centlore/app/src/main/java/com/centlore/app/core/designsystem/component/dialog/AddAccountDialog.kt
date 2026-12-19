@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
+import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
@@ -198,8 +197,7 @@ fun AddAccountDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .centloreClearFocusOnTap()
-                .navigationBarsPadding()
-                .imePadding()
+                .centloreImeAwareBottomPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 18.dp),

@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -14,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -23,6 +22,7 @@ import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.OnboardingStepTopBar
+import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.theme.CentloreMotion.onboardingStepTransform
 import com.centlore.app.feature.onboarding.accounts.InitialBalanceStepContent
 import com.centlore.app.feature.onboarding.accounts.InitialBalanceViewModel
@@ -92,8 +92,7 @@ fun OnboardingFlowRoute(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding()
+                .centloreImeAwareBottomPadding()
                 .padding(horizontal = 24.dp),
         ) {
             OnboardingStepTopBar(
@@ -103,7 +102,9 @@ fun OnboardingFlowRoute(
 
             AnimatedContent(
                 targetState = currentStep,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .clipToBounds(),
                 transitionSpec = { onboardingStepTransform(density) },
                 label = "m3e_onboarding_step_content",
             ) { step ->
@@ -148,7 +149,7 @@ fun OnboardingFlowRoute(
                 ),
                 enabled = canAdvance,
                 onClick = ::handleAdvance,
-                modifier = Modifier.padding(bottom = 22.dp),
+                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
             )
         }
     }

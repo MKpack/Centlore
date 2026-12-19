@@ -60,7 +60,7 @@ fun NameFirstEventStepContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(top = 20.dp),
+            .padding(top = 12.dp, bottom = 24.dp),
     ) {
         Text(
             text = stringResource(R.string.default_event_title),
@@ -82,7 +82,7 @@ fun NameFirstEventStepContent(
             ),
         )
 
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(28.dp))
 
         Box(
             modifier = Modifier.fillMaxWidth(),
@@ -97,7 +97,7 @@ fun NameFirstEventStepContent(
             )
         }
 
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(28.dp))
 
         LabeledExpressiveInputField(
             label = stringResource(R.string.default_event_field_label),

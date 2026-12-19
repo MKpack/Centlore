@@ -21,13 +21,20 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -37,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,9 +57,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -62,6 +73,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +82,11 @@ import com.centlore.app.core.designsystem.theme.CentloreMotion
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.splitCentsFormatted
+
+// 合并底部系统导航栏与软键盘安全区（取并集），避免键盘弹出时双重叠加底部留白
+@Composable
+fun Modifier.centloreImeAwareBottomPadding(): Modifier =
+    this.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
 
 // 全局统一交互规则：点击输入框以外区域时自动清除焦点并收起软键盘
 fun Modifier.centloreClearFocusOnTap(): Modifier = composed {
@@ -380,8 +397,27 @@ fun LabeledExpressiveInputField(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
+    val density = LocalDensity.current
     var isFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val extraBottomMarginPx = with(density) { 18.dp.toPx() }
+
+    LaunchedEffect(isFocused, imeBottomPx, containerSize) {
+        if (isFocused && containerSize.height > 0) {
+            bringIntoViewRequester.bringIntoView(
+                Rect(
+                    left = 0f,
+                    top = 0f,
+                    right = containerSize.width.toFloat(),
+                    bottom = containerSize.height.toFloat() + extraBottomMarginPx,
+                ),
+            )
+        }
+    }
+
     val borderColor by animateColorAsState(
         targetValue = if (isFocused) cs.primary else cs.outlineVariant,
         animationSpec = tween(150),
@@ -395,7 +431,10 @@ fun LabeledExpressiveInputField(
     val shape = RoundedCornerShape(20.dp)
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .onSizeChanged { containerSize = it },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(

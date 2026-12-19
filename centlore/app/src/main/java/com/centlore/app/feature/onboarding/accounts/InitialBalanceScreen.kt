@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
@@ -70,6 +70,7 @@ import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.component.ReorderableAccountColumn
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
+import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.component.dialog.AddAccountDialog
 import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
@@ -95,8 +96,7 @@ fun InitialBalanceStandaloneRoute(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding()
+                .centloreImeAwareBottomPadding()
                 .padding(horizontal = 24.dp),
         ) {
             OnboardingStepTopBar(currentStep = null, onBack = onBack)
@@ -112,7 +112,9 @@ fun InitialBalanceStandaloneRoute(
                 onDraftNameChanged = viewModel::onDraftAccountNameChanged,
                 onDraftBalanceChanged = viewModel::onDraftBalanceChanged,
                 onConfirmAddAccount = viewModel::confirmAddAccount,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .clipToBounds(),
             )
             ExpressivePrimaryPillButton(
                 text = stringResource(R.string.common_save_changes),
@@ -120,7 +122,7 @@ fun InitialBalanceStandaloneRoute(
                     focusManager.clearFocus()
                     onSaved()
                 },
-                modifier = Modifier.padding(bottom = 22.dp),
+                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
             )
         }
     }

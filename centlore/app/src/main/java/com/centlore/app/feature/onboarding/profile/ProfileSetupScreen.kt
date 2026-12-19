@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -45,6 +44,7 @@ import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.OnboardingStepTopBar
+import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.component.morphProgressShape
 import com.centlore.app.core.designsystem.component.rememberBlobToCookieMorph
 import com.centlore.app.core.designsystem.theme.CentloreTheme
@@ -66,8 +66,7 @@ fun ProfileSetupStandaloneRoute(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding()
+                .centloreImeAwareBottomPadding()
                 .padding(horizontal = 24.dp),
         ) {
             OnboardingStepTopBar(currentStep = null, onBack = onBack)
@@ -80,7 +79,9 @@ fun ProfileSetupStandaloneRoute(
                     focusManager.clearFocus()
                     if (viewModel.nicknameInput.trim().isNotEmpty()) onSaved()
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .clipToBounds(),
             )
             ExpressivePrimaryPillButton(
                 text = stringResource(R.string.common_save_changes),
@@ -89,7 +90,7 @@ fun ProfileSetupStandaloneRoute(
                     focusManager.clearFocus()
                     onSaved()
                 },
-                modifier = Modifier.padding(bottom = 22.dp),
+                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
             )
         }
     }
@@ -136,7 +137,7 @@ fun ProfileSetupStepContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(top = 20.dp),
+            .padding(top = 12.dp, bottom = 24.dp),
     ) {
         Text(
             text = stringResource(R.string.profile_setup_title),
@@ -158,7 +159,7 @@ fun ProfileSetupStepContent(
             ),
         )
 
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(28.dp))
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -190,7 +191,7 @@ fun ProfileSetupStepContent(
             )
         }
 
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(28.dp))
 
         LabeledExpressiveInputField(
             label = stringResource(R.string.profile_setup_nickname_label),
