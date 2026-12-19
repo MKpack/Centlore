@@ -113,6 +113,7 @@ fun AddTransactionScreen(
     onDoneOrEquals: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
 
@@ -322,7 +323,10 @@ fun AddTransactionScreen(
                                         size = 52.dp,
                                         iconSize = 22.dp,
                                         selected = selected,
-                                        onClick = { onSelectCategory(idx) },
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            onSelectCategory(idx)
+                                        },
                                     )
                                     Text(
                                         text = cat.name,
@@ -370,16 +374,23 @@ fun AddTransactionScreen(
                             ),
                             modifier = Modifier.weight(1f),
                             decorationBox = { inner ->
-                                if (noteValue.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.record_note_placeholder),
-                                        style = TextStyle(
-                                            fontSize = 13.5.sp,
-                                            color = cs.onSurfaceVariant,
-                                        ),
-                                    )
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    if (noteValue.isEmpty()) {
+                                        Text(
+                                            text = stringResource(R.string.record_note_placeholder),
+                                            maxLines = 1,
+                                            style = TextStyle(
+                                                fontSize = 13.5.sp,
+                                                color = cs.onSurfaceVariant,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                    inner()
                                 }
-                                inner()
                             },
                         )
                     }
@@ -448,9 +459,18 @@ fun AddTransactionScreen(
 
                 AmountKeypad(
                     hasOperator = uiState.hasPendingOperator,
-                    onKeyToken = onKeyToken,
-                    onBackspace = onBackspace,
-                    onDoneOrEquals = onDoneOrEquals,
+                    onKeyToken = {
+                        focusManager.clearFocus()
+                        onKeyToken(it)
+                    },
+                    onBackspace = {
+                        focusManager.clearFocus()
+                        onBackspace()
+                    },
+                    onDoneOrEquals = {
+                        focusManager.clearFocus()
+                        onDoneOrEquals()
+                    },
                 )
             }
         }

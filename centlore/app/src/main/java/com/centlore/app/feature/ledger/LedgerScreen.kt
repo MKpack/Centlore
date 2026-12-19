@@ -110,6 +110,7 @@ fun LedgerScreen(
     showBottomBar: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var searchOpen by remember { mutableStateOf(false) }
 
     CentloreCanvas {
@@ -145,7 +146,10 @@ fun LedgerScreen(
                             )
                             MonthMicroBadge(
                                 monthNumber = uiState.activeMonth,
-                                onClick = onCycleMonth,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    onCycleMonth()
+                                },
                             )
                         }
 
@@ -190,7 +194,10 @@ fun LedgerScreen(
                     ConnectedExpressiveFilterGroup(
                         options = LedgerFilter.entries.map { stringResource(it.labelRes) },
                         selectedIndex = uiState.selectedFilter.ordinal,
-                        onSelect = onSelectFilter,
+                        onSelect = {
+                            focusManager.clearFocus()
+                            onSelectFilter(it)
+                        },
                     )
 
                     Spacer(Modifier.height(14.dp))

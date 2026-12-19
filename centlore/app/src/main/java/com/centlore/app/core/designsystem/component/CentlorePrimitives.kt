@@ -13,12 +13,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -50,6 +51,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,6 +71,20 @@ import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.splitCentsFormatted
 
+// 全局统一交互规则：点击输入框以外区域时自动清除焦点并收起软键盘
+fun Modifier.centloreClearFocusOnTap(): Modifier = composed {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    this.pointerInput(Unit) {
+        detectTapGestures(
+            onTap = {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
+            },
+        )
+    }
+}
+
 @Composable
 fun CentloreCanvas(
     modifier: Modifier = Modifier,
@@ -76,7 +94,8 @@ fun CentloreCanvas(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundColor),
+            .background(backgroundColor)
+            .centloreClearFocusOnTap(),
         content = content,
     )
 }
@@ -364,9 +383,14 @@ fun LabeledExpressiveInputField(
     var isFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) cs.primary else cs.primary.copy(alpha = 0.85f),
+        targetValue = if (isFocused) cs.primary else cs.outlineVariant,
         animationSpec = tween(150),
         label = "expressive_input_border",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (isFocused) 2.dp else 1.2.dp,
+        animationSpec = tween(150),
+        label = "expressive_input_border_width",
     )
     val shape = RoundedCornerShape(20.dp)
 
@@ -391,7 +415,7 @@ fun LabeledExpressiveInputField(
                 .height(60.dp)
                 .clip(shape)
                 .background(cs.surfaceContainerLow)
-                .border(2.dp, borderColor, shape)
+                .border(borderWidth, borderColor, shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -419,34 +443,29 @@ fun LabeledExpressiveInputField(
                     .focusRequester(focusRequester)
                     .onFocusChanged { isFocused = it.isFocused },
                 decorationBox = { inner ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (value.isEmpty() && !isFocused) {
+                    // 必须撑满整行可用宽度：未铺满输入框时禁止横向滚动，仅在文本超出框宽后才允许滚动查看
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (value.isEmpty()) {
                             Text(
                                 text = placeholder,
+                                maxLines = 1,
                                 style = TextStyle(
                                     fontSize = 18.sp,
                                     color = cs.onSurfaceVariant.copy(alpha = 0.6f),
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
-                        } else {
-                            Box(modifier = Modifier.width(IntrinsicSize.Min)) {
-                                inner()
-                            }
-                            if (!isFocused) {
-                                Spacer(Modifier.width(2.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = 2.dp, height = 22.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(cs.primary),
-                                )
-                            }
                         }
+                        inner()
                     }
                 },
             )
 
             if (showClearButton && value.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
                         .size(24.dp)

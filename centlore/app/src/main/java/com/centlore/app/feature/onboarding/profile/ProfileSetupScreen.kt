@@ -172,6 +172,7 @@ fun ProfileSetupStepContent(
                 showCameraBadge = true,
                 contentDescriptionText = stringResource(R.string.profile_setup_avatar_hint),
                 onClick = {
+                    focusManager.clearFocus()
                     photoPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                     )

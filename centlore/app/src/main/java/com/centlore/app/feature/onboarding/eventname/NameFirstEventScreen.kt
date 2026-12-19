@@ -131,7 +131,10 @@ fun NameFirstEventStepContent(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Button,
-                            onClick = { onEventNameChanged(pill) },
+                            onClick = {
+                                focusManager.clearFocus()
+                                onEventNameChanged(pill)
+                            },
                         )
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                 ) {

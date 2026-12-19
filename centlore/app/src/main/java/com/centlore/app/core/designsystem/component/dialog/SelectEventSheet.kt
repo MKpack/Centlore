@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
+import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatWholeGrouped
@@ -76,6 +77,7 @@ fun SelectEventBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .centloreClearFocusOnTap()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp),

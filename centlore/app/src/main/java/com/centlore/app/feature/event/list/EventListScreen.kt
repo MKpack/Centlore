@@ -42,6 +42,7 @@ import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.MainTab
@@ -251,6 +252,7 @@ fun EventListScreen(
     if (uiState.isCreateDialogOpen) {
         AlertDialog(
             onDismissRequest = onDismissCreateDialog,
+            modifier = Modifier.centloreClearFocusOnTap(),
             containerColor = cs.surface,
             title = { Text(stringResource(R.string.memories_new_event_dialog_title), fontWeight = FontWeight.Bold) },
             text = {

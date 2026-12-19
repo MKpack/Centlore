@@ -36,9 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
@@ -50,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
+import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
@@ -113,6 +118,7 @@ fun AddAccountDialog(
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isEditing = editingAccount != null
     val creditKeyword = stringResource(R.string.account_type_credit)
@@ -189,6 +195,7 @@ fun AddAccountDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .centloreClearFocusOnTap()
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
@@ -273,6 +280,7 @@ fun AddAccountDialog(
                                 indication = null,
                                 role = Role.RadioButton,
                                 onClick = {
+                                    focusManager.clearFocus()
                                     selectedCategory = category
                                     val opt = if (category == AccountCategoryKind.OTHER_PAYMENT) {
                                         OtherPaymentOptions[selectedOtherIdx]
@@ -348,6 +356,7 @@ fun AddAccountDialog(
                                             indication = null,
                                             role = Role.RadioButton,
                                             onClick = {
+                                                focusManager.clearFocus()
                                                 selectedOtherIdx = idx
                                                 applyDefaultName(selectedCategory, option)
                                             },
@@ -390,6 +399,7 @@ fun AddAccountDialog(
                                             indication = null,
                                             role = Role.RadioButton,
                                             onClick = {
+                                                focusManager.clearFocus()
                                                 selectedBankIdx = idx
                                                 applyDefaultName(selectedCategory, option)
                                             },
@@ -451,12 +461,25 @@ fun AddAccountDialog(
                     onValueChange = { remark = it.take(20) },
                 )
 
+                val balanceFocusRequester = remember { FocusRequester() }
+                var balanceFocused by remember { mutableStateOf(false) }
+                val balanceRowShape = contiguousGroupItemShape(2, 3)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .clip(contiguousGroupItemShape(2, 3))
+                        .clip(balanceRowShape)
                         .background(cs.surfaceContainerLow)
+                        .border(
+                            width = if (balanceFocused) 1.6.dp else 0.dp,
+                            color = if (balanceFocused) cs.primary else Color.Transparent,
+                            shape = balanceRowShape,
+                        )
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { balanceFocusRequester.requestFocus() },
+                        )
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -471,6 +494,13 @@ fun AddAccountDialog(
                         ),
                         style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = cs.onSurfaceVariant),
                     )
+                    if (rawBalance.isNotEmpty() && currencySymbol.isNotEmpty()) {
+                        Text(
+                            text = currencySymbol,
+                            modifier = Modifier.padding(start = 10.dp),
+                            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                        )
+                    }
                     BasicTextField(
                         value = rawBalance,
                         onValueChange = { raw ->
@@ -491,26 +521,19 @@ fun AddAccountDialog(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = 12.dp),
+                            .padding(start = 8.dp)
+                            .focusRequester(balanceFocusRequester)
+                            .onFocusChanged { balanceFocused = it.isFocused },
                         decorationBox = { inner ->
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                                 if (rawBalance.isEmpty()) {
                                     Text(
                                         text = stringResource(R.string.account_sheet_field_balance_placeholder),
+                                        maxLines = 1,
                                         style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
                                     )
-                                    inner()
-                                } else {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (currencySymbol.isNotEmpty()) {
-                                            Text(
-                                                text = "$currencySymbol ",
-                                                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
-                                            )
-                                        }
-                                        inner()
-                                    }
                                 }
+                                inner()
                             }
                         },
                     )
@@ -617,12 +640,24 @@ private fun SheetInputRow(
     onValueChange: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val focusRequester = remember { FocusRequester() }
+    var isFocused by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(shape)
             .background(cs.surfaceContainerLow)
+            .border(
+                width = if (isFocused) 1.6.dp else 0.dp,
+                color = if (isFocused) cs.primary else Color.Transparent,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { focusRequester.requestFocus() },
+            )
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -644,12 +679,15 @@ private fun SheetInputRow(
             ),
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 12.dp),
+                .padding(start = 12.dp)
+                .focusRequester(focusRequester)
+                .onFocusChanged { isFocused = it.isFocused },
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
+                            maxLines = 1,
                             style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant.copy(alpha = 0.65f)),
                         )
                     }
