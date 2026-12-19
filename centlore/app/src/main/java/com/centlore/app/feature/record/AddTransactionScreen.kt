@@ -6,7 +6,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -16,7 +15,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,11 +58,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -113,8 +107,10 @@ import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
 fun AddTransactionRoute(
     preselectedEventId: String?,
     onClose: () -> Unit,
+    sessionKey: String = "default",
+    headerDragModifier: Modifier = Modifier,
 ) {
-    val factory = remember(preselectedEventId) {
+    val factory = remember(preselectedEventId, sessionKey) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -122,7 +118,7 @@ fun AddTransactionRoute(
         }
     }
     val viewModel: AddTransactionViewModel = viewModel(
-        key = "add_tx_${preselectedEventId.orEmpty()}",
+        key = "add_tx_${sessionKey}_${preselectedEventId.orEmpty()}",
         factory = factory,
     )
     val context = LocalContext.current
@@ -141,6 +137,7 @@ fun AddTransactionRoute(
         uiState = uiState,
         amountValue = viewModel.amountInput,
         noteValue = viewModel.noteInput,
+        headerDragModifier = headerDragModifier,
         onClose = onClose,
         onSelectKind = viewModel::onSelectKind,
         onAmountChanged = viewModel::onAmountChanged,
@@ -175,6 +172,7 @@ fun AddTransactionScreen(
     uiState: AddTransactionUiState,
     amountValue: String = "",
     noteValue: String = "",
+    headerDragModifier: Modifier = Modifier,
     onClose: () -> Unit,
     onSelectKind: (TransactionKind) -> Unit,
     onAmountChanged: (String) -> Unit,
@@ -191,7 +189,6 @@ fun AddTransactionScreen(
     onSubmit: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val currencySymbol = SupportedCurrencyOptions.firstOrNull { it.code == uiState.currencyCode }?.symbol ?: "¥"
@@ -199,37 +196,18 @@ fun AddTransactionScreen(
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountPickerMode by remember { mutableStateOf<AccountPickerTarget?>(null) }
 
-    // 交互式下拉手势跟手收起面板
-    var rawDragOffsetY by remember { mutableFloatStateOf(0f) }
-    var isDraggingSheet by remember { mutableStateOf(false) }
-    val animatedOffsetY by animateFloatAsState(
-        targetValue = rawDragOffsetY,
-        animationSpec = if (isDraggingSheet) {
-            spring(stiffness = Spring.StiffnessHigh)
-        } else {
-            spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium)
-        },
-        label = "record_sheet_drag_y",
-    )
-    val dismissThresholdPx = with(density) { 104.dp.toPx() }
-    val backdropAlpha = (0.28f * (1f - (animatedOffsetY / (dismissThresholdPx * 3f)).coerceIn(0f, 1f)))
-
     val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = backdropAlpha))
+            .statusBarsPadding()
+            .padding(top = 6.dp)
             .centloreClearFocusOnTap(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .padding(top = 6.dp)
-                .graphicsLayer {
-                    translationY = animatedOffsetY
-                }
                 .shadow(
                     elevation = 20.dp,
                     shape = sheetShape,
@@ -241,31 +219,11 @@ fun AddTransactionScreen(
                 .centloreImeAwareBottomPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            // 顶部可下拉收起的圆润手柄与顶栏区域
+            // 顶部可下拉收起的圆润手柄与顶栏区域（由外层 RecordSheetOverlay 统一接管 1:1 跟手位移与底层 Tab 联动缩放）
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragStart = { isDraggingSheet = true },
-                            onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                rawDragOffsetY = (rawDragOffsetY + dragAmount).coerceAtLeast(0f)
-                            },
-                            onDragEnd = {
-                                isDraggingSheet = false
-                                if (rawDragOffsetY >= dismissThresholdPx) {
-                                    onClose()
-                                } else {
-                                    rawDragOffsetY = 0f
-                                }
-                            },
-                            onDragCancel = {
-                                isDraggingSheet = false
-                                rawDragOffsetY = 0f
-                            },
-                        )
-                    },
+                    .then(headerDragModifier),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(

@@ -4,21 +4,32 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -63,6 +81,14 @@ import com.centlore.app.feature.welcome.WelcomeScreen
 import com.centlore.domain.model.ProtectedDestination
 import kotlinx.coroutines.launch
 
+private data class RecordSheetSession(
+    val id: Int,
+    val eventId: String?,
+)
+
+private val SheetEmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+private val SheetEmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun CentloreNavHost(
@@ -72,6 +98,8 @@ fun CentloreNavHost(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route.orEmpty()
+    val rootScope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val initialTabPage = when (startDestination) {
         CentloreDestinations.LEDGER -> MainTab.LEDGER.ordinal
@@ -88,8 +116,14 @@ fun CentloreNavHost(
         MemoriesMode.BY_EVENT
     }
 
-    val isParameterizedInitialRoute = startDestination.startsWith("event/detail/") ||
-        startDestination.startsWith("modal/add-tx")
+    val startsWithRecordModal = startDestination.startsWith("modal/add-tx")
+    val initialModalEventId = if (startsWithRecordModal && startDestination.contains("eventId=")) {
+        startDestination.substringAfter("eventId=").takeIf { it.isNotBlank() && it != "{eventId}" }
+    } else {
+        null
+    }
+
+    val isEventDetailInitialRoute = startDestination.startsWith("event/detail/")
     val isMainShellAlias = startDestination in setOf(
         CentloreDestinations.HOME,
         CentloreDestinations.HOME_EVENT_VIEW,
@@ -99,17 +133,57 @@ fun CentloreNavHost(
         CentloreDestinations.MEMORIES,
         CentloreDestinations.MEMORIES_TIMELINE,
     )
-    val hostStartDestination = if (isParameterizedInitialRoute || isMainShellAlias) {
+    val hostStartDestination = if (isEventDetailInitialRoute || startsWithRecordModal || isMainShellAlias) {
         CentloreDestinations.HOME
     } else {
         startDestination
     }
 
     LaunchedEffect(startDestination) {
-        if (isParameterizedInitialRoute) {
+        if (isEventDetailInitialRoute) {
             navController.navigate(startDestination) {
                 launchSingleTop = true
             }
+        }
+    }
+
+    // 记一笔活体浮层会话状态：直接叠在实时渲染的 NavHost 之上，下拉时底层 Tab 页真实可见且 1:1 跟手回弹，绝无空白割裂
+    var nextRecordSessionId by remember { mutableIntStateOf(if (startsWithRecordModal) 2 else 1) }
+    var activeRecordSheet by remember {
+        mutableStateOf(
+            if (startsWithRecordModal) RecordSheetSession(1, initialModalEventId) else null,
+        )
+    }
+    var isClosingRecordSheet by remember { mutableStateOf(false) }
+    val recordOpenProgress = remember { Animatable(0f) }
+
+    fun openRecordSheet(eventId: String? = null) {
+        if (activeRecordSheet != null && !isClosingRecordSheet) return
+        isClosingRecordSheet = false
+        activeRecordSheet = RecordSheetSession(id = nextRecordSessionId++, eventId = eventId)
+    }
+
+    fun dismissRecordSheetAnimated() {
+        if (activeRecordSheet == null || isClosingRecordSheet) return
+        isClosingRecordSheet = true
+        keyboardController?.hide()
+        rootScope.launch {
+            recordOpenProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 250, easing = SheetEmphasizedAccelerate),
+            )
+            activeRecordSheet = null
+            isClosingRecordSheet = false
+        }
+    }
+
+    LaunchedEffect(activeRecordSheet?.id) {
+        if (activeRecordSheet != null) {
+            recordOpenProgress.snapTo(0f)
+            recordOpenProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 380, easing = SheetEmphasizedDecelerate),
+            )
         }
     }
 
@@ -125,233 +199,304 @@ fun CentloreNavHost(
 
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .background(Color.Black),
             ) {
-                NavHost(
-                    navController = navController,
-                    startDestination = hostStartDestination,
-                    enterTransition = {
-                        val from = initialState.destination.route.orEmpty()
-                        val to = targetState.destination.route.orEmpty()
-                        when {
-                            to.startsWith("modal/add-tx") -> CentloreMotion.recordSheetEnter()
-                            from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
-                                CentloreMotion.homeReveal()
-                            else -> CentloreMotion.pushEnter()
-                        }
-                    },
-                    exitTransition = {
-                        val from = initialState.destination.route.orEmpty()
-                        val to = targetState.destination.route.orEmpty()
-                        when {
-                            to.startsWith("modal/add-tx") -> CentloreMotion.recordSheetUnderlyingExit()
-                            from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
-                                CentloreMotion.onboardingCompleteExit()
-                            else -> CentloreMotion.pushExit()
-                        }
-                    },
-                    popEnterTransition = {
-                        val from = initialState.destination.route.orEmpty()
-                        when {
-                            from.startsWith("modal/add-tx") -> CentloreMotion.recordSheetUnderlyingPopEnter()
-                            else -> CentloreMotion.pushPopEnter()
-                        }
-                    },
-                    popExitTransition = {
-                        val from = initialState.destination.route.orEmpty()
-                        when {
-                            from.startsWith("modal/add-tx") -> CentloreMotion.recordSheetExit()
-                            else -> CentloreMotion.pushPopExit()
-                        }
-                    },
-                ) {
-                    composable(
-                        route = CentloreDestinations.WELCOME,
-                        exitTransition = { CentloreMotion.pushExit() },
-                        popEnterTransition = { CentloreMotion.pushPopEnter() },
-                    ) {
-                        CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            WelcomeScreen(
-                                onStartRecord = { navController.navigate(CentloreDestinations.ONBOARDING_FLOW) },
-                                onRestoreBackup = {
-                                    navController.navigate(CentloreDestinations.HOME) {
-                                        popUpTo(CentloreDestinations.WELCOME) { inclusive = true }
-                                    }
-                                },
-                            )
-                        }
-                    }
+                val density = LocalDensity.current
+                val containerHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
 
-                    composable(
-                        route = CentloreDestinations.ONBOARDING_FLOW,
-                        enterTransition = { CentloreMotion.pushEnter() },
+                // 底层实时主导航树：记一笔浮层展开/下拉期间始终保持挂载不销毁，随 openProgress 实时联动缩放与圆角
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = recordOpenProgress.value.coerceIn(0f, 1f)
+                            val scale = 1f - 0.055f * p
+                            scaleX = scale
+                            scaleY = scale
+                            if (p > 0.001f) {
+                                clip = true
+                                shape = RoundedCornerShape((24f * p).dp)
+                            }
+                        }
+                        .background(MaterialTheme.colorScheme.surface),
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = hostStartDestination,
+                        enterTransition = {
+                            val from = initialState.destination.route.orEmpty()
+                            val to = targetState.destination.route.orEmpty()
+                            when {
+                                from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
+                                    CentloreMotion.homeReveal()
+                                else -> CentloreMotion.pushEnter()
+                            }
+                        },
                         exitTransition = {
-                            if (targetState.destination.route == CentloreDestinations.HOME) {
-                                CentloreMotion.onboardingCompleteExit()
-                            } else {
-                                CentloreMotion.pushExit()
+                            val from = initialState.destination.route.orEmpty()
+                            val to = targetState.destination.route.orEmpty()
+                            when {
+                                from == CentloreDestinations.ONBOARDING_FLOW && to == CentloreDestinations.HOME ->
+                                    CentloreMotion.onboardingCompleteExit()
+                                else -> CentloreMotion.pushExit()
                             }
                         },
                         popEnterTransition = { CentloreMotion.pushPopEnter() },
                         popExitTransition = { CentloreMotion.pushPopExit() },
                     ) {
-                        CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            OnboardingFlowRoute(
-                                initialStep = initialOnboardingStep,
-                                onBackToWelcome = { navController.popBackStack() },
-                                onCompleteToHome = {
-                                    navController.navigate(CentloreDestinations.HOME) {
-                                        popUpTo(CentloreDestinations.WELCOME) { inclusive = true }
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    // 四大主 Tab 统一承载于原生 HorizontalPager：跟手流畅、自然惯性切换、绝不误触内部点击与纵横滚动
-                    composable(CentloreDestinations.HOME) {
-                        CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            MainTabsPagerShell(
-                                initialPage = initialTabPage,
-                                initialHomeEventScope = initialHomeEventScope,
-                                initialMemoriesMode = initialMemoriesMode,
-                                showQuickMenu = showQuickMenu,
-                                onShowQuickMenuChange = { showQuickMenu = it },
-                                onAddTransactionClick = { evId ->
-                                    navController.navigate(CentloreDestinations.addTransaction(evId))
-                                },
-                                onEventClick = { id, tab ->
-                                    navController.navigate(CentloreDestinations.eventDetail(id, tab))
-                                },
-                                onTransactionClick = { txId ->
-                                    navController.navigate(CentloreDestinations.transactionDetail(txId))
-                                },
-                                onAvatarClick = ::openProfileAccounts,
-                            )
-                        }
-                    }
-
-                    composable(
-                        route = CentloreDestinations.EVENT_DETAIL,
-                        arguments = listOf(
-                            navArgument("eventId") { type = NavType.StringType },
-                            navArgument("tab") {
-                                type = NavType.IntType
-                                defaultValue = 1
-                            },
-                        ),
-                    ) { entry ->
-                        CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            val eventId = entry.arguments?.getString("eventId") ?: "ev_grad_trip"
-                            val initialTab = entry.arguments?.getInt("tab") ?: 1
-                            EventDetailRoute(
-                                eventId = eventId,
-                                initialSubTab = initialTab,
-                                onBack = { navController.popBackStack() },
-                                onRecordIntoEvent = { id -> navController.navigate(CentloreDestinations.addTransaction(id)) },
-                                onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
-                            )
-                        }
-                    }
-
-                    composable(
-                        route = CentloreDestinations.TRANSACTION_DETAIL,
-                        arguments = listOf(navArgument("txId") { type = NavType.StringType }),
-                    ) { entry ->
-                        val txId = entry.arguments?.getString("txId").orEmpty()
-                        TransactionDetailRoute(
-                            txId = txId,
-                            onBack = { navController.popBackStack() },
-                            onOpenEvent = { evId -> navController.navigate(CentloreDestinations.eventDetail(evId)) },
-                        )
-                    }
-
-                    // + 记一笔页面：从下往上展开、从上往下收起，底层页面保持实底不闪烁
-                    composable(
-                        route = CentloreDestinations.RECORD_ROUTE,
-                        arguments = listOf(
-                            navArgument("eventId") {
-                                type = NavType.StringType
-                                nullable = true
-                                defaultValue = null
-                            },
-                        ),
-                        enterTransition = { CentloreMotion.recordSheetEnter() },
-                        exitTransition = { CentloreMotion.pushExit() },
-                        popEnterTransition = { CentloreMotion.pushPopEnter() },
-                        popExitTransition = { CentloreMotion.recordSheetExit() },
-                    ) { entry ->
-                        CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            AddTransactionRoute(
-                                preselectedEventId = entry.arguments?.getString("eventId"),
-                                onClose = { navController.popBackStack() },
-                            )
-                        }
-                    }
-
-                    composable(route = CentloreDestinations.PROFILE_ACCOUNTS) {
-                        ProtectedPageGate(
-                            destination = ProtectedDestination.PROFILE_ACCOUNTS,
-                            onCancel = { navController.popBackStack() },
+                        composable(
+                            route = CentloreDestinations.WELCOME,
+                            exitTransition = { CentloreMotion.pushExit() },
+                            popEnterTransition = { CentloreMotion.pushPopEnter() },
                         ) {
-                            ProfileRoute(
+                            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                                WelcomeScreen(
+                                    onStartRecord = { navController.navigate(CentloreDestinations.ONBOARDING_FLOW) },
+                                    onRestoreBackup = {
+                                        navController.navigate(CentloreDestinations.HOME) {
+                                            popUpTo(CentloreDestinations.WELCOME) { inclusive = true }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        composable(
+                            route = CentloreDestinations.ONBOARDING_FLOW,
+                            enterTransition = { CentloreMotion.pushEnter() },
+                            exitTransition = {
+                                if (targetState.destination.route == CentloreDestinations.HOME) {
+                                    CentloreMotion.onboardingCompleteExit()
+                                } else {
+                                    CentloreMotion.pushExit()
+                                }
+                            },
+                            popEnterTransition = { CentloreMotion.pushPopEnter() },
+                            popExitTransition = { CentloreMotion.pushPopExit() },
+                        ) {
+                            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                                OnboardingFlowRoute(
+                                    initialStep = initialOnboardingStep,
+                                    onBackToWelcome = { navController.popBackStack() },
+                                    onCompleteToHome = {
+                                        navController.navigate(CentloreDestinations.HOME) {
+                                            popUpTo(CentloreDestinations.WELCOME) { inclusive = true }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        // 四大主 Tab 统一承载于原生 HorizontalPager：跟手流畅、自然惯性切换
+                        composable(CentloreDestinations.HOME) {
+                            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                                MainTabsPagerShell(
+                                    initialPage = initialTabPage,
+                                    initialHomeEventScope = initialHomeEventScope,
+                                    initialMemoriesMode = initialMemoriesMode,
+                                    showQuickMenu = showQuickMenu,
+                                    isRecordSheetOpen = activeRecordSheet != null,
+                                    onShowQuickMenuChange = { showQuickMenu = it },
+                                    onAddTransactionClick = { evId -> openRecordSheet(evId) },
+                                    onEventClick = { id, tab ->
+                                        navController.navigate(CentloreDestinations.eventDetail(id, tab))
+                                    },
+                                    onTransactionClick = { txId ->
+                                        navController.navigate(CentloreDestinations.transactionDetail(txId))
+                                    },
+                                    onAvatarClick = ::openProfileAccounts,
+                                )
+                            }
+                        }
+
+                        composable(
+                            route = CentloreDestinations.EVENT_DETAIL,
+                            arguments = listOf(
+                                navArgument("eventId") { type = NavType.StringType },
+                                navArgument("tab") {
+                                    type = NavType.IntType
+                                    defaultValue = 1
+                                },
+                            ),
+                        ) { entry ->
+                            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                                val eventId = entry.arguments?.getString("eventId") ?: "ev_grad_trip"
+                                val initialTab = entry.arguments?.getInt("tab") ?: 1
+                                EventDetailRoute(
+                                    eventId = eventId,
+                                    initialSubTab = initialTab,
+                                    onBack = { navController.popBackStack() },
+                                    onRecordIntoEvent = { id -> openRecordSheet(id) },
+                                    onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
+                                )
+                            }
+                        }
+
+                        composable(
+                            route = CentloreDestinations.TRANSACTION_DETAIL,
+                            arguments = listOf(navArgument("txId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val txId = entry.arguments?.getString("txId").orEmpty()
+                            TransactionDetailRoute(
+                                txId = txId,
                                 onBack = { navController.popBackStack() },
-                                onEditProfile = { navController.navigate(CentloreDestinations.EDIT_PROFILE_STANDALONE) },
-                                onEditAccounts = { navController.navigate(CentloreDestinations.EDIT_ACCOUNTS_STANDALONE) },
-                                onOpenSettings = { navController.navigate(CentloreDestinations.PROFILE_SETTINGS) },
-                                onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
+                                onOpenEvent = { evId -> navController.navigate(CentloreDestinations.eventDetail(evId)) },
+                            )
+                        }
+
+                        composable(route = CentloreDestinations.PROFILE_ACCOUNTS) {
+                            ProtectedPageGate(
+                                destination = ProtectedDestination.PROFILE_ACCOUNTS,
+                                onCancel = { navController.popBackStack() },
+                            ) {
+                                ProfileRoute(
+                                    onBack = { navController.popBackStack() },
+                                    onEditProfile = { navController.navigate(CentloreDestinations.EDIT_PROFILE_STANDALONE) },
+                                    onEditAccounts = { navController.navigate(CentloreDestinations.EDIT_ACCOUNTS_STANDALONE) },
+                                    onOpenSettings = { navController.navigate(CentloreDestinations.PROFILE_SETTINGS) },
+                                    onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
+                                    onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
+                                )
+                            }
+                        }
+
+                        composable(route = CentloreDestinations.PROFILE_SETTINGS) {
+                            ProfileSettingsRoute(
+                                onBack = { navController.popBackStack() },
                                 onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
+                                onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
+                            )
+                        }
+
+                        composable(route = CentloreDestinations.THEME_SETTINGS) {
+                            ThemeSettingsRoute(
+                                onBack = { navController.popBackStack() },
+                                onQuickRecord = { openRecordSheet(null) },
+                            )
+                        }
+
+                        composable(route = CentloreDestinations.CATEGORY_MANAGEMENT) {
+                            CategoryManagementRoute(
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+
+                        composable(route = CentloreDestinations.EDIT_PROFILE_STANDALONE) {
+                            ProfileSetupStandaloneRoute(
+                                onBack = { navController.popBackStack() },
+                                onSaved = { navController.popBackStack() },
+                            )
+                        }
+
+                        composable(route = CentloreDestinations.EDIT_ACCOUNTS_STANDALONE) {
+                            InitialBalanceStandaloneRoute(
+                                onBack = { navController.popBackStack() },
+                                onSaved = { navController.popBackStack() },
                             )
                         }
                     }
+                }
 
-                    composable(route = CentloreDestinations.PROFILE_SETTINGS) {
-                        ProfileSettingsRoute(
-                            onBack = { navController.popBackStack() },
-                            onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
-                            onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
+                // 记一笔活体抽屉浮层（暗色景深遮罩 + 1:1 跟手下拉收起 + 速度惯性判定）
+                activeRecordSheet?.let { session ->
+                    // 景深半透明遮罩：实时随下拉进度淡出，露出下方真实活体 Tab 页
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                alpha = recordOpenProgress.value.coerceIn(0f, 1f)
+                            }
+                            .background(Color.Black.copy(alpha = 0.36f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = ::dismissRecordSheetAnimated,
+                            ),
+                    )
+
+                    val dismissVelocityPx = with(density) { 820.dp.toPx() }
+                    val headerDragModifier = Modifier.pointerInput(session.id, containerHeightPx) {
+                        val velocityTracker = VelocityTracker()
+                        var cumulativeDragY = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                velocityTracker.resetTracking()
+                                cumulativeDragY = 0f
+                                keyboardController?.hide()
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                cumulativeDragY += dragAmount
+                                velocityTracker.addPosition(change.uptimeMillis, Offset(0f, cumulativeDragY))
+                                val deltaProgress = dragAmount / containerHeightPx
+                                val next = (recordOpenProgress.value - deltaProgress).coerceIn(0f, 1f)
+                                rootScope.launch {
+                                    recordOpenProgress.snapTo(next)
+                                }
+                            },
+                            onDragEnd = {
+                                val velocityY = velocityTracker.calculateVelocity().y
+                                val shouldDismiss = recordOpenProgress.value < 0.80f || velocityY > dismissVelocityPx
+                                if (shouldDismiss) {
+                                    dismissRecordSheetAnimated()
+                                } else {
+                                    rootScope.launch {
+                                        recordOpenProgress.animateTo(
+                                            targetValue = 1f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.82f,
+                                                stiffness = Spring.StiffnessMediumLow,
+                                            ),
+                                        )
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                rootScope.launch {
+                                    recordOpenProgress.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = spring(
+                                            dampingRatio = 0.82f,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                    )
+                                }
+                            },
                         )
                     }
 
-                    composable(route = CentloreDestinations.THEME_SETTINGS) {
-                        ThemeSettingsRoute(
-                            onBack = { navController.popBackStack() },
-                            onQuickRecord = { navController.navigate(CentloreDestinations.addTransaction()) },
-                        )
-                    }
-
-                    composable(route = CentloreDestinations.CATEGORY_MANAGEMENT) {
-                        CategoryManagementRoute(
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-
-                    composable(route = CentloreDestinations.EDIT_PROFILE_STANDALONE) {
-                        ProfileSetupStandaloneRoute(
-                            onBack = { navController.popBackStack() },
-                            onSaved = { navController.popBackStack() },
-                        )
-                    }
-
-                    composable(route = CentloreDestinations.EDIT_ACCOUNTS_STANDALONE) {
-                        InitialBalanceStandaloneRoute(
-                            onBack = { navController.popBackStack() },
-                            onSaved = { navController.popBackStack() },
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val p = recordOpenProgress.value.coerceIn(0f, 1f)
+                                translationY = containerHeightPx * (1f - p)
+                            },
+                    ) {
+                        AddTransactionRoute(
+                            preselectedEventId = session.eventId,
+                            sessionKey = "session_${session.id}",
+                            headerDragModifier = headerDragModifier,
+                            onClose = ::dismissRecordSheetAnimated,
                         )
                     }
                 }
 
-                // 接管系统返回手势，禁用默认预测性返回提前透视
-                BackHandler(enabled = showQuickMenu) {
+                // 返回键层级优先级：记一笔浮层 > 长按快捷菜单 > 二级页面栈
+                BackHandler(enabled = activeRecordSheet != null) {
+                    dismissRecordSheetAnimated()
+                }
+                BackHandler(enabled = showQuickMenu && activeRecordSheet == null) {
                     showQuickMenu = false
                 }
                 val canPopBack = backStackEntry != null && navController.previousBackStackEntry != null
                 BackHandler(
                     enabled = canPopBack &&
                         !showQuickMenu &&
+                        activeRecordSheet == null &&
                         currentRoute != CentloreDestinations.ONBOARDING_FLOW,
                 ) {
                     navController.popBackStack()
@@ -367,6 +512,7 @@ private fun MainTabsPagerShell(
     initialHomeEventScope: String?,
     initialMemoriesMode: MemoriesMode,
     showQuickMenu: Boolean,
+    isRecordSheetOpen: Boolean,
     onShowQuickMenuChange: (Boolean) -> Unit,
     onAddTransactionClick: (String?) -> Unit,
     onEventClick: (String, Int) -> Unit,
@@ -389,7 +535,7 @@ private fun MainTabsPagerShell(
         }
     }
 
-    BackHandler(enabled = activeTab != MainTab.HOME && !showQuickMenu) {
+    BackHandler(enabled = activeTab != MainTab.HOME && !showQuickMenu && !isRecordSheetOpen) {
         selectTab(MainTab.HOME)
     }
 
