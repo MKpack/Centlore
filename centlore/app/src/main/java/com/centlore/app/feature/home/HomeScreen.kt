@@ -53,12 +53,14 @@ import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
+import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
@@ -831,6 +833,18 @@ private fun HomeEventScopeContent(
             if (f.exists()) att to f else null
         }.take(6)
     }
+    var homeMediaViewerIndex by remember { mutableStateOf<Int?>(null) }
+    val homeMediaViewerItems = remember(existingEventMedia, event.name) {
+        existingEventMedia.map { (att, file) ->
+            MediaViewerItem(
+                id = att.id,
+                file = file,
+                isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                title = event.name,
+                subtitle = event.dateRangeShort,
+            )
+        }
+    }
 
     if (existingEventMedia.isEmpty()) {
         Box(
@@ -858,7 +872,7 @@ private fun HomeEventScopeContent(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            existingEventMedia.forEach { (att, file) ->
+            existingEventMedia.forEachIndexed { idx, (att, file) ->
                 val isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name)
                 Box(
                     modifier = Modifier
@@ -867,13 +881,7 @@ private fun HomeEventScopeContent(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = {
-                                if (att.transactionId.isNotBlank()) {
-                                    onTransactionClick(att.transactionId)
-                                } else {
-                                    onOpenEventPhotos()
-                                }
-                            },
+                            onClick = { homeMediaViewerIndex = idx },
                         ),
                 ) {
                     LocalMediaThumbnail(
@@ -883,6 +891,13 @@ private fun HomeEventScopeContent(
                     )
                 }
             }
+        }
+        homeMediaViewerIndex?.let { startIdx ->
+            CentloreMediaViewerDialog(
+                items = homeMediaViewerItems,
+                initialIndex = startIdx,
+                onDismiss = { homeMediaViewerIndex = null },
+            )
         }
     }
 }

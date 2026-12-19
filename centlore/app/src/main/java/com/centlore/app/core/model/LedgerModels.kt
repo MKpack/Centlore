@@ -2,6 +2,7 @@ package com.centlore.app.core.model
 
 import androidx.annotation.StringRes
 import com.centlore.app.R
+import com.centlore.domain.model.TransactionItemRecord
 
 enum class TransactionKind(@StringRes val labelRes: Int) {
     EXPENSE(R.string.tx_kind_expense),
@@ -161,6 +162,7 @@ data class Transaction(
     val categoryId: String = "",
     val stickerKind: String = "GLYPH",
     val stickerValue: String = "",
+    val items: List<TransactionItemRecord> = emptyList(),
 )
 
 data class QuickTemplateItem(
@@ -172,6 +174,8 @@ data class QuickTemplateItem(
     val amountCents: Long,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
 )
 
 data class MemoryStoryItem(

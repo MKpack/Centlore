@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.Transaction
+import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionItemRecord
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +17,7 @@ data class TransactionDetailUiState(
     val eventName: String = "我的日常",
     val items: List<TransactionItemRecord> = emptyList(),
     val attachments: List<TransactionAttachmentRecord> = emptyList(),
+    val categories: List<CategoryRecord> = emptyList(),
     val currencyCode: String = "CNY",
 )
 
@@ -28,8 +30,9 @@ class TransactionDetailViewModel(
         repository.snapshot,
         repository.observeTransactionItems(txId),
         repository.observeTransactionAttachments(txId),
+        repository.categories,
         repository.currencyCode,
-    ) { snap, items, attachments, currCode ->
+    ) { snap, items, attachments, cats, currCode ->
         val tx = snap.transactions.firstOrNull { it.id == txId }
         val eventName = tx?.let { t ->
             snap.resolvedEvents.firstOrNull { it.id == t.eventId }?.name
@@ -39,6 +42,7 @@ class TransactionDetailViewModel(
             eventName = eventName,
             items = items,
             attachments = attachments,
+            categories = cats,
             currencyCode = currCode,
         )
     }.stateIn(
@@ -46,6 +50,10 @@ class TransactionDetailViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TransactionDetailUiState(),
     )
+
+    fun replaceItems(items: List<TransactionItemRecord>) {
+        repository.replaceTransactionItems(txId, items)
+    }
 
     fun deleteCurrentTransaction() {
         repository.deleteTransaction(txId)

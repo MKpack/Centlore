@@ -92,6 +92,9 @@ internal class RoomLedgerDataRepository(
             tx?.let { TransactionDetailAggregate(it, items, attachments) }
         }
 
+    override fun observeAllTransactionItems(): Flow<List<TransactionItemRecord>> =
+        itemDao.observeAll().map { list -> list.map { it.toDomain() } }
+
     override fun observeTransactionItems(transactionId: String): Flow<List<TransactionItemRecord>> =
         itemDao.observeByTransaction(transactionId).map { list -> list.map { it.toDomain() } }
 

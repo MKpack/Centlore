@@ -152,6 +152,8 @@ class HomeViewModel(
             accountName = template.accountName,
             eventId = targetEventId,
             note = template.title,
+            stickerKind = template.stickerKind,
+            stickerValue = template.stickerValue,
         )
     }
 }

@@ -47,18 +47,23 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
-import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.GalleryPhotoIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
+import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.component.dialog.DeleteConfirmDialog
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
+import com.centlore.app.feature.record.components.ShoppingItemizeSheet
+import com.centlore.domain.model.TransactionItemRecord
 
 @Composable
 fun TransactionDetailRoute(
@@ -76,15 +81,32 @@ fun TransactionDetailRoute(
     val vm: TransactionDetailViewModel = viewModel(key = "tx_detail_$txId", factory = factory)
     val uiState by vm.uiState.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showItemizeSheet by remember { mutableStateOf(false) }
 
     TransactionDetailScreen(
         uiState = uiState,
         onBack = onBack,
         onOpenEvent = onOpenEvent,
+        onRequestItemize = { showItemizeSheet = true },
         onRequestDelete = { showDeleteConfirm = true },
     )
 
     val tx = uiState.transaction
+    if (showItemizeSheet && tx != null) {
+        val currencySymbol = SupportedCurrencyOptions.firstOrNull { it.code == uiState.currencyCode }?.symbol ?: "¥"
+        ShoppingItemizeSheet(
+            totalPaymentCents = tx.amountCents,
+            initialItems = uiState.items,
+            categories = uiState.categories,
+            currencySymbol = currencySymbol.ifEmpty { "¥" },
+            onConfirm = { updated ->
+                vm.replaceItems(updated)
+                showItemizeSheet = false
+            },
+            onDismiss = { showItemizeSheet = false },
+        )
+    }
+
     if (showDeleteConfirm && tx != null) {
         DeleteConfirmDialog(
             transaction = tx,
@@ -103,11 +125,13 @@ fun TransactionDetailScreen(
     uiState: TransactionDetailUiState,
     onBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
+    onRequestItemize: () -> Unit = {},
     onRequestDelete: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val tx = uiState.transaction
     val currencySymbol = SupportedCurrencyOptions.firstOrNull { it.code == uiState.currencyCode }?.symbol ?: "¥"
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     CentloreCanvas {
         Column(
@@ -312,52 +336,113 @@ fun TransactionDetailScreen(
                         }
                     }
 
-                    // 点单 / 商品明细（表 5 transaction_items）
-                    if (uiState.items.isNotEmpty()) {
+                    // 点单 / 购物拆账商品明细（表 5 transaction_items，支持支出账单事后补拆或编辑）
+                    if (uiState.items.isNotEmpty() || tx.kind == TransactionKind.EXPENSE) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = stringResource(R.string.tx_detail_section_items),
-                                modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
-                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
-                            )
-                            uiState.items.forEachIndexed { idx, item ->
-                                val itemShape = contiguousGroupItemShape(idx, uiState.items.size)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 4.dp, end = 4.dp, bottom = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tx_detail_section_items),
+                                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (uiState.items.isEmpty()) R.string.tx_detail_itemize_add else R.string.tx_detail_itemize_edit,
+                                    ),
+                                    modifier = Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = onRequestItemize,
+                                    ),
+                                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                                )
+                            }
+                            if (uiState.items.isEmpty()) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(itemShape)
+                                        .clip(RoundedCornerShape(20.dp))
                                         .background(cs.surfaceContainerLow)
-                                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = onRequestItemize,
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            text = item.name,
-                                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface),
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.tx_detail_item_qty_format, item.quantity),
-                                            style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
-                                        )
-                                    }
-                                    val linePrice = if (currencySymbol.isNotEmpty()) {
-                                        "$currencySymbol ${formatCentsGrouped(item.subtotalCents)}"
-                                    } else {
-                                        formatCentsGrouped(item.subtotalCents)
-                                    }
                                     Text(
-                                        text = linePrice,
-                                        style = TextStyle(
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.onSurface,
-                                            fontFeatureSettings = TABULAR_NUMS,
-                                        ),
+                                        text = stringResource(R.string.tx_detail_itemize_empty_hint),
+                                        style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
                                     )
+                                    Text(
+                                        text = "›",
+                                        style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                                    )
+                                }
+                            } else {
+                                uiState.items.forEachIndexed { idx, item ->
+                                    val itemShape = contiguousGroupItemShape(idx, uiState.items.size)
+                                    val itemGlyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(GlyphKind.SHOPPING_BAG)
+                                    val itemTone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }.getOrDefault(FlowerSemanticTone.SHOPPING_AMBER)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(itemShape)
+                                            .background(cs.surfaceContainerLow)
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            CategoryStickerBadge(
+                                                glyph = itemGlyph,
+                                                tone = itemTone,
+                                                stickerKind = item.stickerKind,
+                                                stickerValue = item.stickerValue,
+                                                size = 34.dp,
+                                                iconSize = 15.dp,
+                                            )
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = item.name,
+                                                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface),
+                                                )
+                                                if (item.categoryName.isNotBlank()) {
+                                                    Text(
+                                                        text = "${item.categoryName} · ${item.statsGroup}",
+                                                        style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        val linePrice = if (currencySymbol.isNotEmpty()) {
+                                            "$currencySymbol ${formatCentsGrouped(item.subtotalCents)}"
+                                        } else {
+                                            formatCentsGrouped(item.subtotalCents)
+                                        }
+                                        Text(
+                                            text = linePrice,
+                                            style = TextStyle(
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.onSurface,
+                                                fontFeatureSettings = TABULAR_NUMS,
+                                            ),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -388,6 +473,19 @@ fun TransactionDetailScreen(
                             }
                         } else {
                             val context = LocalContext.current
+                            val viewerItems = remember(uiState.attachments, tx) {
+                                uiState.attachments.map { att ->
+                                    val f = java.io.File(context.filesDir, att.relativePath)
+                                    MediaViewerItem(
+                                        id = att.id,
+                                        file = f.takeIf { it.exists() },
+                                        isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
+                                            isVideoFilePath(att.relativePath),
+                                        title = tx.title,
+                                        subtitle = "${tx.dateGroupLabel} ${tx.timeOrDateLabel}",
+                                    )
+                                }
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -403,7 +501,13 @@ fun TransactionDetailScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(104.dp)
-                                            .clip(RoundedCornerShape(18.dp)),
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Image,
+                                                onClick = { viewerIndex = idx },
+                                            ),
                                     ) {
                                         if (localFile.exists()) {
                                             LocalMediaThumbnail(
@@ -435,6 +539,14 @@ fun TransactionDetailScreen(
                                         }
                                     }
                                 }
+                            }
+
+                            viewerIndex?.let { startIdx ->
+                                CentloreMediaViewerDialog(
+                                    items = viewerItems,
+                                    initialIndex = startIdx,
+                                    onDismiss = { viewerIndex = null },
+                                )
                             }
                         }
                     }

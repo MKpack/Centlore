@@ -32,7 +32,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         TransactionItemEntity::class,
         TransactionAttachmentEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 internal abstract class CentloreDatabase : RoomDatabase() {
@@ -63,6 +63,18 @@ internal abstract class CentloreDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transaction_items ADD COLUMN categoryId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE transaction_items ADD COLUMN categoryName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE transaction_items ADD COLUMN statsGroup TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE transaction_items ADD COLUMN glyphKey TEXT NOT NULL DEFAULT 'SHOPPING_BAG'")
+                db.execSQL("ALTER TABLE transaction_items ADD COLUMN toneKey TEXT NOT NULL DEFAULT 'SHOPPING_AMBER'")
+                db.execSQL("ALTER TABLE transaction_items ADD COLUMN stickerKind TEXT NOT NULL DEFAULT 'GLYPH'")
+                db.execSQL("ALTER TABLE transaction_items ADD COLUMN stickerValue TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun createEncrypted(
             context: Context,
             passphraseProvider: DatabasePassphraseProvider,
@@ -78,7 +90,7 @@ internal abstract class CentloreDatabase : RoomDatabase() {
                 DB_NAME,
             )
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration()
                 .build()
         }

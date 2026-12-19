@@ -14,7 +14,9 @@ import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
+import com.centlore.domain.model.TransactionItemRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,9 +55,11 @@ data class AddTransactionUiState(
     val currencyCode: String = "CNY",
     val timeText: String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
     val categories: List<RecordCategoryOption> = emptyList(), // 仅一级大类（默认极简）
+    val allCategoryRecords: List<CategoryRecord> = emptyList(),
     val selectedCategoryId: String = "",
     val subCategories: List<RecordCategoryOption> = emptyList(), // 当前一级大类下的二级细项/品牌贴纸
     val selectedSubCategoryId: String? = null,
+    val shoppingItems: List<TransactionItemRecord> = emptyList(),
     val accountOptions: List<Account> = emptyList(),
     val selectedAccountId: String? = null,
     val selectedToAccountId: String? = null,
@@ -83,6 +87,9 @@ data class AddTransactionUiState(
     // 最终生效的分类：若用户点选了二级贴纸，则以细项入账；否则直接以一级大类入账（不增加步骤）
     val effectiveCategory: RecordCategoryOption?
         get() = selectedSubCategory ?: selectedCategory
+
+    val isShoppingCategory: Boolean
+        get() = kind == TransactionKind.EXPENSE && selectedCategoryId == "cat_shopping"
 }
 
 private data class RecordFormMeta(
@@ -92,6 +99,7 @@ private data class RecordFormMeta(
     val selectedToAccountId: String?,
     val selectedEventId: String,
     val pickedMedia: List<PickedMediaItem>,
+    val shoppingItems: List<TransactionItemRecord>,
     @StringRes val validationErrorRes: Int?,
     val isSaving: Boolean,
 )
@@ -112,6 +120,7 @@ class AddTransactionViewModel(
     private val selectedToAccountId = MutableStateFlow<String?>(null)
     private val selectedEventId = MutableStateFlow(sanitizedInitialEventId)
     private val pickedMedia = MutableStateFlow<List<PickedMediaItem>>(emptyList())
+    private val shoppingItems = MutableStateFlow<List<TransactionItemRecord>>(emptyList())
     private val validationErrorRes = MutableStateFlow<Int?>(null)
     private val isSaving = MutableStateFlow(false)
 
@@ -128,10 +137,10 @@ class AddTransactionViewModel(
         combine(selectedCategoryId, selectedSubCategoryId, selectedAccountId, selectedToAccountId) { c, sub, a, to ->
             Quad(c, sub, a, to)
         },
-        combine(selectedEventId, pickedMedia, validationErrorRes, isSaving) { ev, media, err, saving ->
-            Quad(ev, media, err, saving)
+        combine(selectedEventId, pickedMedia, shoppingItems, validationErrorRes, isSaving) { ev, media, items, err, saving ->
+            Quint(ev, media, items, err, saving)
         },
-    ) { (catId, subId, accId, toAccId), (evId, media, err, saving) ->
+    ) { (catId, subId, accId, toAccId), (evId, media, items, err, saving) ->
         RecordFormMeta(
             selectedCategoryId = catId,
             selectedSubCategoryId = subId,
@@ -139,6 +148,7 @@ class AddTransactionViewModel(
             selectedToAccountId = toAccId,
             selectedEventId = evId,
             pickedMedia = media,
+            shoppingItems = items,
             validationErrorRes = err,
             isSaving = saving,
         )
@@ -197,9 +207,11 @@ class AddTransactionViewModel(
             currencyCode = currCode,
             timeText = currentTimeText,
             categories = level1Categories,
+            allCategoryRecords = allCategories,
             selectedCategoryId = resolvedCatId,
             subCategories = subCategories,
             selectedSubCategoryId = resolvedSubId,
+            shoppingItems = meta.shoppingItems,
             accountOptions = accounts,
             selectedAccountId = resolvedFromId,
             selectedToAccountId = resolvedToId,
@@ -236,6 +248,7 @@ class AddTransactionViewModel(
                 selectedToAccountId = selectedToAccountId.value,
                 selectedEventId = selectedEventId.value,
                 pickedMedia = emptyList(),
+                shoppingItems = emptyList(),
                 validationErrorRes = null,
                 isSaving = false,
             ),
@@ -374,6 +387,21 @@ class AddTransactionViewModel(
         pickedMedia.value = pickedMedia.value.filterNot { it.uri == uri }
     }
 
+    fun onUpdateShoppingItems(items: List<TransactionItemRecord>) {
+        shoppingItems.value = items
+        if (amountInput.isBlank() && items.isNotEmpty()) {
+            val totalCents = items.sumOf { it.subtotalCents }
+            if (totalCents > 0L) {
+                val whole = totalCents / 100L
+                val frac = totalCents % 100L
+                amountInput = if (frac == 0L) whole.toString() else "$whole.${frac.toString().padStart(2, '0')}"
+                validationErrorRes.value = null
+            }
+        }
+    }
+
+    fun currentAmountCentsOrZero(): Long = parseAmountToCents(amountInput) ?: 0L
+
     // 在点击「完成记账」时统一校验金额与转账账户合法性，通过后异步拷贝照片/视频并落库
     fun onSubmit(
         context: Context,
@@ -445,6 +473,7 @@ class AddTransactionViewModel(
                 accountId = fromAcc?.id,
                 toAccountId = if (state.kind == TransactionKind.TRANSFER) toAcc?.id else null,
                 toAccountName = if (state.kind == TransactionKind.TRANSFER) toAcc?.profileName else null,
+                items = if (state.isShoppingCategory) state.shoppingItems else emptyList(),
                 attachments = savedAttachments,
                 stickerKind = if (state.kind == TransactionKind.TRANSFER) "GLYPH" else chosenCat?.stickerKind ?: "GLYPH",
                 stickerValue = if (state.kind == TransactionKind.TRANSFER) "" else chosenCat?.stickerValue.orEmpty(),
@@ -495,4 +524,12 @@ private data class Quad<A, B, C, D>(
     val second: B,
     val third: C,
     val fourth: D,
+)
+
+private data class Quint<A, B, C, D, E>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D,
+    val fifth: E,
 )

@@ -80,6 +80,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
+import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.CloseCrossIcon
@@ -87,6 +88,7 @@ import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.GalleryPhotoIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
+import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.component.dialog.AccountPickerBottomSheet
@@ -98,6 +100,8 @@ import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
+import com.centlore.app.feature.record.components.ShoppingItemizeSheet
+import com.centlore.domain.model.TransactionItemRecord
 
 // 09_记一笔（「默认极简 + 局部超细贴纸 + 细记粗统」版）：
 // - 一级分类保持 12 支出 / 6 收入克制八瓣花盘，不选子类也可一步记账
@@ -155,6 +159,8 @@ fun AddTransactionRoute(
             )
         },
         onRemoveMedia = viewModel::onRemoveMedia,
+        onUpdateShoppingItems = viewModel::onUpdateShoppingItems,
+        currentAmountCents = viewModel::currentAmountCentsOrZero,
         onSubmit = {
             viewModel.onSubmit(
                 context = context,
@@ -186,6 +192,8 @@ fun AddTransactionScreen(
     onApplyQuickTemplate: (amountText: String, targetCategoryNames: Set<String>, remark: String) -> Unit = { _, _, _ -> },
     onPickMediaClick: () -> Unit = {},
     onRemoveMedia: (Uri) -> Unit = {},
+    onUpdateShoppingItems: (List<TransactionItemRecord>) -> Unit = {},
+    currentAmountCents: () -> Long = { 0L },
     onSubmit: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -195,6 +203,8 @@ fun AddTransactionScreen(
 
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountPickerMode by remember { mutableStateOf<AccountPickerTarget?>(null) }
+    var showShoppingItemizeSheet by remember { mutableStateOf(false) }
+    var pickedMediaViewerIndex by remember { mutableStateOf<Int?>(null) }
 
     val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
@@ -911,11 +921,17 @@ fun AddTransactionScreen(
                                 }
                             }
 
-                            uiState.pickedMedia.forEach { item ->
+                            uiState.pickedMedia.forEachIndexed { idx, item ->
                                 Box(
                                     modifier = Modifier
                                         .size(76.dp)
-                                        .clip(RoundedCornerShape(18.dp)),
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Image,
+                                            onClick = { pickedMediaViewerIndex = idx },
+                                        ),
                                 ) {
                                     LocalMediaThumbnail(
                                         uri = item.uri,
@@ -946,23 +962,117 @@ fun AddTransactionScreen(
                 }
             }
 
-            // 3. 底部悬浮完成按钮
-            ExpressivePrimaryPillButton(
-                text = if (uiState.isSaving) {
-                    stringResource(R.string.record_submit_saving)
-                } else {
-                    stringResource(R.string.record_submit_done)
-                },
-                enabled = !uiState.isSaving,
-                heightDp = 56,
-                modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
-                onClick = {
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                    onSubmit()
-                },
-            )
+            // 3. 底部悬浮完成按钮（选中「购物」时自动并列提供轻巧「拆购物清单」入口，不强制阻断）
+            if (uiState.isShoppingCategory) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val hasItems = uiState.shoppingItems.isNotEmpty()
+                    Box(
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .height(56.dp)
+                            .clip(CircleShape)
+                            .background(if (hasItems) cs.primaryContainer else cs.surfaceContainerLow)
+                            .border(
+                                width = if (hasItems) 1.5.dp else 1.dp,
+                                color = if (hasItems) cs.primary else cs.outlineVariant.copy(alpha = 0.7f),
+                                shape = CircleShape,
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    showShoppingItemizeSheet = true
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (hasItems) {
+                                stringResource(R.string.shopping_itemize_btn_count_format, uiState.shoppingItems.size)
+                            } else {
+                                stringResource(R.string.shopping_itemize_btn_idle)
+                            },
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasItems) cs.primary else cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+
+                    ExpressivePrimaryPillButton(
+                        text = if (uiState.isSaving) {
+                            stringResource(R.string.record_submit_saving)
+                        } else {
+                            stringResource(R.string.record_submit_done)
+                        },
+                        enabled = !uiState.isSaving,
+                        heightDp = 56,
+                        modifier = Modifier.weight(1.25f),
+                        onClick = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            onSubmit()
+                        },
+                    )
+                }
+            } else {
+                ExpressivePrimaryPillButton(
+                    text = if (uiState.isSaving) {
+                        stringResource(R.string.record_submit_saving)
+                    } else {
+                        stringResource(R.string.record_submit_done)
+                    },
+                    enabled = !uiState.isSaving,
+                    heightDp = 56,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+                    onClick = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        onSubmit()
+                    },
+                )
+            }
         }
+    }
+
+    pickedMediaViewerIndex?.let { startIdx ->
+        CentloreMediaViewerDialog(
+            items = uiState.pickedMedia.mapIndexed { idx, item ->
+                MediaViewerItem(
+                    id = "picked_$idx",
+                    uri = item.uri,
+                    isVideo = item.isVideo,
+                )
+            },
+            initialIndex = startIdx,
+            onDismiss = { pickedMediaViewerIndex = null },
+        )
+    }
+
+    if (showShoppingItemizeSheet) {
+        ShoppingItemizeSheet(
+            totalPaymentCents = currentAmountCents(),
+            initialItems = uiState.shoppingItems,
+            categories = uiState.allCategoryRecords,
+            currencySymbol = currencySymbol.ifEmpty { "¥" },
+            onConfirm = { updated ->
+                onUpdateShoppingItems(updated)
+                showShoppingItemizeSheet = false
+            },
+            onDismiss = { showShoppingItemizeSheet = false },
+        )
     }
 
     if (eventMenuExpanded) {

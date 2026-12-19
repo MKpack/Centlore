@@ -216,6 +216,7 @@
 
     <string name="quick_menu_hint_top">长按快捷模板 · 轻触一键入账（支持 3 秒撤销）</string>
     <string name="quick_menu_open_full">打开完整记一笔</string>
+    <string name="quick_menu_manage_templates">管理预设</string>
     <string name="quick_menu_hint_bottom">轻点 + 直接记账 · 长按 + 呼出模板</string>
 
     <!-- ========================================================= -->
@@ -258,7 +259,11 @@
     <string name="tx_detail_field_time">记录时间</string>
     <string name="tx_detail_field_note">备注说明</string>
     <string name="tx_detail_no_note">暂无备注</string>
-    <string name="tx_detail_section_items">点单 / 商品明细</string>
+    <string name="tx_detail_section_items">购物清单 / 商品明细</string>
+    <string name="tx_detail_itemize_add">+ 拆购物清单</string>
+    <string name="tx_detail_itemize_edit">编辑清单 ›</string>
+    <string name="tx_detail_itemize_empty_hint">将这笔消费拆分为具体物品并二次归类，统计更精准</string>
+    <string name="tx_row_items_badge_format">含 %1$d 项明细</string>
     <string name="tx_detail_item_qty_format">×%1$d</string>
     <string name="tx_detail_section_photos">关联影像记录</string>
     <string name="tx_detail_no_photos">该笔账单暂未附加照片小票</string>
@@ -511,4 +516,22 @@
     <string name="stats_empty_period">该周期暂无收支记录</string>
     <string name="memories_timeline_empty_title">暂无时间线回忆</string>
     <string name="memories_timeline_empty_sub">记账时附上生活照片或视频，这里会自动沉淀为你的时光画册</string>
+
+    <!-- Shopping Itemization -->
+    <string name="shopping_itemize_title">拆分购物清单</string>
+    <string name="shopping_itemize_paid_format">实付 %1$s</string>
+    <string name="shopping_itemize_status_empty">逐项添加购买物品并选真实去向分类；未拆分金额自动归入日常购物</string>
+    <string name="shopping_itemize_status_autosum_format">已加 %1$d 项，保存后将自动填入实付金额 %2$s</string>
+    <string name="shopping_itemize_status_partial_format">已拆分 %1$s · 余数 %2$s 自动归入日常购物兜底</string>
+    <string name="shopping_itemize_status_exact">已全额拆账，统计将 100% 归入对应真实分类</string>
+    <string name="shopping_itemize_status_discount_format">清单小计超出实付 %1$s（满减/优惠），统计将自动按比例分摊</string>
+    <string name="shopping_itemize_add_header">添加商品并二次分类</string>
+    <string name="shopping_itemize_item_name_label">商品名称（可选）</string>
+    <string name="shopping_itemize_item_name_hint">如：牛奶、洗衣液</string>
+    <string name="shopping_itemize_item_price_label">金额 (元)</string>
+    <string name="shopping_itemize_add_btn">+ 加入购物清单</string>
+    <string name="shopping_itemize_save_empty_btn">清空清单并返回</string>
+    <string name="shopping_itemize_save_btn_format">保存清单（%1$d 项）</string>
+    <string name="shopping_itemize_btn_idle">拆购物清单</string>
+    <string name="shopping_itemize_btn_count_format">清单 · %1$d 项</string>
 </resources>

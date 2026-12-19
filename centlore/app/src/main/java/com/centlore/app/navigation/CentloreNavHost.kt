@@ -64,6 +64,7 @@ import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.category.CategoryManagementRoute
 import com.centlore.app.feature.event.detail.EventDetailRoute
 import com.centlore.app.feature.home.HomeRoute
+import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 import com.centlore.app.feature.ledger.LedgerRoute
 import com.centlore.app.feature.ledger.detail.TransactionDetailRoute
 import com.centlore.app.feature.memories.MemoriesMode
@@ -624,6 +625,9 @@ private fun MainTabsPagerShell(
             )
         }
 
+        var showQuickTemplateSheet by remember { mutableStateOf(false) }
+        val allCategories by LedgerRepository.categories.collectAsState()
+
         AnimatedVisibility(
             visible = showQuickMenu,
             enter = fadeIn(),
@@ -646,6 +650,8 @@ private fun MainTabsPagerShell(
                         accountName = tpl.accountName,
                         eventId = targetEventId,
                         note = tpl.title,
+                        stickerKind = tpl.stickerKind,
+                        stickerValue = tpl.stickerValue,
                     )
                     onShowQuickMenuChange(false)
                 },
@@ -654,7 +660,24 @@ private fun MainTabsPagerShell(
                     val eventId = if (activeTab == MainTab.HOME) activeHomeScopeEventId else null
                     onAddTransactionClick(eventId)
                 },
+                onManageTemplates = {
+                    onShowQuickMenuChange(false)
+                    showQuickTemplateSheet = true
+                },
                 onDismiss = { onShowQuickMenuChange(false) },
+            )
+        }
+
+        if (showQuickTemplateSheet) {
+            QuickTemplateSettingsSheet(
+                templates = globalSnapshot.quickTemplates,
+                categories = allCategories,
+                accounts = globalSnapshot.accounts,
+                onAddTemplate = { title, cents, catName, glyph, tone, accName, sKind, sVal ->
+                    LedgerRepository.addQuickTemplate(title, cents, catName, glyph, tone, accName, sKind, sVal)
+                },
+                onDeleteTemplate = LedgerRepository::deleteQuickTemplate,
+                onDismiss = { showQuickTemplateSheet = false },
             )
         }
     }

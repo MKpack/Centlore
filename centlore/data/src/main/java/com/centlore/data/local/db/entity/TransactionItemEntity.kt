@@ -30,6 +30,13 @@ internal data class TransactionItemEntity(
     val subtotalCents: Long,
     val note: String,
     val sortOrder: Int,
+    val categoryId: String = "",
+    val categoryName: String = "",
+    val statsGroup: String = "",
+    val glyphKey: String = "SHOPPING_BAG",
+    val toneKey: String = "SHOPPING_AMBER",
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
 )
 
 internal fun TransactionItemEntity.toDomain() = TransactionItemRecord(
@@ -41,6 +48,13 @@ internal fun TransactionItemEntity.toDomain() = TransactionItemRecord(
     subtotalCents = subtotalCents,
     note = note,
     sortOrder = sortOrder,
+    categoryId = categoryId,
+    categoryName = categoryName,
+    statsGroup = statsGroup,
+    glyphKey = glyphKey,
+    toneKey = toneKey,
+    stickerKind = stickerKind,
+    stickerValue = stickerValue,
 )
 
 internal fun TransactionItemRecord.toEntity() = TransactionItemEntity(
@@ -52,4 +66,11 @@ internal fun TransactionItemRecord.toEntity() = TransactionItemEntity(
     subtotalCents = subtotalCents,
     note = note,
     sortOrder = sortOrder,
+    categoryId = categoryId,
+    categoryName = categoryName,
+    statsGroup = statsGroup,
+    glyphKey = glyphKey,
+    toneKey = toneKey,
+    stickerKind = stickerKind,
+    stickerValue = stickerValue,
 )

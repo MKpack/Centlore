@@ -45,6 +45,7 @@ fun QuickRecordFabMenuOverlay(
     templates: List<QuickTemplateItem>,
     onSelectTemplate: (QuickTemplateItem) -> Unit,
     onOpenFullRecord: () -> Unit,
+    onManageTemplates: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -110,9 +111,11 @@ fun QuickRecordFabMenuOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        FlowerDiscIcon(
+                        CategoryStickerBadge(
                             glyph = tpl.glyph,
                             tone = tpl.tone,
+                            stickerKind = tpl.stickerKind,
+                            stickerValue = tpl.stickerValue,
                             size = 42.dp,
                             iconSize = 18.dp,
                         )
@@ -155,34 +158,70 @@ fun QuickRecordFabMenuOverlay(
                 }
             }
 
-            // 打开完整记一笔胶囊
-            val fullInteraction = remember { MutableInteractionSource() }
+            // 管理预设 + 打开完整记一笔操作行
             Row(
-                modifier = Modifier
-                    .centlorePressScale(fullInteraction)
-                    .shadow(8.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(cs.primaryContainer)
-                    .clickable(
-                        interactionSource = fullInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onOpenFullRecord,
-                    )
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                PencilEditIcon(tint = cs.onPrimaryContainer, size = 16.dp)
-                Text(
-                    text = stringResource(R.string.quick_menu_open_full),
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onPrimaryContainer,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
+                if (onManageTemplates != null) {
+                    val manageInteraction = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .centlorePressScale(manageInteraction)
+                            .shadow(6.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(cs.surface)
+                            .clickable(
+                                interactionSource = manageInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onManageTemplates,
+                            )
+                            .padding(horizontal = 15.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        SettingsGearIcon(tint = cs.onSurface, size = 15.dp)
+                        Text(
+                            text = stringResource(R.string.quick_menu_manage_templates),
+                            style = TextStyle(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+
+                val fullInteraction = remember { MutableInteractionSource() }
+                Row(
+                    modifier = Modifier
+                        .centlorePressScale(fullInteraction)
+                        .shadow(8.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(cs.primaryContainer)
+                        .clickable(
+                            interactionSource = fullInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onOpenFullRecord,
+                        )
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PencilEditIcon(tint = cs.onPrimaryContainer, size = 16.dp)
+                    Text(
+                        text = stringResource(R.string.quick_menu_open_full),
+                        style = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onPrimaryContainer,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
             }
 
             Spacer(Modifier.height(2.dp))

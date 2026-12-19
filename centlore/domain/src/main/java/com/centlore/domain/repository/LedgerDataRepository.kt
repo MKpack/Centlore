@@ -8,6 +8,7 @@ import com.centlore.domain.model.TransactionDetailAggregate
 import com.centlore.domain.model.TransactionItemRecord
 import com.centlore.domain.model.TransactionRecord
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface LedgerDataRepository {
     // 表 1：账户余额
@@ -31,6 +32,7 @@ interface LedgerDataRepository {
     fun observeTransactions(): Flow<List<TransactionRecord>>
     fun observeTransactionsByEvent(eventId: String): Flow<List<TransactionRecord>>
     fun observeTransactionDetail(transactionId: String): Flow<TransactionDetailAggregate?>
+    fun observeAllTransactionItems(): Flow<List<TransactionItemRecord>> = flowOf(emptyList())
     fun observeTransactionItems(transactionId: String): Flow<List<TransactionItemRecord>>
     fun observeTransactionAttachments(transactionId: String): Flow<List<TransactionAttachmentRecord>>
 

@@ -27,7 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,8 +45,10 @@ import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
+import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
+import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.TransactionRowItem
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.isVideoFilePath
@@ -287,6 +291,19 @@ fun CategoryDrilldownSheet(
                     if (f.exists()) att to f else null
                 }
                 if (existingPhotos.isNotEmpty()) {
+                    var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
+                    val viewerItems = remember(existingPhotos, slice.name, periodCaption) {
+                        existingPhotos.map { (att, file) ->
+                            MediaViewerItem(
+                                id = att.id,
+                                file = file,
+                                isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
+                                    isVideoFilePath(att.relativePath),
+                                title = slice.name,
+                                subtitle = periodCaption,
+                            )
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = stringResource(R.string.stats_drilldown_photos_title),
@@ -303,7 +320,7 @@ fun CategoryDrilldownSheet(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            existingPhotos.forEach { (att, file) ->
+                            existingPhotos.forEachIndexed { idx, (att, file) ->
                                 Box(
                                     modifier = Modifier
                                         .size(84.dp)
@@ -311,8 +328,8 @@ fun CategoryDrilldownSheet(
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
-                                            role = Role.Button,
-                                            onClick = { onTransactionClick(att.transactionId) },
+                                            role = Role.Image,
+                                            onClick = { viewerStartIndex = idx },
                                         ),
                                 ) {
                                     LocalMediaThumbnail(
@@ -324,6 +341,13 @@ fun CategoryDrilldownSheet(
                                 }
                             }
                         }
+                    }
+                    viewerStartIndex?.let { startIdx ->
+                        CentloreMediaViewerDialog(
+                            items = viewerItems,
+                            initialIndex = startIdx,
+                            onDismiss = { viewerStartIndex = null },
+                        )
                     }
                 }
 

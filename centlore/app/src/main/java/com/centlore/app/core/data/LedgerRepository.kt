@@ -174,6 +174,8 @@ object LedgerRepository {
         glyph: GlyphKind,
         tone: FlowerSemanticTone,
         accountName: String,
+        stickerKind: String = "GLYPH",
+        stickerValue: String = "",
     ) {
         val cleanTitle = title.trim().take(12)
         if (cleanTitle.isEmpty() || amountCents <= 0L) return
@@ -186,6 +188,8 @@ object LedgerRepository {
             amountCents = amountCents,
             glyph = glyph,
             tone = tone,
+            stickerKind = stickerKind,
+            stickerValue = stickerValue,
         )
         val updated = (_snapshot.value.quickTemplates + newItem).take(8)
         _snapshot.update { it.copy(quickTemplates = updated) }
@@ -263,16 +267,22 @@ object LedgerRepository {
             }
         }
 
-        // 实时合并 Room 账户/事件/流水 + DataStore 用户资料（唯一数据源）
+        // 实时合并 Room 账户/事件/流水/商品明细 + DataStore 用户资料（唯一数据源）
         ioScope.launch {
-            combine(
+            val coreRoomFlow = combine(
                 dataContainer.ledgerRepository.observeAccounts(),
                 dataContainer.ledgerRepository.observeEvents(),
                 dataContainer.ledgerRepository.observeTransactions(),
+                dataContainer.ledgerRepository.observeAllTransactionItems(),
+            ) { accounts, events, transactions, allItems ->
+                RoomCoreBundle(accounts, events, transactions, allItems)
+            }
+            combine(
+                coreRoomFlow,
                 dataContainer.userPreferencesRepository.observeUserProfile(),
                 onboardingInputDrafts,
-            ) { accounts, events, transactions, profile, drafts ->
-                mapToUiSnapshot(accounts, events, transactions, profile, drafts)
+            ) { room, profile, drafts ->
+                mapToUiSnapshot(room.accounts, room.events, room.transactions, room.allItems, profile, drafts)
             }.collect { uiSnapshot ->
                 _snapshot.value = uiSnapshot
             }
@@ -469,6 +479,21 @@ object LedgerRepository {
 
     fun observeTransactionItems(txId: String): Flow<List<TransactionItemRecord>> =
         container?.ledgerRepository?.observeTransactionItems(txId) ?: flowOf(emptyList())
+
+    fun replaceTransactionItems(txId: String, items: List<TransactionItemRecord>) {
+        val bound = items.mapIndexed { idx, item ->
+            item.copy(
+                id = item.id.ifBlank { "item_${UUID.randomUUID()}" },
+                transactionId = txId,
+                sortOrder = idx,
+            )
+        }
+        container?.let { c ->
+            ioScope.launch {
+                c.ledgerRepository.replaceTransactionItems(txId, bound)
+            }
+        }
+    }
 
     fun observeTransactionAttachments(txId: String): Flow<List<TransactionAttachmentRecord>> =
         container?.ledgerRepository?.observeTransactionAttachments(txId) ?: flowOf(emptyList())
@@ -678,6 +703,7 @@ object LedgerRepository {
         accountId: String? = null,
         toAccountId: String? = null,
         toAccountName: String? = null,
+        items: List<TransactionItemRecord> = emptyList(),
         attachments: List<TransactionAttachmentRecord> = emptyList(),
         stickerKind: String = "GLYPH",
         stickerValue: String = "",
@@ -733,6 +759,13 @@ object LedgerRepository {
             }
         }
         val txId = "tx_new_${System.currentTimeMillis()}"
+        val boundItems = items.mapIndexed { idx, item ->
+            item.copy(
+                id = item.id.ifBlank { "item_${UUID.randomUUID()}" },
+                transactionId = txId,
+                sortOrder = idx,
+            )
+        }
         val boundAttachments = attachments.mapIndexed { idx, att ->
             att.copy(transactionId = txId, sortOrder = idx)
         }
@@ -773,7 +806,7 @@ object LedgerRepository {
                 } else {
                     c.recordTransactionUseCase(
                         tx = txRecord,
-                        items = emptyList(),
+                        items = boundItems,
                         attachments = boundAttachments,
                     )
                 }
@@ -781,15 +814,24 @@ object LedgerRepository {
         }
     }
 
+    private data class RoomCoreBundle(
+        val accounts: List<AccountRecord>,
+        val events: List<LifeEventRecord>,
+        val transactions: List<TransactionRecord>,
+        val allItems: List<TransactionItemRecord>,
+    )
+
     private fun mapToUiSnapshot(
         accounts: List<AccountRecord>,
         events: List<LifeEventRecord>,
         transactions: List<TransactionRecord>,
+        allItems: List<TransactionItemRecord>,
         profile: UserProfileData,
         drafts: Map<String, String>,
     ): LedgerSnapshot {
         val eventNameById = events.associate { it.id to it.name }
         val defaultEventIds = events.filter { it.isDefault }.map { it.id }.toSet()
+        val itemsByTx = allItems.groupBy { it.transactionId }
 
         val uiTransactions = transactions.map { tx ->
             Transaction(
@@ -813,6 +855,7 @@ object LedgerRepository {
                 categoryId = tx.categoryId,
                 stickerKind = tx.stickerKind,
                 stickerValue = tx.stickerValue,
+                items = itemsByTx[tx.id].orEmpty(),
             )
         }
 
@@ -932,6 +975,8 @@ private fun serializeQuickTemplates(items: List<QuickTemplateItem>): String {
             item.glyph.name,
             item.tone.name,
             item.accountName.replace("|", " "),
+            item.stickerKind.replace("|", ""),
+            item.stickerValue.replace("|", ""),
         ).joinToString("|")
     }
 }
@@ -952,6 +997,8 @@ private fun parseQuickTemplates(raw: String): List<QuickTemplateItem> {
             val glyph = runCatching { GlyphKind.valueOf(parts[4]) }.getOrDefault(GlyphKind.DINING_BOWL)
             val tone = runCatching { FlowerSemanticTone.valueOf(parts[5]) }.getOrDefault(FlowerSemanticTone.DINING)
             val accName = parts.getOrNull(6).orEmpty()
+            val stickerKind = parts.getOrNull(7).orEmpty().ifBlank { "GLYPH" }
+            val stickerValue = parts.getOrNull(8).orEmpty()
             QuickTemplateItem(
                 id = id,
                 title = title,
@@ -961,6 +1008,8 @@ private fun parseQuickTemplates(raw: String): List<QuickTemplateItem> {
                 amountCents = cents,
                 glyph = glyph,
                 tone = tone,
+                stickerKind = stickerKind,
+                stickerValue = stickerValue,
             )
         }
         .toList()

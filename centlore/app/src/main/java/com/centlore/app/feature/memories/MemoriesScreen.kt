@@ -62,12 +62,14 @@ import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
+import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
@@ -742,7 +744,21 @@ private fun TimelineAlbumProgressView(
         realMilestones
     }
     val totalPhotos = remember(milestones) { milestones.sumOf { it.photos.size } }
-    var previewTile by remember { mutableStateOf<Pair<TimelineDateMilestone, TimelinePhotoTile>?>(null) }
+    val flattenedViewerItems = remember(milestones) {
+        milestones.flatMap { ms ->
+            ms.photos.map { photo ->
+                MediaViewerItem(
+                    id = photo.id,
+                    file = photo.localFile,
+                    isVideo = photo.isVideo,
+                    title = photo.caption,
+                    subtitle = "${ms.dateTitle} · ${photo.eventName}",
+                    sampleArtKey = photo.sampleArtKey,
+                )
+            }
+        }
+    }
+    var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
 
     Column(
         modifier = Modifier
@@ -919,10 +935,9 @@ private fun TimelineAlbumProgressView(
                                                 indication = null,
                                                 role = Role.Button,
                                                 onClick = {
-                                                    if (photo.transactionId != null) {
-                                                        onTransactionClick(photo.transactionId)
-                                                    } else {
-                                                        previewTile = milestone to photo
+                                                    val flatIdx = flattenedViewerItems.indexOfFirst { it.id == photo.id }
+                                                    if (flatIdx >= 0) {
+                                                        viewerStartIndex = flatIdx
                                                     }
                                                 },
                                             ),
@@ -953,66 +968,19 @@ private fun TimelineAlbumProgressView(
         }
     }
 
-    // 轻触示例相片时的精致大图预览弹窗
-    previewTile?.let { (milestone, photo) ->
-        Dialog(onDismissRequest = { previewTile = null }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(cs.surface)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(20.dp)),
-                ) {
-                    SampleTimelinePhotoArt(
-                        artKey = photo.sampleArtKey.orEmpty(),
-                        caption = photo.caption,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = photo.caption,
-                            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
-                        )
-                        Text(
-                            text = "${milestone.dateTitle} · ${milestone.eventName}",
-                            style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.primaryContainer)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    previewTile = null
-                                },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.common_close),
-                            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.primary),
-                        )
-                    }
-                }
-            }
-        }
+    // 相册级全屏查看器：支持左右滑遍整条时间线、双指缩放、双击放大与视频播放
+    viewerStartIndex?.let { startIdx ->
+        CentloreMediaViewerDialog(
+            items = flattenedViewerItems,
+            initialIndex = startIdx,
+            onDismiss = { viewerStartIndex = null },
+            sampleArtContent = { artKey, caption, mod ->
+                SampleTimelinePhotoArt(
+                    artKey = artKey,
+                    caption = caption,
+                    modifier = mod,
+                )
+            },
+        )
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
@@ -51,6 +53,7 @@ import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGro
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
+import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
 import com.centlore.app.core.designsystem.component.TransactionRowItem
@@ -117,6 +120,20 @@ fun EventDetailScreen(
             if (file.exists()) att to file else null
         }
     }
+    val txById = remember(uiState.transactions) { uiState.transactions.associateBy { it.id } }
+    val viewerItems = remember(existingMedia, txById, uiState.title) {
+        existingMedia.map { (att, file) ->
+            val tx = txById[att.transactionId]
+            MediaViewerItem(
+                id = att.id,
+                file = file,
+                isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                title = tx?.title ?: uiState.title,
+                subtitle = tx?.let { "${it.dateGroupLabel} · ${uiState.title}" } ?: uiState.title,
+            )
+        }
+    }
+    var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
 
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -277,9 +294,8 @@ fun EventDetailScreen(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null,
                                                     onClick = {
-                                                        if (att.transactionId.isNotBlank()) {
-                                                            onTransactionClick(att.transactionId)
-                                                        }
+                                                        val flatIdx = existingMedia.indexOfFirst { it.first.id == att.id }
+                                                        if (flatIdx >= 0) viewerStartIndex = flatIdx
                                                     },
                                                 ),
                                         ) {
@@ -361,7 +377,10 @@ fun EventDetailScreen(
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
-                                            onClick = { selectedSubTab = 0 },
+                                            onClick = {
+                                                val flatIdx = existingMedia.indexOfFirst { it.first.id == att.id }
+                                                if (flatIdx >= 0) viewerStartIndex = flatIdx
+                                            },
                                         ),
                                 ) {
                                     LocalMediaThumbnail(
@@ -457,6 +476,14 @@ fun EventDetailScreen(
                     onClick = onRecordIntoEvent,
                     heightDp = 56,
                     leadingPlus = true,
+                )
+            }
+
+            viewerStartIndex?.let { startIdx ->
+                CentloreMediaViewerDialog(
+                    items = viewerItems,
+                    initialIndex = startIdx,
+                    onDismiss = { viewerStartIndex = null },
                 )
             }
         }

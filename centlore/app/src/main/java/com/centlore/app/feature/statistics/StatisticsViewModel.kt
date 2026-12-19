@@ -248,6 +248,94 @@ class StatisticsViewModel(
         initialValue = StatisticsUiState(),
     )
 
+    private data class StatSplitUnit(
+        val sourceTx: Transaction,
+        val effectiveCents: Long,
+        val itemName: String,
+        val statsGroup: String,
+        val glyph: GlyphKind,
+        val tone: FlowerSemanticTone,
+        val stickerKind: String,
+        val stickerValue: String,
+    )
+
+    // 「有明细按明细算，无明细按主分类算」精准拆账引擎：
+    // - 购物拆账含明细时：外部「购物」不再重复计数，按各商品二级分类归集；
+    // - 明细小计 < 实付金额：差额自动归入父账单原分组兜底；
+    // - 明细小计 > 实付金额（满减/优惠券）：按占比自动折算实付，确保汇总总额与实付 100% 守恒。
+    private fun expandTransactionsForStats(txs: List<Transaction>): List<StatSplitUnit> {
+        val units = mutableListOf<StatSplitUnit>()
+        txs.forEach { tx ->
+            val validItems = tx.items.filter { it.subtotalCents > 0L && it.statsGroup.isNotBlank() }
+            if (validItems.isEmpty()) {
+                units += StatSplitUnit(
+                    sourceTx = tx,
+                    effectiveCents = tx.amountCents,
+                    itemName = tx.categoryName.ifBlank { tx.title },
+                    statsGroup = tx.statsGroup.ifBlank { tx.categoryName },
+                    glyph = tx.glyph,
+                    tone = tx.tone,
+                    stickerKind = tx.stickerKind,
+                    stickerValue = tx.stickerValue,
+                )
+            } else {
+                val itemsSum = validItems.sumOf { it.subtotalCents }
+                if (itemsSum > tx.amountCents && tx.amountCents > 0L) {
+                    val scaled = validItems.map { item ->
+                        (item.subtotalCents * tx.amountCents) / itemsSum
+                    }.toMutableList()
+                    val rem = tx.amountCents - scaled.sum()
+                    if (rem != 0L && scaled.isNotEmpty()) {
+                        val maxIdx = validItems.indices.maxByOrNull { validItems[it].subtotalCents } ?: 0
+                        scaled[maxIdx] = (scaled[maxIdx] + rem).coerceAtLeast(0L)
+                    }
+                    validItems.forEachIndexed { idx, item ->
+                        val eff = scaled[idx]
+                        if (eff > 0L) {
+                            units += StatSplitUnit(
+                                sourceTx = tx,
+                                effectiveCents = eff,
+                                itemName = item.name.ifBlank { item.categoryName },
+                                statsGroup = item.statsGroup.ifBlank { item.categoryName },
+                                glyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(tx.glyph),
+                                tone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }.getOrDefault(tx.tone),
+                                stickerKind = item.stickerKind,
+                                stickerValue = item.stickerValue,
+                            )
+                        }
+                    }
+                } else {
+                    validItems.forEach { item ->
+                        units += StatSplitUnit(
+                            sourceTx = tx,
+                            effectiveCents = item.subtotalCents,
+                            itemName = item.name.ifBlank { item.categoryName },
+                            statsGroup = item.statsGroup.ifBlank { item.categoryName },
+                            glyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(tx.glyph),
+                            tone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }.getOrDefault(tx.tone),
+                            stickerKind = item.stickerKind,
+                            stickerValue = item.stickerValue,
+                        )
+                    }
+                    val remainder = tx.amountCents - itemsSum
+                    if (remainder > 0L) {
+                        units += StatSplitUnit(
+                            sourceTx = tx,
+                            effectiveCents = remainder,
+                            itemName = tx.categoryName.ifBlank { tx.title },
+                            statsGroup = tx.statsGroup.ifBlank { tx.categoryName },
+                            glyph = tx.glyph,
+                            tone = tx.tone,
+                            stickerKind = tx.stickerKind,
+                            stickerValue = tx.stickerValue,
+                        )
+                    }
+                }
+            }
+        }
+        return units
+    }
+
     private fun buildCategorySlices(
         txs: List<Transaction>,
         kind: StatsKindTab,
@@ -272,7 +360,8 @@ class StatisticsViewModel(
             )
         }
 
-        val grouped = txs.groupBy { it.statsGroup.ifBlank { it.categoryName } }
+        val splitUnits = expandTransactionsForStats(txs)
+        val grouped = splitUnits.groupBy { it.statsGroup.ifBlank { it.itemName } }
         val extraKeys = grouped.keys.filter { key -> presetOrder.none { it.first == key } }
         val allMeta = presetOrder + extraKeys.map { key ->
             val sample = grouped[key]?.firstOrNull()
@@ -284,17 +373,17 @@ class StatisticsViewModel(
         }
 
         val nonZeroOrPreset = allMeta.filter { (name, _, _) ->
-            (grouped[name]?.sumOf { it.amountCents } ?: 0L) > 0L
+            (grouped[name]?.sumOf { it.effectiveCents } ?: 0L) > 0L
         }
         val maxAmount = nonZeroOrPreset.maxOfOrNull { (k, _, _) ->
-            grouped[k]?.sumOf { it.amountCents } ?: 0L
+            grouped[k]?.sumOf { it.effectiveCents } ?: 0L
         }?.coerceAtLeast(1L) ?: 1L
 
         return nonZeroOrPreset
-            .sortedByDescending { (name, _, _) -> grouped[name]?.sumOf { it.amountCents } ?: 0L }
+            .sortedByDescending { (name, _, _) -> grouped[name]?.sumOf { it.effectiveCents } ?: 0L }
             .mapIndexed { idx, (name, glyph, tone) ->
-                val list = grouped[name].orEmpty()
-                val cents = list.sumOf { it.amountCents }
+                val unitList = grouped[name].orEmpty()
+                val cents = unitList.sumOf { it.effectiveCents }
                 val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
                 val bar = if (cents > 0L) {
                     ((cents.toFloat() / maxAmount.toFloat()) * 0.86f).coerceIn(0.10f, 0.92f)
@@ -309,10 +398,34 @@ class StatisticsViewModel(
                     glyph = glyph,
                     tone = tone,
                     colorSlot = idx % 4,
-                    transactions = list,
-                    subItemRanking = buildSubItemAtlas(list),
+                    transactions = unitList.map { it.sourceTx }.distinctBy { it.id },
+                    subItemRanking = buildSubItemAtlasFromUnits(unitList),
                 )
             }
+    }
+
+    private fun buildSubItemAtlasFromUnits(units: List<StatSplitUnit>): List<SubItemAtlasEntry> {
+        if (units.isEmpty()) return emptyList()
+        val grouped = units.groupBy { it.itemName }
+        val sorted = grouped.entries.sortedWith(
+            compareByDescending<Map.Entry<String, List<StatSplitUnit>>> { e -> e.value.sumOf { it.effectiveCents } }
+                .thenByDescending { it.value.size },
+        )
+        val maxCents = sorted.firstOrNull()?.value?.sumOf { it.effectiveCents }?.coerceAtLeast(1L) ?: 1L
+        return sorted.map { (itemName, list) ->
+            val cents = list.sumOf { it.effectiveCents }
+            val rep = list.firstOrNull { it.stickerKind != "GLYPH" && it.stickerValue.isNotBlank() } ?: list.first()
+            SubItemAtlasEntry(
+                name = itemName,
+                count = list.size,
+                amountCents = cents,
+                barFraction = (cents.toFloat() / maxCents.toFloat()).coerceIn(0.12f, 1f),
+                glyph = rep.glyph,
+                tone = rep.tone,
+                stickerKind = rep.stickerKind,
+                stickerValue = rep.stickerValue,
+            )
+        }
     }
 
     // 聚合大类下的二级单品 / 品牌排行榜（按 categoryName 归并：如瑞幸咖啡、康师傅冰红茶、牛肉面等）

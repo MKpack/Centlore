@@ -1,5 +1,6 @@
 package com.centlore.app.feature.profile
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,15 +25,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
@@ -44,6 +53,7 @@ import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.PaletteBrushIcon
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
+import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 
 // 账户与偏好设置页：控制打开账户页默认隐藏/显示资产、分类与贴纸管理、主题与外观
 @Composable
@@ -53,20 +63,41 @@ fun ProfileSettingsRoute(
     onOpenThemeSettings: () -> Unit,
 ) {
     val hideAssetsByDefault by LedgerRepository.hideAssetsByDefault.collectAsState()
+    val snapshot by LedgerRepository.snapshot.collectAsState()
+    val categories by LedgerRepository.categories.collectAsState()
+    var showQuickTemplateSheet by remember { mutableStateOf(false) }
+
     ProfileSettingsScreen(
         hideAssetsByDefault = hideAssetsByDefault,
+        quickTemplateCount = snapshot.quickTemplates.size,
         onToggleHideAssetsByDefault = LedgerRepository::setHideAssetsByDefault,
         onBack = onBack,
+        onOpenQuickTemplates = { showQuickTemplateSheet = true },
         onOpenCategoryManagement = onOpenCategoryManagement,
         onOpenThemeSettings = onOpenThemeSettings,
     )
+
+    if (showQuickTemplateSheet) {
+        QuickTemplateSettingsSheet(
+            templates = snapshot.quickTemplates,
+            categories = categories,
+            accounts = snapshot.accounts,
+            onAddTemplate = { title, cents, catName, glyph, tone, accName, sKind, sVal ->
+                LedgerRepository.addQuickTemplate(title, cents, catName, glyph, tone, accName, sKind, sVal)
+            },
+            onDeleteTemplate = LedgerRepository::deleteQuickTemplate,
+            onDismiss = { showQuickTemplateSheet = false },
+        )
+    }
 }
 
 @Composable
 fun ProfileSettingsScreen(
     hideAssetsByDefault: Boolean,
+    quickTemplateCount: Int = 0,
     onToggleHideAssetsByDefault: (Boolean) -> Unit,
     onBack: () -> Unit,
+    onOpenQuickTemplates: () -> Unit = {},
     onOpenCategoryManagement: () -> Unit,
     onOpenThemeSettings: () -> Unit,
 ) {
@@ -186,16 +217,23 @@ fun ProfileSettingsScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 SettingsLinkRow(
+                    title = stringResource(R.string.home_quick_tpl_sheet_title),
+                    subtitle = stringResource(R.string.profile_quick_tpl_sub_format, quickTemplateCount),
+                    shape = contiguousGroupItemShape(0, 3),
+                    leading = { QuickBoltOutlineIcon(tint = cs.primary, size = 20.dp) },
+                    onClick = onOpenQuickTemplates,
+                )
+                SettingsLinkRow(
                     title = stringResource(R.string.profile_action_categories),
                     subtitle = stringResource(R.string.profile_settings_categories_sub),
-                    shape = contiguousGroupItemShape(0, 2),
+                    shape = contiguousGroupItemShape(1, 3),
                     leading = { CategoriesGridIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenCategoryManagement,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.profile_action_theme),
                     subtitle = stringResource(R.string.profile_settings_theme_sub),
-                    shape = contiguousGroupItemShape(1, 2),
+                    shape = contiguousGroupItemShape(2, 3),
                     leading = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenThemeSettings,
                 )
@@ -254,6 +292,30 @@ private fun SettingsLinkRow(
         Text(
             text = "›",
             style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurfaceVariant),
+        )
+    }
+}
+
+@Composable
+private fun QuickBoltOutlineIcon(
+    tint: Color,
+    size: Dp = 20.dp,
+) {
+    Canvas(modifier = Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val path = Path().apply {
+            moveTo(13.2f * u, 2.8f * u)
+            lineTo(5.6f * u, 13.4f * u)
+            lineTo(11.6f * u, 13.4f * u)
+            lineTo(10.6f * u, 21.2f * u)
+            lineTo(18.4f * u, 10.6f * u)
+            lineTo(12.4f * u, 10.6f * u)
+            close()
+        }
+        drawPath(
+            path = path,
+            color = tint,
+            style = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }

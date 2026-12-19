@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 internal interface TransactionItemDao {
+    @Query("SELECT * FROM transaction_items ORDER BY sortOrder ASC")
+    fun observeAll(): Flow<List<TransactionItemEntity>>
+
     @Query("SELECT * FROM transaction_items WHERE transactionId = :transactionId ORDER BY sortOrder ASC")
     fun observeByTransaction(transactionId: String): Flow<List<TransactionItemEntity>>
 
