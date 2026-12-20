@@ -44,6 +44,7 @@ data class HomeUiState(
     val monthlyTxCount: Int = 0,
     val todayExpenseCents: Long = 0L,
     val recentTransactions: List<Transaction> = emptyList(),
+    val allTransactions: List<Transaction> = emptyList(),
     val dailyPhotoStories: List<MemoryStoryItem> = emptyList(),
     val recentEvents: List<HomeEventCardModel> = emptyList(),
     val quickTemplates: List<QuickTemplateItem> = emptyList(),
@@ -83,6 +84,7 @@ class HomeViewModel(
             monthlyTxCount = snap.monthlyTxCount,
             todayExpenseCents = snap.todayExpenseCents,
             recentTransactions = snap.transactions.take(5),
+            allTransactions = snap.transactions,
             dailyPhotoStories = snap.memoryStories,
             recentEvents = events
                 .filter { !it.isDefault }

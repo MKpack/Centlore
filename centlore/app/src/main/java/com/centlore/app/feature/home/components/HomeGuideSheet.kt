@@ -41,9 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
+import com.centlore.app.core.designsystem.component.CentloreBrandEmblem
 import com.centlore.app.core.designsystem.component.CloseCrossIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
-import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
@@ -175,32 +175,11 @@ fun HomeGuideSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        // 复刻正式 App 图标的 M3E 八瓣花 C 印章
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(centloreCookie8Shape())
-                                .background(cs.primary),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Canvas(modifier = Modifier.size(30.dp)) {
-                                val u = size.width / 32f
-                                drawArc(
-                                    color = Color(0xFFEFF8F5),
-                                    startAngle = 45f,
-                                    sweepAngle = 270f,
-                                    useCenter = false,
-                                    topLeft = Offset(6.5f * u, 6.5f * u),
-                                    size = androidx.compose.ui.geometry.Size(19f * u, 19f * u),
-                                    style = Stroke(width = 4.2f * u, cap = StrokeCap.Round),
-                                )
-                                drawCircle(
-                                    color = Color(0xFFF0AE38),
-                                    radius = 3.2f * u,
-                                    center = Offset(21.4f * u, 16f * u),
-                                )
-                            }
-                        }
+                        // 复刻正式桌面 App 图标（松石青票根 + 琥珀晨光币）
+                        CentloreBrandEmblem(
+                            size = 54.dp,
+                            cornerRadius = 16.dp,
+                        )
 
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(

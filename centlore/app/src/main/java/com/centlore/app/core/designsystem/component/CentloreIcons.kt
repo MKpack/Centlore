@@ -164,6 +164,9 @@ fun CentloreGlyph(
         GlyphKind.GAMEPAD_PLAY -> R.drawable.ic_cat_leisure
         GlyphKind.FITNESS_DUMBBELL -> R.drawable.ic_cat_fitness
         GlyphKind.HOUSE_HOME -> R.drawable.ic_cat_home
+        GlyphKind.KITCHEN_POT -> R.drawable.ic_cat_kitchen
+        GlyphKind.DAILY_BOTTLE -> R.drawable.ic_cat_daily_goods
+        GlyphKind.UTILITIES_BOLT -> R.drawable.ic_cat_utilities
         GlyphKind.MONITOR_PC -> R.drawable.ic_cat_digital
         GlyphKind.HEART_MEDICAL -> R.drawable.ic_cat_medical
         GlyphKind.GIFT_SOCIAL -> R.drawable.ic_cat_social
@@ -460,6 +463,11 @@ fun CentloreGlyph(
                 )
                 drawCircle(tint, radius = 2.5f * u, center = Offset(12f * u, 12f * u), style = stroke)
             }
+
+            GlyphKind.KITCHEN_POT,
+            GlyphKind.DAILY_BOTTLE,
+            GlyphKind.UTILITIES_BOLT,
+            -> Unit
         }
     }
 }

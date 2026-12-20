@@ -195,9 +195,10 @@
     <string name="home_monthly_income">本月收入</string>
     <string name="home_monthly_balance">本月结余</string>
     <string name="home_today_records">最近记录</string>
-    <string name="home_view_all_records">全部记录 ›</string>
-    <string name="home_daily_photos_title">生活照片记录</string>
-    <string name="home_daily_photos_more">全部照片 ›</string>
+    <string name="home_view_all_records">全部记录</string>
+    <string name="home_daily_photos_title">相册</string>
+    <string name="home_daily_photos_more">全部照片</string>
+    <string name="home_album_empty_hint">记账时附上的生活照片将在这里展示</string>
     <string name="home_recent_events">最近事件</string>
     <string name="home_ongoing_events_format">%1$d 个进行中</string>
     <string name="home_event_net_spend">事件累计净支出</string>
@@ -548,7 +549,7 @@
     <string name="guide_item_stickers_title">细记粗统 · 大类极简 + 品牌贴纸</string>
     <string name="guide_item_stickers_desc">记账可只选一级大类一步完成，也可点选二级单品/品牌贴纸；账目列表上显细分、下显大类，备注点进详情查看；统计外层按大类汇总，点大类可下钻单品排行榜。</string>
     <string name="guide_item_shopping_title">购物拆账 · 渠道与消费本质分离</string>
-    <string name="guide_item_shopping_desc">选「购物」完成记账后自动跳转「补充购物清单」页，可按零食、居家、服饰等真实种类拆账（支持右上跳过及事后补拆）；余数自动归入日常购物，满减优惠自动按占比分摊。</string>
+    <string name="guide_item_shopping_desc">选「购物」完成记账后自动跳转「补充购物清单」页，可按厨房物品、生活用品、零食等真实种类拆账并设置数量（支持下拉收起及在账单详情进入独立购物清单页编辑、删除与排序）；余数自动归入日常购物，满减优惠自动按占比分摊。</string>
     <string name="guide_item_events_title">生活事件与时光相册进度线</string>
     <string name="guide_item_events_desc">点首页标题可切换「日常开销」或新建旅行、装修等独立事件；记账附图自动汇入相册与「回忆」时间进度线，点任意图片支持全屏高清缩放与轻点清屏。</string>
     <string name="guide_item_calendar_title">单色热力日历 &amp; 滑动切月</string>
@@ -559,4 +560,40 @@
     <!-- Fullscreen Media Viewer -->
     <string name="media_viewer_clean_screen">清屏</string>
     <string name="media_viewer_gesture_hint">轻点画面清屏 · 双击或双指缩放</string>
+
+    <!-- Cold-Start Splash -->
+    <string name="splash_tagline">日计不足 · 岁计有余</string>
+
+    <!-- Shopping List Dedicated Page & Quantity -->
+    <string name="shopping_itemize_unit_price_label">单价 (元)</string>
+    <string name="shopping_itemize_quantity_label">数量</string>
+    <string name="shopping_itemize_subtotal_preview_format">小计：%1$s × %2$d = %3$s</string>
+    <string name="shopping_list_screen_title">购物清单</string>
+    <string name="shopping_list_add_item_short">添加</string>
+    <string name="shopping_list_count_header_format">清单明细 · %1$d 项</string>
+    <string name="shopping_list_sort_added">按添加顺序</string>
+    <string name="shopping_list_sort_amount">按金额大小</string>
+    <string name="shopping_list_empty_title">还没有记录具体商品</string>
+    <string name="shopping_list_empty_sub">点击右上角「+ 添加」拆解本笔购物的真实去向</string>
+    <string name="shopping_list_editor_add_title">添加购物商品</string>
+    <string name="shopping_list_editor_edit_title">编辑商品明细</string>
+    <string name="tx_detail_shopping_entry_summary_format">已记录 %1$d 项 · 清单小计 %2$s</string>
+
+    <!-- Profile Cumulative Totals & About Section -->
+    <string name="profile_total_expense_label">累计总消费</string>
+    <string name="profile_total_income_label">累计总收入</string>
+    <string name="profile_settings_section_about">关于我们</string>
+    <string name="profile_settings_about_guide_sub">了解 Centlore 设计理念、品牌释义与全部快捷技巧</string>
+
+    <!-- Expressive Create Life Event Dialog -->
+    <string name="memories_new_event_dialog_subtitle">为旅行、装修、健身或考试等阶段性计划建立专属账本与回忆相册</string>
+    <string name="memories_new_event_input_label">事件名称</string>
+    <string name="memories_new_event_presets_label">灵感推荐</string>
+    <string name="memories_new_event_confirm_btn">创建事件</string>
+    <string name="memories_preset_trip">周末旅行</string>
+    <string name="memories_preset_renovation">装修置家</string>
+    <string name="memories_preset_fitness">健身计划</string>
+    <string name="memories_preset_study">考研备考</string>
+    <string name="memories_preset_pet">宠物成长</string>
+    <string name="memories_preset_upgrade">数码升级</string>
 </resources>

@@ -64,8 +64,9 @@ fun SelectEventBottomSheet(
     events: List<LifeEvent>,
     selectedEventId: String?,
     includeAllOption: Boolean = false,
+    allowCreate: Boolean = true,
     onSelectEvent: (String?) -> Unit,
-    onCreateEvent: (String) -> Unit,
+    onCreateEvent: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -153,68 +154,70 @@ fun SelectEventBottomSheet(
                 )
             }
 
-            if (creatingNew) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = newEventName,
-                        onValueChange = { newEventName = it.take(16) },
-                        placeholder = { Text(stringResource(R.string.select_event_new_placeholder)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        enabled = newEventName.isNotBlank(),
-                        onClick = {
-                            onCreateEvent(newEventName.trim())
-                            newEventName = ""
-                            creatingNew = false
-                        },
+            if (allowCreate && onCreateEvent != null) {
+                if (creatingNew) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(stringResource(R.string.common_create), fontWeight = FontWeight.Bold)
-                    }
-                }
-            } else {
-                val dashColor = cs.outlineVariant
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .drawBehind {
-                            drawRoundRect(
-                                color = dashColor,
-                                cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
-                                style = Stroke(
-                                    width = 1.5.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)),
-                                ),
-                            )
+                        OutlinedTextField(
+                            value = newEventName,
+                            onValueChange = { newEventName = it.take(16) },
+                            placeholder = { Text(stringResource(R.string.select_event_new_placeholder)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            enabled = newEventName.isNotBlank(),
+                            onClick = {
+                                onCreateEvent(newEventName.trim())
+                                newEventName = ""
+                                creatingNew = false
+                            },
+                        ) {
+                            Text(stringResource(R.string.common_create), fontWeight = FontWeight.Bold)
                         }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { creatingNew = true },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    PlusGlyphIcon(tint = cs.primary, size = 16.dp, strokeWidthDp = 2.4.dp)
-                    Spacer(Modifier.size(6.dp))
-                    Text(
-                        text = stringResource(R.string.memories_new_event),
-                        style = TextStyle(
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.primary,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
+                    }
+                } else {
+                    val dashColor = cs.outlineVariant
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .drawBehind {
+                                drawRoundRect(
+                                    color = dashColor,
+                                    cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                                    style = Stroke(
+                                        width = 1.5.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)),
+                                    ),
+                                )
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { creatingNew = true },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        PlusGlyphIcon(tint = cs.primary, size = 16.dp, strokeWidthDp = 2.4.dp)
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            text = stringResource(R.string.memories_new_event),
+                            style = TextStyle(
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
                 }
             }
         }

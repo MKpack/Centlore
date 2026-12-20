@@ -84,6 +84,16 @@ data class LedgerSnapshot(
     val monthlyBalanceCents: Long
         get() = monthlyIncomeCents - monthlyExpenseCents
 
+    val totalExpenseCents: Long
+        get() = transactions
+            .filter { it.kind == TransactionKind.EXPENSE }
+            .sumOf { it.amountCents }
+
+    val totalIncomeCents: Long
+        get() = transactions
+            .filter { it.kind == TransactionKind.INCOME }
+            .sumOf { it.amountCents }
+
     val monthlyBudgetProgress: Float
         get() = if (monthlyBudgetCents > 0L) {
             (monthlyExpenseCents.toFloat() / monthlyBudgetCents.toFloat()).coerceIn(0f, 1f)
@@ -757,7 +767,9 @@ object LedgerRepository {
                 categoryName in setOf("交通", "通勤") -> "cat_transit"
                 categoryName == "购物" -> "cat_shopping"
                 categoryName == "娱乐" -> "cat_leisure"
-                categoryName == "居家" -> "cat_home"
+                categoryName in setOf("厨房物品", "厨余物品") -> "cat_kitchen"
+                categoryName in setOf("生活用品", "居家") -> "cat_daily_goods"
+                categoryName == "生活缴费" -> "cat_utilities"
                 categoryName == "医疗" -> "cat_medical"
                 categoryName == "人情" -> "cat_social"
                 categoryName == "运动" -> "cat_fitness"
@@ -1079,10 +1091,12 @@ private fun defaultPreviewCategories(): List<CategoryRecord> = listOf(
     CategoryRecord("cat_apparel", "服饰", DomainTransactionKind.EXPENSE, "日常购物", "APPAREL_SHIRT", "PRIMARY_CONTAINER", true, 5),
     CategoryRecord("cat_leisure", "娱乐", DomainTransactionKind.EXPENSE, "休闲玩乐", "GAMEPAD_PLAY", "SALAD_WECHAT", true, 6),
     CategoryRecord("cat_fitness", "运动", DomainTransactionKind.EXPENSE, "运动健康", "FITNESS_DUMBBELL", "FITNESS_BANK", true, 7),
-    CategoryRecord("cat_home", "居家", DomainTransactionKind.EXPENSE, "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", true, 8),
-    CategoryRecord("cat_digital", "数码", DomainTransactionKind.EXPENSE, "日常购物", "MONITOR_PC", "TRANSIT", true, 9),
-    CategoryRecord("cat_medical", "医疗", DomainTransactionKind.EXPENSE, "运动健康", "HEART_MEDICAL", "FITNESS_BANK", true, 10),
-    CategoryRecord("cat_social", "人情", DomainTransactionKind.EXPENSE, "人情往来", "GIFT_SOCIAL", "DINING", true, 11),
+    CategoryRecord("cat_kitchen", "厨房物品", DomainTransactionKind.EXPENSE, "厨房物品", "KITCHEN_POT", "SHOPPING_AMBER", true, 8),
+    CategoryRecord("cat_daily_goods", "生活用品", DomainTransactionKind.EXPENSE, "生活用品", "DAILY_BOTTLE", "SALAD_WECHAT", true, 9),
+    CategoryRecord("cat_utilities", "生活缴费", DomainTransactionKind.EXPENSE, "生活缴费", "UTILITIES_BOLT", "PRIMARY_CONTAINER", true, 10),
+    CategoryRecord("cat_digital", "数码", DomainTransactionKind.EXPENSE, "日常购物", "MONITOR_PC", "TRANSIT", true, 11),
+    CategoryRecord("cat_medical", "医疗", DomainTransactionKind.EXPENSE, "运动健康", "HEART_MEDICAL", "FITNESS_BANK", true, 12),
+    CategoryRecord("cat_social", "人情", DomainTransactionKind.EXPENSE, "人情往来", "GIFT_SOCIAL", "DINING", true, 13),
     CategoryRecord("cat_salary", "工资", DomainTransactionKind.INCOME, "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", true, 20),
     CategoryRecord("cat_bonus", "奖金", DomainTransactionKind.INCOME, "工资收入", "TROPHY_BONUS", "SHOPPING_AMBER", true, 21),
     CategoryRecord("cat_invest", "理财", DomainTransactionKind.INCOME, "理财收益", "TREND_INVEST", "TRANSIT", true, 22),
@@ -1156,4 +1170,19 @@ private fun defaultPreviewCategories(): List<CategoryRecord> = listOf(
     CategoryRecord("cat_sub_cycling", "骑行", DomainTransactionKind.EXPENSE, "运动健康", "FITNESS_DUMBBELL", "SHOPPING_AMBER", true, 607, parentId = "cat_fitness", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cycling"),
     CategoryRecord("cat_sub_movie", "电影", DomainTransactionKind.EXPENSE, "休闲玩乐", "GAMEPAD_PLAY", "PRIMARY_CONTAINER", true, 700, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_movie"),
     CategoryRecord("cat_sub_game", "游戏", DomainTransactionKind.EXPENSE, "休闲玩乐", "GAMEPAD_PLAY", "TRANSIT", true, 701, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_game"),
+    CategoryRecord("cat_sub_pantry_staples", "柴米油盐", DomainTransactionKind.EXPENSE, "厨房物品", "KITCHEN_POT", "SHOPPING_AMBER", true, 800, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_pantry_staples"),
+    CategoryRecord("cat_sub_fresh_produce", "生鲜蔬果", DomainTransactionKind.EXPENSE, "厨房物品", "KITCHEN_POT", "SALAD_WECHAT", true, 801, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_fresh_produce"),
+    CategoryRecord("cat_sub_meat_egg", "肉蛋奶", DomainTransactionKind.EXPENSE, "厨房物品", "KITCHEN_POT", "DINING", true, 802, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_meat_egg"),
+    CategoryRecord("cat_sub_seasoning", "调味干货", DomainTransactionKind.EXPENSE, "厨房物品", "KITCHEN_POT", "FITNESS_BANK", true, 803, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_seasoning"),
+    CategoryRecord("cat_sub_cookware", "厨具餐具", DomainTransactionKind.EXPENSE, "厨房物品", "KITCHEN_POT", "PRIMARY_CONTAINER", true, 804, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cookware"),
+    CategoryRecord("cat_sub_skincare", "护肤用品", DomainTransactionKind.EXPENSE, "生活用品", "DAILY_BOTTLE", "PRIMARY_CONTAINER", true, 900, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_skincare"),
+    CategoryRecord("cat_sub_toiletries", "洗护清洁", DomainTransactionKind.EXPENSE, "生活用品", "DAILY_BOTTLE", "TRANSIT", true, 901, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_toiletries"),
+    CategoryRecord("cat_sub_tissue_clean", "纸巾家清", DomainTransactionKind.EXPENSE, "生活用品", "DAILY_BOTTLE", "SALAD_WECHAT", true, 902, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_tissue_clean"),
+    CategoryRecord("cat_sub_cosmetics", "个护美妆", DomainTransactionKind.EXPENSE, "生活用品", "DAILY_BOTTLE", "FITNESS_BANK", true, 903, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cosmetics"),
+    CategoryRecord("cat_sub_storage", "收纳日杂", DomainTransactionKind.EXPENSE, "生活用品", "DAILY_BOTTLE", "SHOPPING_AMBER", true, 904, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_storage"),
+    CategoryRecord("cat_sub_rent", "房租", DomainTransactionKind.EXPENSE, "生活缴费", "UTILITIES_BOLT", "DINING", true, 1000, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_rent"),
+    CategoryRecord("cat_sub_water_elec_gas", "水电燃气", DomainTransactionKind.EXPENSE, "生活缴费", "UTILITIES_BOLT", "SHOPPING_AMBER", true, 1001, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_water_elec_gas"),
+    CategoryRecord("cat_sub_property_fee", "物业停车", DomainTransactionKind.EXPENSE, "生活缴费", "UTILITIES_BOLT", "PRIMARY_CONTAINER", true, 1002, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_property_fee"),
+    CategoryRecord("cat_sub_telecom", "话费宽带", DomainTransactionKind.EXPENSE, "生活缴费", "UTILITIES_BOLT", "TRANSIT", true, 1003, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_telecom"),
+    CategoryRecord("cat_sub_subscription", "会员订阅", DomainTransactionKind.EXPENSE, "生活缴费", "UTILITIES_BOLT", "SALAD_WECHAT", true, 1004, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_subscription"),
 )

@@ -225,18 +225,9 @@ fun ProfileScreen(
                         Text(
                             text = snapshot.userProfile.nickname.ifBlank { stringResource(R.string.profile_unnamed_nickname) },
                             style = TextStyle(
-                                fontSize = 18.sp,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = cs.onSurface,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                        Text(
-                            text = stringResource(R.string.profile_recorded_summary_format, snapshot.userProfile.recordedDays, snapshot.totalRecordedTxCount),
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                color = cs.onSurfaceVariant,
-                                fontFeatureSettings = TABULAR_NUMS,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
@@ -385,6 +376,82 @@ fun ProfileScreen(
                         style = TextStyle(
                             fontSize = 12.sp,
                             color = cs.onPrimaryContainer.copy(alpha = 0.66f),
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // 累计总消费与累计总收入双卡组件（同步响应隐私小眼睛遮罩）
+            val fmtAmount: (Long) -> String = { cents ->
+                if (isMasked) {
+                    maskedText
+                } else if (currencySymbol.isNotEmpty()) {
+                    "$currencySymbol ${formatCentsGrouped(cents)}"
+                } else {
+                    formatCentsGrouped(cents)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(cs.surfaceContainerLow)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.profile_total_expense_label),
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = fmtAmount(snapshot.totalExpenseCents),
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            color = cs.onSurface,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(cs.surfaceContainerLow)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.profile_total_income_label),
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = fmtAmount(snapshot.totalIncomeCents),
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            color = cs.primary,
                             fontFeatureSettings = TABULAR_NUMS,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),

@@ -62,14 +62,13 @@ import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
-import com.centlore.app.feature.record.components.ShoppingItemizeSheet
-import com.centlore.domain.model.TransactionItemRecord
 
 @Composable
 fun TransactionDetailRoute(
     txId: String,
     onBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
+    onOpenShoppingList: (String) -> Unit = {},
 ) {
     val factory = remember(txId) {
         object : ViewModelProvider.Factory {
@@ -81,32 +80,16 @@ fun TransactionDetailRoute(
     val vm: TransactionDetailViewModel = viewModel(key = "tx_detail_$txId", factory = factory)
     val uiState by vm.uiState.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showItemizeSheet by remember { mutableStateOf(false) }
 
     TransactionDetailScreen(
         uiState = uiState,
         onBack = onBack,
         onOpenEvent = onOpenEvent,
-        onRequestItemize = { showItemizeSheet = true },
+        onOpenShoppingList = { onOpenShoppingList(txId) },
         onRequestDelete = { showDeleteConfirm = true },
     )
 
     val tx = uiState.transaction
-    if (showItemizeSheet && tx != null) {
-        val currencySymbol = SupportedCurrencyOptions.firstOrNull { it.code == uiState.currencyCode }?.symbol ?: "¥"
-        ShoppingItemizeSheet(
-            totalPaymentCents = tx.amountCents,
-            initialItems = uiState.items,
-            categories = uiState.categories,
-            currencySymbol = currencySymbol.ifEmpty { "¥" },
-            onConfirm = { updated ->
-                vm.replaceItems(updated)
-                showItemizeSheet = false
-            },
-            onDismiss = { showItemizeSheet = false },
-        )
-    }
-
     if (showDeleteConfirm && tx != null) {
         DeleteConfirmDialog(
             transaction = tx,
@@ -125,7 +108,7 @@ fun TransactionDetailScreen(
     uiState: TransactionDetailUiState,
     onBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
-    onRequestItemize: () -> Unit = {},
+    onOpenShoppingList: () -> Unit = {},
     onRequestDelete: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -349,112 +332,74 @@ fun TransactionDetailScreen(
                             tx.categoryName in setOf("购物", "超市日用", "网购快递", "京东", "淘宝", "拼多多")
                         )
                     if (uiState.items.isNotEmpty() || isShoppingBill) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.tx_detail_section_items),
+                                modifier = Modifier.padding(start = 4.dp),
+                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                            )
+                            val itemsSubtotal = uiState.items.sumOf { it.subtotalCents }
+                            val entrySummary = if (uiState.items.isEmpty()) {
+                                stringResource(R.string.tx_detail_itemize_empty_hint)
+                            } else {
+                                stringResource(
+                                    R.string.tx_detail_shopping_entry_summary_format,
+                                    uiState.items.size,
+                                    "${currencySymbol.ifEmpty { "¥" }}${formatCentsGrouped(itemsSubtotal)}",
+                                )
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 4.dp, end = 4.dp, bottom = 5.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.tx_detail_section_items),
-                                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
-                                )
-                                Text(
-                                    text = stringResource(
-                                        if (uiState.items.isEmpty()) R.string.tx_detail_itemize_add else R.string.tx_detail_itemize_edit,
-                                    ),
-                                    modifier = Modifier.clickable(
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(cs.surfaceContainerLow)
+                                    .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
                                         role = Role.Button,
-                                        onClick = onRequestItemize,
-                                    ),
-                                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                                        onClick = onOpenShoppingList,
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CategoryStickerBadge(
+                                    glyph = GlyphKind.SHOPPING_BAG,
+                                    tone = FlowerSemanticTone.SHOPPING_AMBER,
+                                    size = 38.dp,
+                                    iconSize = 18.dp,
                                 )
-                            }
-                            if (uiState.items.isEmpty()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(cs.surfaceContainerLow)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            role = Role.Button,
-                                            onClick = onRequestItemize,
-                                        )
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.tx_detail_itemize_empty_hint),
-                                        style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
+                                        text = stringResource(R.string.shopping_list_screen_title),
+                                        style = TextStyle(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
                                     )
                                     Text(
-                                        text = "›",
-                                        style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                                        text = entrySummary,
+                                        style = TextStyle(
+                                            fontSize = 12.sp,
+                                            color = cs.onSurfaceVariant,
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                        ),
                                     )
                                 }
-                            } else {
-                                uiState.items.forEachIndexed { idx, item ->
-                                    val itemShape = contiguousGroupItemShape(idx, uiState.items.size)
-                                    val itemGlyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(GlyphKind.SHOPPING_BAG)
-                                    val itemTone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }.getOrDefault(FlowerSemanticTone.SHOPPING_AMBER)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(itemShape)
-                                            .background(cs.surfaceContainerLow)
-                                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            CategoryStickerBadge(
-                                                glyph = itemGlyph,
-                                                tone = itemTone,
-                                                stickerKind = item.stickerKind,
-                                                stickerValue = item.stickerValue,
-                                                size = 34.dp,
-                                                iconSize = 15.dp,
-                                            )
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = item.name,
-                                                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface),
-                                                )
-                                                if (item.categoryName.isNotBlank()) {
-                                                    Text(
-                                                        text = "${item.categoryName} · ${item.statsGroup}",
-                                                        style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        val linePrice = if (currencySymbol.isNotEmpty()) {
-                                            "$currencySymbol ${formatCentsGrouped(item.subtotalCents)}"
-                                        } else {
-                                            formatCentsGrouped(item.subtotalCents)
-                                        }
-                                        Text(
-                                            text = linePrice,
-                                            style = TextStyle(
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = cs.onSurface,
-                                                fontFeatureSettings = TABULAR_NUMS,
-                                            ),
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = "›",
+                                    style = TextStyle(
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
                             }
                         }
                     }

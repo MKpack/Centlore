@@ -124,6 +124,24 @@ val BuiltInBrandStickers: List<BrandStickerPreset> = listOf(
     // 娱乐
     BrandStickerPreset("sticker_movie", "电影", FlowerSemanticTone.PRIMARY_CONTAINER),
     BrandStickerPreset("sticker_game", "游戏", FlowerSemanticTone.TRANSIT),
+    // 厨房物品
+    BrandStickerPreset("sticker_pantry_staples", "柴米油盐", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_fresh_produce", "生鲜蔬果", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_meat_egg", "肉蛋奶", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_seasoning", "调味干货", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_cookware", "厨具餐具", FlowerSemanticTone.PRIMARY_CONTAINER),
+    // 生活用品
+    BrandStickerPreset("sticker_skincare", "护肤用品", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_toiletries", "洗护清洁", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_tissue_clean", "纸巾家清", FlowerSemanticTone.SALAD_WECHAT),
+    BrandStickerPreset("sticker_cosmetics", "个护美妆", FlowerSemanticTone.FITNESS_BANK),
+    BrandStickerPreset("sticker_storage", "收纳日杂", FlowerSemanticTone.SHOPPING_AMBER),
+    // 生活缴费
+    BrandStickerPreset("sticker_rent", "房租", FlowerSemanticTone.DINING),
+    BrandStickerPreset("sticker_water_elec_gas", "水电燃气", FlowerSemanticTone.SHOPPING_AMBER),
+    BrandStickerPreset("sticker_property_fee", "物业停车", FlowerSemanticTone.PRIMARY_CONTAINER),
+    BrandStickerPreset("sticker_telecom", "话费宽带", FlowerSemanticTone.TRANSIT),
+    BrandStickerPreset("sticker_subscription", "会员订阅", FlowerSemanticTone.SALAD_WECHAT),
 )
 
 // 统一分类与二级贴纸徽章：
@@ -1604,6 +1622,182 @@ fun CentloreBrandStickerArt(
                     lineTo(23.6f * u, 12.8f * u)
                 }
                 drawPath(frame, color = Color(0xFFEAB308), style = Stroke(2.1f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+
+            // 柴米油盐：金黄食用油瓶 + 麻袋米袋
+            "sticker_pantry_staples" -> {
+                // 米袋
+                drawRoundRect(Color(0xFFFDE68A), Offset(4.8f * u, 11.4f * u), Size(11.6f * u, 15.2f * u), CornerRadius(4.2f * u, 4.2f * u))
+                drawRoundRect(Color(0xFFD97706), Offset(7.2f * u, 9.0f * u), Size(6.8f * u, 3.2f * u), CornerRadius(1.4f * u, 1.4f * u))
+                drawCircle(Color(0xFFFFFBEB), 2.4f * u, Offset(10.6f * u, 19.0f * u))
+                // 金黄食用油桶
+                drawRoundRect(Color(0xFFF59E0B), Offset(17.6f * u, 10.6f * u), Size(9.4f * u, 16.0f * u), CornerRadius(3.2f * u, 3.2f * u))
+                drawRoundRect(Color(0xFFDC2626), Offset(20.2f * u, 6.2f * u), Size(4.2f * u, 4.6f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawRoundRect(Color(0xFFFFFBEB), Offset(19.4f * u, 15.0f * u), Size(5.8f * u, 5.2f * u), CornerRadius(1.4f * u, 1.4f * u))
+            }
+
+            // 生鲜蔬果：嫩绿西兰花/青菜 + 红番茄
+            "sticker_fresh_produce" -> {
+                drawCircle(Color(0xFF16A34A), 5.6f * u, Offset(11.2f * u, 11.6f * u))
+                drawCircle(Color(0xFF22C55E), 5.2f * u, Offset(17.2f * u, 11.2f * u))
+                drawCircle(Color(0xFF15803D), 4.6f * u, Offset(14.2f * u, 14.8f * u))
+                drawRoundRect(Color(0xFF86EFAC), Offset(12.4f * u, 16.4f * u), Size(3.6f * u, 9.6f * u), CornerRadius(1.8f * u, 1.8f * u))
+                drawCircle(Color(0xFFEF4444), 5.8f * u, Offset(21.4f * u, 21.2f * u))
+                drawCircle(Color(0xFF16A34A), 1.8f * u, Offset(21.4f * u, 15.2f * u))
+            }
+
+            // 肉蛋奶：鲜奶盒 + 煎蛋/鸡蛋
+            "sticker_meat_egg" -> {
+                drawRoundRect(Color(0xFF38BDF8), Offset(5.6f * u, 10.2f * u), Size(11.4f * u, 16.4f * u), CornerRadius(2.4f * u, 2.4f * u))
+                val roof = Path().apply {
+                    moveTo(5.6f * u, 10.2f * u)
+                    lineTo(11.3f * u, 5.6f * u)
+                    lineTo(17.0f * u, 10.2f * u)
+                    close()
+                }
+                drawPath(roof, color = Color(0xFF0284C7))
+                drawRoundRect(Color.White, Offset(7.4f * u, 14.2f * u), Size(7.8f * u, 7.0f * u), CornerRadius(1.6f * u, 1.6f * u))
+                drawOval(Color(0xFFFFF7ED), Offset(17.6f * u, 14.2f * u), Size(9.8f * u, 12.2f * u))
+                drawCircle(Color(0xFFF59E0B), 3.0f * u, Offset(22.5f * u, 20.6f * u))
+            }
+
+            // 调味干货：酱油醋调味瓶 + 红辣椒点缀
+            "sticker_seasoning" -> {
+                drawRoundRect(Color(0xFF78350F), Offset(7.0f * u, 11.4f * u), Size(10.0f * u, 15.2f * u), CornerRadius(3.2f * u, 3.2f * u))
+                drawRoundRect(Color(0xFFDC2626), Offset(9.4f * u, 6.2f * u), Size(5.2f * u, 5.4f * u), CornerRadius(1.4f * u, 1.4f * u))
+                drawRoundRect(Color(0xFFFEF3C7), Offset(8.8f * u, 15.8f * u), Size(6.4f * u, 6.0f * u), CornerRadius(1.4f * u, 1.4f * u))
+                drawRoundRect(Color(0xFFEF4444), Offset(18.6f * u, 14.4f * u), Size(7.2f * u, 12.2f * u), CornerRadius(2.8f * u, 2.8f * u))
+                drawRoundRect(Color(0xFFCBD5E1), Offset(19.4f * u, 11.0f * u), Size(5.6f * u, 3.6f * u), CornerRadius(1.2f * u, 1.2f * u))
+            }
+
+            // 厨具餐具：平底煎锅 + 锅铲
+            "sticker_cookware" -> {
+                drawLine(Color(0xFF94A3B8), Offset(19.6f * u, 16.0f * u), Offset(28.0f * u, 16.0f * u), 3.2f * u, StrokeCap.Round)
+                drawCircle(Color(0xFF334155), 8.6f * u, Offset(12.6f * u, 16.0f * u))
+                drawCircle(Color(0xFF64748B), 6.0f * u, Offset(12.6f * u, 16.0f * u))
+                drawCircle(Color(0xFFFDE047), 2.4f * u, Offset(12.6f * u, 16.0f * u))
+            }
+
+            // 护肤用品：薄荷绿精华按压瓶 + 面霜罐
+            "sticker_skincare" -> {
+                drawRoundRect(Color(0xFF14B8A6), Offset(6.2f * u, 11.0f * u), Size(9.4f * u, 15.6f * u), CornerRadius(3.2f * u, 3.2f * u))
+                drawRoundRect(Color.White, Offset(8.8f * u, 6.2f * u), Size(4.2f * u, 4.8f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawRoundRect(Color(0xFFCCFBF1), Offset(8.0f * u, 15.2f * u), Size(5.8f * u, 6.2f * u), CornerRadius(1.4f * u, 1.4f * u))
+                drawRoundRect(Color(0xFFF472B6), Offset(17.2f * u, 18.2f * u), Size(9.6f * u, 8.4f * u), CornerRadius(3.0f * u, 3.0f * u))
+                drawRoundRect(Color(0xFFFCE7F3), Offset(18.0f * u, 15.6f * u), Size(8.0f * u, 3.2f * u), CornerRadius(1.4f * u, 1.4f * u))
+            }
+
+            // 洗护清洁：湛蓝按压洗发水瓶 + 洁白泡泡
+            "sticker_toiletries" -> {
+                drawLine(Color(0xFF0284C7), Offset(13.6f * u, 6.4f * u), Offset(19.6f * u, 6.4f * u), 2.4f * u, StrokeCap.Round)
+                drawLine(Color(0xFF0284C7), Offset(13.6f * u, 6.4f * u), Offset(13.6f * u, 10.2f * u), 2.4f * u, StrokeCap.Round)
+                drawRoundRect(Color(0xFF0EA5E9), Offset(7.4f * u, 10.2f * u), Size(12.4f * u, 16.4f * u), CornerRadius(4.2f * u, 4.2f * u))
+                drawCircle(Color(0xFFE0F2FE), 3.2f * u, Offset(23.4f * u, 13.6f * u))
+                drawCircle(Color(0xFFBAE6FD), 2.0f * u, Offset(25.0f * u, 19.6f * u))
+            }
+
+            // 纸巾家清：卷纸/抽纸盒
+            "sticker_tissue_clean" -> {
+                drawRoundRect(Color(0xFF34D399), Offset(5.0f * u, 14.4f * u), Size(22.0f * u, 12.2f * u), CornerRadius(3.6f * u, 3.6f * u))
+                drawRoundRect(Color(0xFF059669), Offset(10.0f * u, 16.6f * u), Size(12.0f * u, 2.2f * u), CornerRadius(1.1f * u, 1.1f * u))
+                val sheet = Path().apply {
+                    moveTo(11.6f * u, 16.6f * u)
+                    cubicTo(11.4f * u, 9.0f * u, 15.8f * u, 6.2f * u, 20.6f * u, 9.2f * u)
+                    lineTo(19.6f * u, 16.6f * u)
+                    close()
+                }
+                drawPath(sheet, color = Color.White)
+            }
+
+            // 个护美妆：玫红口红 + 粉饼盒
+            "sticker_cosmetics" -> {
+                drawRoundRect(Color(0xFF1E293B), Offset(7.4f * u, 16.2f * u), Size(7.4f * u, 10.4f * u), CornerRadius(1.8f * u, 1.8f * u))
+                drawRoundRect(Color(0xFFF59E0B), Offset(8.4f * u, 13.4f * u), Size(5.4f * u, 3.2f * u), CornerRadius(0.8f * u, 0.8f * u))
+                val tip = Path().apply {
+                    moveTo(8.8f * u, 13.4f * u)
+                    lineTo(8.8f * u, 7.6f * u)
+                    lineTo(13.4f * u, 9.6f * u)
+                    lineTo(13.4f * u, 13.4f * u)
+                    close()
+                }
+                drawPath(tip, color = Color(0xFFE11D48))
+                drawCircle(Color(0xFFFDA4AF), 5.6f * u, Offset(21.6f * u, 20.8f * u))
+                drawCircle(Color(0xFFFFF1F2), 3.6f * u, Offset(21.6f * u, 20.8f * u))
+            }
+
+            // 收纳日杂：暖木色手提收纳箱
+            "sticker_storage" -> {
+                drawRoundRect(Color(0xFFF59E0B), Offset(5.2f * u, 12.2f * u), Size(21.6f * u, 14.4f * u), CornerRadius(3.8f * u, 3.8f * u))
+                drawRoundRect(Color(0xFFD97706), Offset(4.4f * u, 9.4f * u), Size(23.2f * u, 4.2f * u), CornerRadius(2.0f * u, 2.0f * u))
+                drawRoundRect(Color(0xFFFFFBEB), Offset(11.6f * u, 16.4f * u), Size(8.8f * u, 3.0f * u), CornerRadius(1.5f * u, 1.5f * u))
+            }
+
+            // 房租：暖橙小屋 + 钥匙圆点
+            "sticker_rent" -> {
+                val roof = Path().apply {
+                    moveTo(4.8f * u, 15.0f * u)
+                    lineTo(16.0f * u, 5.8f * u)
+                    lineTo(27.2f * u, 15.0f * u)
+                    close()
+                }
+                drawPath(roof, color = Color(0xFFEA580C))
+                drawRoundRect(Color(0xFFFED7AA), Offset(7.4f * u, 14.2f * u), Size(17.2f * u, 12.4f * u), CornerRadius(2.6f * u, 2.6f * u))
+                drawRoundRect(Color(0xFF9A3412), Offset(13.2f * u, 18.4f * u), Size(5.6f * u, 8.2f * u), CornerRadius(2.4f * u, 2.4f * u))
+            }
+
+            // 水电燃气：水滴 + 金色闪电双徽章
+            "sticker_water_elec_gas" -> {
+                // 蓝水滴
+                val drop = Path().apply {
+                    moveTo(10.8f * u, 6.4f * u)
+                    cubicTo(15.2f * u, 12.6f * u, 16.2f * u, 16.4f * u, 15.6f * u, 20.2f * u)
+                    cubicTo(15.0f * u, 23.8f * u, 13.0f * u, 25.4f * u, 10.8f * u, 25.4f * u)
+                    cubicTo(8.6f * u, 25.4f * u, 6.6f * u, 23.8f * u, 6.0f * u, 20.2f * u)
+                    cubicTo(5.4f * u, 16.4f * u, 6.4f * u, 12.6f * u, 10.8f * u, 6.4f * u)
+                    close()
+                }
+                drawPath(drop, color = Color(0xFF0EA5E9))
+                // 琥珀闪电
+                val bolt = Path().apply {
+                    moveTo(22.6f * u, 6.6f * u)
+                    lineTo(16.8f * u, 16.4f * u)
+                    lineTo(21.4f * u, 16.4f * u)
+                    lineTo(19.6f * u, 25.6f * u)
+                    lineTo(26.4f * u, 14.4f * u)
+                    lineTo(21.8f * u, 14.4f * u)
+                    close()
+                }
+                drawPath(bolt, color = Color(0xFFF59E0B))
+            }
+
+            // 物业停车：蓝色 P 停车/小区大楼标牌
+            "sticker_property_fee" -> {
+                drawRoundRect(Color(0xFF0D9488), Offset(5.8f * u, 5.8f * u), Size(20.4f * u, 20.4f * u), CornerRadius(5.6f * u, 5.6f * u))
+                drawRoundRect(Color.White, Offset(9.8f * u, 9.8f * u), Size(3.0f * u, 12.4f * u), CornerRadius(1.2f * u, 1.2f * u))
+                drawArc(Color.White, -90f, 180f, false, Offset(9.2f * u, 10.4f * u), Size(10.8f * u, 7.6f * u), style = Stroke(3.0f * u, cap = StrokeCap.Round))
+            }
+
+            // 话费宽带：Wi-Fi 信号弧线
+            "sticker_telecom" -> {
+                drawArc(Color(0xFF2563EB), 225f, 90f, false, Offset(5.2f * u, 8.2f * u), Size(21.6f * u, 21.6f * u), style = Stroke(2.8f * u, cap = StrokeCap.Round))
+                drawArc(Color(0xFF3B82F6), 225f, 90f, false, Offset(9.2f * u, 12.4f * u), Size(13.6f * u, 13.6f * u), style = Stroke(2.6f * u, cap = StrokeCap.Round))
+                drawCircle(Color(0xFF1D4ED8), 2.8f * u, Offset(16.0f * u, 23.0f * u))
+            }
+
+            // 会员订阅：金冠会员卡
+            "sticker_subscription" -> {
+                drawRoundRect(Color(0xFF1E293B), Offset(4.8f * u, 8.6f * u), Size(22.4f * u, 14.8f * u), CornerRadius(3.8f * u, 3.8f * u))
+                val crown = Path().apply {
+                    moveTo(9.4f * u, 19.6f * u)
+                    lineTo(10.4f * u, 12.6f * u)
+                    lineTo(13.8f * u, 15.8f * u)
+                    lineTo(16.0f * u, 11.8f * u)
+                    lineTo(18.2f * u, 15.8f * u)
+                    lineTo(21.6f * u, 12.6f * u)
+                    lineTo(22.6f * u, 19.6f * u)
+                    close()
+                }
+                drawPath(crown, color = Color(0xFFFACC15))
             }
 
             else -> {

@@ -217,8 +217,8 @@ internal class RoomLedgerDataRepository(
                 .forEach { preset ->
                     categoryDao.syncPresetSortOrder(id = preset.id, sortOrder = preset.sortOrder)
                 }
-            // 归档移除非日常必需或已被麦当劳/肯德基细化的旧预置项
-            listOf("cat_other", "cat_travel", "cat_hobby", "cat_sub_burger").forEach { deprecatedId ->
+            // 归档移除非日常必需或已细分为厨房物品/生活用品/生活缴费的旧预置项
+            listOf("cat_other", "cat_travel", "cat_hobby", "cat_sub_burger", "cat_home").forEach { deprecatedId ->
                 if (deprecatedId in existingCategoryIds) {
                     categoryDao.setArchived(deprecatedId, archived = true)
                 }

@@ -36,10 +36,12 @@ internal object InitialLedgerSeedData {
         CategoryEntity("cat_apparel", "服饰", DomainTransactionKind.EXPENSE.name, "日常购物", "APPAREL_SHIRT", "PRIMARY_CONTAINER", true, 5, false, now + 5),
         CategoryEntity("cat_leisure", "娱乐", DomainTransactionKind.EXPENSE.name, "休闲玩乐", "GAMEPAD_PLAY", "SALAD_WECHAT", true, 6, false, now + 6),
         CategoryEntity("cat_fitness", "运动", DomainTransactionKind.EXPENSE.name, "运动健康", "FITNESS_DUMBBELL", "FITNESS_BANK", true, 7, false, now + 7),
-        CategoryEntity("cat_home", "居家", DomainTransactionKind.EXPENSE.name, "居住生活", "HOUSE_HOME", "PRIMARY_CONTAINER", true, 8, false, now + 8),
-        CategoryEntity("cat_digital", "数码", DomainTransactionKind.EXPENSE.name, "日常购物", "MONITOR_PC", "TRANSIT", true, 9, false, now + 9),
-        CategoryEntity("cat_medical", "医疗", DomainTransactionKind.EXPENSE.name, "运动健康", "HEART_MEDICAL", "FITNESS_BANK", true, 10, false, now + 10),
-        CategoryEntity("cat_social", "人情", DomainTransactionKind.EXPENSE.name, "人情往来", "GIFT_SOCIAL", "DINING", true, 11, false, now + 11),
+        CategoryEntity("cat_kitchen", "厨房物品", DomainTransactionKind.EXPENSE.name, "厨房物品", "KITCHEN_POT", "SHOPPING_AMBER", true, 8, false, now + 8),
+        CategoryEntity("cat_daily_goods", "生活用品", DomainTransactionKind.EXPENSE.name, "生活用品", "DAILY_BOTTLE", "SALAD_WECHAT", true, 9, false, now + 9),
+        CategoryEntity("cat_utilities", "生活缴费", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "PRIMARY_CONTAINER", true, 10, false, now + 10),
+        CategoryEntity("cat_digital", "数码", DomainTransactionKind.EXPENSE.name, "日常购物", "MONITOR_PC", "TRANSIT", true, 11, false, now + 11),
+        CategoryEntity("cat_medical", "医疗", DomainTransactionKind.EXPENSE.name, "运动健康", "HEART_MEDICAL", "FITNESS_BANK", true, 12, false, now + 12),
+        CategoryEntity("cat_social", "人情", DomainTransactionKind.EXPENSE.name, "人情往来", "GIFT_SOCIAL", "DINING", true, 13, false, now + 13),
         // 收入一级大类（6 项专属独立图标）
         CategoryEntity("cat_salary", "工资", DomainTransactionKind.INCOME.name, "工资收入", "DOLLAR_INCOME", "PRIMARY_CONTAINER", true, 20, false, now + 20),
         CategoryEntity("cat_bonus", "奖金", DomainTransactionKind.INCOME.name, "工资收入", "TROPHY_BONUS", "SHOPPING_AMBER", true, 21, false, now + 21),
@@ -130,6 +132,27 @@ internal object InitialLedgerSeedData {
         // 二级细项（娱乐）
         CategoryEntity("cat_sub_movie", "电影", DomainTransactionKind.EXPENSE.name, "休闲玩乐", "GAMEPAD_PLAY", "PRIMARY_CONTAINER", true, 700, false, now + 700, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_movie"),
         CategoryEntity("cat_sub_game", "游戏", DomainTransactionKind.EXPENSE.name, "休闲玩乐", "GAMEPAD_PLAY", "TRANSIT", true, 701, false, now + 701, parentId = "cat_leisure", stickerKind = "BRAND_STICKER", stickerValue = "sticker_game"),
+
+        // 二级细项（厨房物品：柴米油盐、生鲜蔬果、肉蛋奶、调味干货、厨具餐具）
+        CategoryEntity("cat_sub_pantry_staples", "柴米油盐", DomainTransactionKind.EXPENSE.name, "厨房物品", "KITCHEN_POT", "SHOPPING_AMBER", true, 800, false, now + 800, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_pantry_staples"),
+        CategoryEntity("cat_sub_fresh_produce", "生鲜蔬果", DomainTransactionKind.EXPENSE.name, "厨房物品", "KITCHEN_POT", "SALAD_WECHAT", true, 801, false, now + 801, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_fresh_produce"),
+        CategoryEntity("cat_sub_meat_egg", "肉蛋奶", DomainTransactionKind.EXPENSE.name, "厨房物品", "KITCHEN_POT", "DINING", true, 802, false, now + 802, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_meat_egg"),
+        CategoryEntity("cat_sub_seasoning", "调味干货", DomainTransactionKind.EXPENSE.name, "厨房物品", "KITCHEN_POT", "FITNESS_BANK", true, 803, false, now + 803, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_seasoning"),
+        CategoryEntity("cat_sub_cookware", "厨具餐具", DomainTransactionKind.EXPENSE.name, "厨房物品", "KITCHEN_POT", "PRIMARY_CONTAINER", true, 804, false, now + 804, parentId = "cat_kitchen", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cookware"),
+
+        // 二级细项（生活用品：护肤用品、洗护清洁、纸巾家清、个护美妆、收纳日杂）
+        CategoryEntity("cat_sub_skincare", "护肤用品", DomainTransactionKind.EXPENSE.name, "生活用品", "DAILY_BOTTLE", "PRIMARY_CONTAINER", true, 900, false, now + 900, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_skincare"),
+        CategoryEntity("cat_sub_toiletries", "洗护清洁", DomainTransactionKind.EXPENSE.name, "生活用品", "DAILY_BOTTLE", "TRANSIT", true, 901, false, now + 901, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_toiletries"),
+        CategoryEntity("cat_sub_tissue_clean", "纸巾家清", DomainTransactionKind.EXPENSE.name, "生活用品", "DAILY_BOTTLE", "SALAD_WECHAT", true, 902, false, now + 902, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_tissue_clean"),
+        CategoryEntity("cat_sub_cosmetics", "个护美妆", DomainTransactionKind.EXPENSE.name, "生活用品", "DAILY_BOTTLE", "FITNESS_BANK", true, 903, false, now + 903, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_cosmetics"),
+        CategoryEntity("cat_sub_storage", "收纳日杂", DomainTransactionKind.EXPENSE.name, "生活用品", "DAILY_BOTTLE", "SHOPPING_AMBER", true, 904, false, now + 904, parentId = "cat_daily_goods", stickerKind = "BRAND_STICKER", stickerValue = "sticker_storage"),
+
+        // 二级细项（生活缴费：房租、水电燃气、物业停车、话费宽带、会员订阅）
+        CategoryEntity("cat_sub_rent", "房租", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "DINING", true, 1000, false, now + 1000, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_rent"),
+        CategoryEntity("cat_sub_water_elec_gas", "水电燃气", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "SHOPPING_AMBER", true, 1001, false, now + 1001, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_water_elec_gas"),
+        CategoryEntity("cat_sub_property_fee", "物业停车", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "PRIMARY_CONTAINER", true, 1002, false, now + 1002, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_property_fee"),
+        CategoryEntity("cat_sub_telecom", "话费宽带", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "TRANSIT", true, 1003, false, now + 1003, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_telecom"),
+        CategoryEntity("cat_sub_subscription", "会员订阅", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "SALAD_WECHAT", true, 1004, false, now + 1004, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_subscription"),
     )
 
     // 表 4：正式启用零假流水

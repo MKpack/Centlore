@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 水电燃气缴费：圆角账单框内嵌闪电符号 -->
+    <path
+        android:pathData="M13.2,3.4 L6.4,13.0 H11.8 L10.8,20.6 L17.6,11.0 H12.2 Z"
+        android:strokeWidth="2.05"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

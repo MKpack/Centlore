@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,8 +109,8 @@ fun CentloreMediaViewerDialog(
     var isCurrentZoomed by remember { mutableStateOf(false) }
     var isCleanScreen by remember { mutableStateOf(false) }
 
-    val chromePillBg = Color(0xC20E1216)
-    val chromePillBorder = Color.White.copy(alpha = 0.24f)
+    val chromeContainer = Color(0xB8161B1E)
+    val chromeBorder = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -146,7 +151,7 @@ fun CentloreMediaViewerDialog(
                 }
             }
 
-            // 顶部高对比操作栏（清屏时平滑淡出）
+            // 顶部 M3 悬浮操作栏（轻点画面即可清屏，去掉冗余清屏按钮）
             AnimatedVisibility(
                 visible = !isCleanScreen,
                 enter = fadeIn(tween(180)),
@@ -158,136 +163,131 @@ fun CentloreMediaViewerDialog(
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color(0xCC000000),
-                                0.65f to Color(0x66000000),
+                                0.0f to Color(0xB3000000),
+                                0.7f to Color(0x4D000000),
                                 1.0f to Color.Transparent,
                             ),
                         )
                         .statusBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
+                    FilledTonalIconButton(
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = chromeContainer,
+                            contentColor = Color.White,
+                        ),
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(chromePillBg)
-                            .border(1.dp, chromePillBorder, CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onDismiss,
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .size(44.dp)
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
                     ) {
-                        CloseCrossIcon(tint = Color.White, size = 15.dp, strokeWidthDp = 2.6.dp)
+                        ChevronLeftIcon(tint = Color.White, size = 20.dp)
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(chromePillBg)
-                            .border(1.dp, chromePillBorder, CircleShape)
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = "${pagerState.currentPage + 1} / ${items.size}",
-                            style = TextStyle(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                fontFeatureSettings = TABULAR_NUMS,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(chromePillBg)
-                            .border(1.dp, chromePillBorder, CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = { isCleanScreen = true },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.media_viewer_clean_screen),
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
-                }
-            }
-
-            // 底部高对比信息栏（清屏时平滑淡出）
-            val currentItem = items.getOrNull(pagerState.currentPage)
-            AnimatedVisibility(
-                visible = !isCleanScreen && currentItem != null,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(180)),
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                if (currentItem != null) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color.Transparent,
-                                    0.35f to Color(0x88000000),
-                                    1.0f to Color(0xE0000000),
-                                ),
-                            )
-                            .navigationBarsPadding()
-                            .padding(horizontal = 22.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        if (currentItem.title.isNotBlank()) {
+                    if (items.size > 1) {
+                        Surface(
+                            shape = CircleShape,
+                            color = chromeContainer,
+                            border = chromeBorder,
+                        ) {
                             Text(
-                                text = currentItem.title,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                text = "${pagerState.currentPage + 1} / ${items.size}",
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
                                     color = Color.White,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                        if (currentItem.subtitle.isNotBlank()) {
-                            Text(
-                                text = currentItem.subtitle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.White.copy(alpha = 0.86f),
                                     fontFeatureSettings = TABULAR_NUMS,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.media_viewer_gesture_hint),
-                            style = TextStyle(
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.62f),
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
+                    } else {
+                        Spacer(Modifier.size(44.dp))
+                    }
+
+                    Spacer(Modifier.size(44.dp))
+                }
+            }
+
+            // 底部 M3 悬浮信息卡（轻点画面平滑淡出）
+            val currentItem = items.getOrNull(pagerState.currentPage)
+            val hasCaption = currentItem != null && (currentItem.title.isNotBlank() || currentItem.subtitle.isNotBlank())
+            AnimatedVisibility(
+                visible = !isCleanScreen && hasCaption,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                if (currentItem != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Transparent,
+                                    0.45f to Color(0x66000000),
+                                    1.0f to Color(0xC8000000),
+                                ),
+                            )
+                            .navigationBarsPadding()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color(0xC214191C),
+                            border = chromeBorder,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    modifier = Modifier.size(38.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        GalleryPhotoIcon(tint = Color.White, size = 18.dp)
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    if (currentItem.title.isNotBlank()) {
+                                        Text(
+                                            text = currentItem.title,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                    if (currentItem.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = currentItem.subtitle,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = Color.White.copy(alpha = 0.80f),
+                                                fontFeatureSettings = TABULAR_NUMS,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

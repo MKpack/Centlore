@@ -3,9 +3,7 @@ package com.centlore.app.feature.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,10 +38,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,7 +72,6 @@ import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.LifeEvent
-import com.centlore.app.feature.home.components.HomeGuideSheet
 import com.centlore.app.feature.home.components.HomeRecentEventsGrid
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
@@ -97,7 +90,6 @@ fun HomeRoute(
     onAddTransactionClick: (String?) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
-    onOpenGuideClick: () -> Unit = {},
     onAvatarClick: () -> Unit,
     initialEventScopeId: String? = null,
     initialShowQuickMenu: Boolean = false,
@@ -109,7 +101,6 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsState()
     var showEventSelector by remember { mutableStateOf(false) }
     var showQuickMenu by remember { mutableStateOf(initialShowQuickMenu) }
-    var showGuideSheet by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(initialEventScopeId) {
         if (initialEventScopeId != null) {
@@ -138,13 +129,8 @@ fun HomeRoute(
         },
         onEventClick = onEventClick,
         onTransactionClick = onTransactionClick,
-        onOpenGuideClick = { showGuideSheet = true },
         onAvatarClick = onAvatarClick,
     )
-
-    if (showGuideSheet) {
-        HomeGuideSheet(onDismiss = { showGuideSheet = false })
-    }
 
     if (showEventSelector) {
         SelectEventBottomSheet(
@@ -179,7 +165,6 @@ fun HomeScreen(
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
-    onOpenGuideClick: () -> Unit = {},
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBottomBar: Boolean = true,
@@ -289,21 +274,15 @@ fun HomeScreen(
                         }
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        HomeGuideIconButton(onClick = onOpenGuideClick)
-                        if (showTopAvatar) {
-                            CentloreUserAvatar(
-                                avatarUri = uiState.avatarUri,
-                                size = 40.dp,
-                                frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
-                                onClick = onAvatarClick,
-                            )
-                        } else {
-                            Spacer(Modifier.size(40.dp))
-                        }
+                    if (showTopAvatar) {
+                        CentloreUserAvatar(
+                            avatarUri = uiState.avatarUri,
+                            size = 40.dp,
+                            frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                            onClick = onAvatarClick,
+                        )
+                    } else {
+                        Spacer(Modifier.size(40.dp))
                     }
                 }
 
@@ -448,32 +427,20 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = stringResource(R.string.home_today_records),
                         style = TextStyle(
-                            fontSize = 15.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = cs.onSurface,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    Text(
-                        text = stringResource(R.string.home_view_all_records),
-                        maxLines = 1,
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { onEventClick("ev_default", 1) },
-                        ),
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.primary,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
+                    HomeSectionActionPill(
+                        label = stringResource(R.string.home_view_all_records),
+                        onClick = { onEventClick("ev_default", 1) },
                     )
                 }
 
@@ -521,126 +488,18 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(20.dp))
 
-                // 日常生活照片记录横排栏
-                if (uiState.dailyPhotoStories.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_daily_photos_title),
-                            style = TextStyle(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onSurface,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                        Text(
-                            text = stringResource(R.string.home_daily_photos_more),
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = { onEventClick("ev_default", 0) },
-                            ),
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = cs.primary,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        uiState.dailyPhotoStories.forEach { story ->
-                            val colors = story.gradientColors.map { Color(it) }
-                            Box(
-                                modifier = Modifier
-                                    .width(148.dp)
-                                    .height(112.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Brush.linearGradient(colors))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = { onEventClick(story.eventId, 0) },
-                                    )
-                                    .padding(12.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.28f))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        text = story.dateBig,
-                                        style = TextStyle(
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            fontFeatureSettings = TABULAR_NUMS,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier.align(Alignment.BottomStart),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = story.title,
-                                        maxLines = 1,
-                                        style = TextStyle(
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
-                                    Text(
-                                        text = story.mediaBadge,
-                                        maxLines = 1,
-                                        style = TextStyle(
-                                            fontSize = 10.5.sp,
-                                            color = Color.White.copy(alpha = 0.82f),
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(20.dp))
-                }
-
                 // 最近事件
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = stringResource(R.string.home_recent_events),
                         style = TextStyle(
-                            fontSize = 15.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = cs.onSurface,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -662,6 +521,14 @@ fun HomeScreen(
                 HomeRecentEventsGrid(
                     events = uiState.recentEvents,
                     onEventClick = { id -> onEventClick(id, 1) },
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                // 相册（置于最近事件下方，实时展示最近添加的本地图片/视频，轻点全屏高清预览）
+                HomeRecentAlbumSection(
+                    transactions = uiState.allTransactions,
+                    onOpenAllPhotos = { onEventClick("ev_default", 0) },
                 )
                 }
             }
@@ -968,49 +835,183 @@ private fun HomeStubPill(
 }
 
 @Composable
-private fun HomeGuideIconButton(
+private fun HomeSectionActionPill(
+    label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .size(36.dp)
+    Row(
+        modifier = Modifier
             .clip(CircleShape)
-            .background(cs.surfaceContainerLow)
-            .border(1.dp, cs.outlineVariant.copy(alpha = 0.4f), CircleShape)
+            .background(cs.primaryContainer.copy(alpha = 0.55f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+            )
+            .padding(start = 11.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        // 极简翻开手账书页图标（呼应 Centlore = Cent × lore 与使用指南）
-        Canvas(modifier = Modifier.size(17.dp)) {
-            val u = size.width / 24f
-            val stroke = Stroke(width = 2.0f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            val leftPage = Path().apply {
-                moveTo(12f * u, 6.2f * u)
-                cubicTo(10.2f * u, 4.9f * u, 6.6f * u, 4.6f * u, 3.5f * u, 5.4f * u)
-                lineTo(3.5f * u, 18.2f * u)
-                cubicTo(6.6f * u, 17.4f * u, 10.2f * u, 17.8f * u, 12f * u, 19.2f * u)
-            }
-            val rightPage = Path().apply {
-                moveTo(12f * u, 6.2f * u)
-                cubicTo(13.8f * u, 4.9f * u, 17.4f * u, 4.6f * u, 20.5f * u, 5.4f * u)
-                lineTo(20.5f * u, 18.2f * u)
-                cubicTo(17.4f * u, 17.4f * u, 13.8f * u, 17.8f * u, 12f * u, 19.2f * u)
-            }
-            drawPath(leftPage, color = cs.onSurfaceVariant, style = stroke)
-            drawPath(rightPage, color = cs.onSurfaceVariant, style = stroke)
-            drawLine(
+        Text(
+            text = label,
+            maxLines = 1,
+            style = TextStyle(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
                 color = cs.primary,
-                start = androidx.compose.ui.geometry.Offset(12f * u, 6.2f * u),
-                end = androidx.compose.ui.geometry.Offset(12f * u, 19.2f * u),
-                strokeWidth = 2.0f * u,
-                cap = StrokeCap.Round,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        Text(
+            text = "›",
+            style = TextStyle(
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.primary,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun HomeRecentAlbumSection(
+    transactions: List<com.centlore.app.core.model.Transaction>,
+    onOpenAllPhotos: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val txById = remember(transactions) { transactions.associateBy { it.id } }
+
+    val attachmentsFlow = remember(transactions) {
+        val flows = transactions.take(50).map { tx ->
+            LedgerRepository.observeTransactionAttachments(tx.id)
+        }
+        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
+    }
+    val rawAttachments: List<TransactionAttachmentRecord> by attachmentsFlow.collectAsState(initial = emptyList())
+    val recentMedia = remember(rawAttachments) {
+        rawAttachments
+            .sortedByDescending { it.createdAtEpochMs }
+            .mapNotNull { att ->
+                val f = File(context.filesDir, att.relativePath)
+                if (f.exists()) att to f else null
+            }
+            .take(12)
+    }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.home_daily_photos_title),
+            style = TextStyle(
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = cs.onSurface,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        HomeSectionActionPill(
+            label = stringResource(R.string.home_daily_photos_more),
+            onClick = onOpenAllPhotos,
+        )
+    }
+
+    Spacer(Modifier.height(10.dp))
+
+    if (recentMedia.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(cs.surfaceContainerLow)
+                .padding(horizontal = 18.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.home_album_empty_hint),
+                style = TextStyle(
+                    fontSize = 12.5.sp,
+                    color = cs.onSurfaceVariant,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+    } else {
+        val viewerItems = remember(recentMedia, txById) {
+            recentMedia.map { (att, file) ->
+                val tx = txById[att.transactionId]
+                MediaViewerItem(
+                    id = att.id,
+                    file = file,
+                    isVideo = isVideoFilePath(file.name),
+                    title = tx?.categoryName?.ifBlank { tx.title }.orEmpty(),
+                    subtitle = tx?.let { "${it.dateGroupLabel} · ¥${formatCentsGrouped(it.amountCents)}" }.orEmpty(),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            recentMedia.forEachIndexed { idx, (att, file) ->
+                val isVideo = isVideoFilePath(file.name)
+                val tx = txById[att.transactionId]
+                Box(
+                    modifier = Modifier
+                        .size(width = 114.dp, height = 96.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { viewerIndex = idx },
+                        ),
+                ) {
+                    LocalMediaThumbnail(
+                        file = file,
+                        isVideo = isVideo,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (tx != null) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(6.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = tx.categoryName.ifBlank { tx.title },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        viewerIndex?.let { startIdx ->
+            CentloreMediaViewerDialog(
+                items = viewerItems,
+                initialIndex = startIdx,
+                onDismiss = { viewerIndex = null },
             )
         }
     }

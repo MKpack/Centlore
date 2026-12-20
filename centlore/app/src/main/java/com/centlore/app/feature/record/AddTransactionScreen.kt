@@ -160,13 +160,13 @@ fun AddTransactionRoute(
                 totalPaymentCents = savedShopping.amountCents,
                 categories = uiState.allCategoryRecords,
                 currencySymbol = currencySymbol.ifEmpty { "¥" },
+                headerDragModifier = headerDragModifier,
                 onSaveAndClose = { items ->
                     if (items.isNotEmpty()) {
                         LedgerRepository.replaceTransactionItems(savedShopping.txId, items)
                     }
                     onClose()
                 },
-                onSkip = onClose,
             )
         } else {
             AddTransactionScreen(
@@ -1047,15 +1047,12 @@ fun AddTransactionScreen(
             events = snap.resolvedEvents,
             selectedEventId = uiState.selectedEventId,
             includeAllOption = false,
+            allowCreate = false,
             onSelectEvent = { evId ->
                 if (evId != null) onSelectEvent(evId)
                 eventMenuExpanded = false
             },
-            onCreateEvent = { name ->
-                val newId = LedgerRepository.createEvent(name)
-                onSelectEvent(newId)
-                eventMenuExpanded = false
-            },
+            onCreateEvent = null,
             onDismiss = { eventMenuExpanded = false },
         )
     }

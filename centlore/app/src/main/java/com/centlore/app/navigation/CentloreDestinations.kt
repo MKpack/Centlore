@@ -16,6 +16,7 @@ object CentloreDestinations {
 
     const val EVENT_DETAIL = "event/detail/{eventId}?tab={tab}"
     const val TRANSACTION_DETAIL = "transaction/detail/{txId}"
+    const val SHOPPING_LIST = "transaction/shopping-list/{txId}"
     const val PROFILE_ACCOUNTS = "profile/accounts"
     const val PROFILE_SETTINGS = "profile/settings"
     const val THEME_SETTINGS = "profile/theme"
@@ -32,4 +33,6 @@ object CentloreDestinations {
     fun eventDetail(eventId: String, initialTab: Int = 1): String = "event/detail/$eventId?tab=$initialTab"
 
     fun transactionDetail(txId: String): String = "transaction/detail/$txId"
+
+    fun shoppingList(txId: String): String = "transaction/shopping-list/$txId"
 }

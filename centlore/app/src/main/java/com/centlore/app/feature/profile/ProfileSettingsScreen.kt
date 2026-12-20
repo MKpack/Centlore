@@ -53,6 +53,7 @@ import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.PaletteBrushIcon
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
+import com.centlore.app.feature.home.components.HomeGuideSheet
 import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 
 // 账户与偏好设置页：控制打开账户页默认隐藏/显示资产、分类与贴纸管理、主题与外观
@@ -66,6 +67,7 @@ fun ProfileSettingsRoute(
     val snapshot by LedgerRepository.snapshot.collectAsState()
     val categories by LedgerRepository.categories.collectAsState()
     var showQuickTemplateSheet by remember { mutableStateOf(false) }
+    var showGuideSheet by remember { mutableStateOf(false) }
 
     ProfileSettingsScreen(
         hideAssetsByDefault = hideAssetsByDefault,
@@ -75,7 +77,12 @@ fun ProfileSettingsRoute(
         onOpenQuickTemplates = { showQuickTemplateSheet = true },
         onOpenCategoryManagement = onOpenCategoryManagement,
         onOpenThemeSettings = onOpenThemeSettings,
+        onOpenAboutGuide = { showGuideSheet = true },
     )
+
+    if (showGuideSheet) {
+        HomeGuideSheet(onDismiss = { showGuideSheet = false })
+    }
 
     if (showQuickTemplateSheet) {
         QuickTemplateSettingsSheet(
@@ -100,6 +107,7 @@ fun ProfileSettingsScreen(
     onOpenQuickTemplates: () -> Unit = {},
     onOpenCategoryManagement: () -> Unit,
     onOpenThemeSettings: () -> Unit,
+    onOpenAboutGuide: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
 
@@ -238,7 +246,57 @@ fun ProfileSettingsScreen(
                     onClick = onOpenThemeSettings,
                 )
             }
+
+            Spacer(Modifier.height(20.dp))
+
+            // 关于我们与使用指南
+            Text(
+                text = stringResource(R.string.profile_settings_section_about),
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurfaceVariant,
+                ),
+            )
+
+            SettingsLinkRow(
+                title = stringResource(R.string.guide_sheet_title),
+                subtitle = stringResource(R.string.profile_settings_about_guide_sub),
+                shape = RoundedCornerShape(24.dp),
+                leading = { GuideBookOutlineIcon(tint = cs.primary, size = 20.dp) },
+                onClick = onOpenAboutGuide,
+            )
         }
+    }
+}
+
+@Composable
+private fun GuideBookOutlineIcon(tint: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val stroke = Stroke(width = 2.0f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val leftPage = Path().apply {
+            moveTo(12f * u, 6.2f * u)
+            cubicTo(10.2f * u, 4.9f * u, 6.6f * u, 4.6f * u, 3.5f * u, 5.4f * u)
+            lineTo(3.5f * u, 18.2f * u)
+            cubicTo(6.6f * u, 17.4f * u, 10.2f * u, 17.8f * u, 12f * u, 19.2f * u)
+        }
+        val rightPage = Path().apply {
+            moveTo(12f * u, 6.2f * u)
+            cubicTo(13.8f * u, 4.9f * u, 17.4f * u, 4.6f * u, 20.5f * u, 5.4f * u)
+            lineTo(20.5f * u, 18.2f * u)
+            cubicTo(17.4f * u, 17.4f * u, 13.8f * u, 17.8f * u, 12f * u, 19.2f * u)
+        }
+        drawPath(leftPage, color = tint, style = stroke)
+        drawPath(rightPage, color = tint, style = stroke)
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(12f * u, 6.2f * u),
+            end = androidx.compose.ui.geometry.Offset(12f * u, 19.2f * u),
+            strokeWidth = 2.0f * u,
+            cap = StrokeCap.Round,
+        )
     }
 }
 

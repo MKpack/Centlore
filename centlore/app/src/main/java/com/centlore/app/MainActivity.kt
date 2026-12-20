@@ -5,16 +5,28 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import com.centlore.app.core.data.LedgerRepository
-import com.centlore.app.core.designsystem.component.CentloreCanvas
+import com.centlore.app.core.designsystem.component.CentloreSplashOverlay
 import com.centlore.app.core.designsystem.theme.AppearanceMode
 import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.navigation.CentloreDestinations
 import com.centlore.app.navigation.CentloreNavHost
+import kotlinx.coroutines.delay
 
 // 继承 FragmentActivity 以原生支持 AndroidX BiometricPrompt 生物识别解锁
 class MainActivity : FragmentActivity() {
@@ -57,22 +69,42 @@ class MainActivity : FragmentActivity() {
                         startDestination = explicitRoute,
                         initialOnboardingStep = onboardingStep,
                     )
-                } else if (!startupReady || onboardingCompleted == null) {
-                    // 等待 DataStore 首帧读取完成（通常 < 15ms），避免已登录用户冷启动闪现欢迎页
-                    CentloreCanvas {}
                 } else {
-                    // 锁定本次会话起始路由，防止首登完成写回 true 时 NavHost 重置起始目的地
-                    val resolvedStart = remember {
-                        if (onboardingCompleted == true) {
-                            CentloreDestinations.HOME
-                        } else {
-                            CentloreDestinations.WELCOME
+                    // 冷启动开屏最小展示节拍，让 SQLCipher + DataStore 加载与品牌入场动画无缝衔接，避免白屏闪切
+                    var minSplashBeatDone by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(560L)
+                        minSplashBeatDone = true
+                    }
+
+                    val dataHydrated = startupReady && onboardingCompleted != null
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (dataHydrated) {
+                            // 锁定本次会话起始路由，防止首登完成写回 true 时 NavHost 重置起始目的地
+                            val resolvedStart = remember {
+                                if (onboardingCompleted == true) {
+                                    CentloreDestinations.HOME
+                                } else {
+                                    CentloreDestinations.WELCOME
+                                }
+                            }
+                            CentloreNavHost(
+                                startDestination = resolvedStart,
+                                initialOnboardingStep = onboardingStep,
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = !dataHydrated || !minSplashBeatDone,
+                            exit = fadeOut(tween(300, easing = FastOutSlowInEasing)) +
+                                scaleOut(
+                                    targetScale = 1.04f,
+                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                ),
+                        ) {
+                            CentloreSplashOverlay()
                         }
                     }
-                    CentloreNavHost(
-                        startDestination = resolvedStart,
-                        initialOnboardingStep = onboardingStep,
-                    )
                 }
             }
         }

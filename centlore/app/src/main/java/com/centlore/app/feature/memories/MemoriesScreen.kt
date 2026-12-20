@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,10 +53,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
@@ -66,7 +69,9 @@ import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.CircleIconButton
+import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
+import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.MediaViewerItem
@@ -80,6 +85,7 @@ import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.feature.ledger.resolveTransactionLocalDate
@@ -129,35 +135,191 @@ fun MemoriesRoute(
     )
 
     if (showCreateDialog) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateDialog = false },
-            modifier = Modifier.centloreClearFocusOnTap(),
-            title = { Text(stringResource(R.string.memories_new_event_dialog_title), fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(16) },
-                    label = { Text(stringResource(R.string.memories_new_event_hint)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank(),
-                    onClick = {
-                        viewModel.createEvent(name.trim())
-                        showCreateDialog = false
-                    },
-                ) {
-                    Text(stringResource(R.string.common_create), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+        CreateLifeEventExpressiveDialog(
+            onDismiss = { showCreateDialog = false },
+            onCreate = { createdName ->
+                viewModel.createEvent(createdName)
+                showCreateDialog = false
             },
         )
+    }
+}
+
+@Composable
+private fun CreateLifeEventExpressiveDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    var name by remember { mutableStateOf("") }
+    val presetNames = listOf(
+        stringResource(R.string.memories_preset_trip),
+        stringResource(R.string.memories_preset_renovation),
+        stringResource(R.string.memories_preset_fitness),
+        stringResource(R.string.memories_preset_study),
+        stringResource(R.string.memories_preset_pet),
+        stringResource(R.string.memories_preset_upgrade),
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(cs.surface)
+                .border(1.dp, cs.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(30.dp))
+                .centloreClearFocusOnTap()
+                .padding(horizontal = 22.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            FlowerDiscIcon(
+                glyph = GlyphKind.SPARKLE_STAR,
+                tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                size = 58.dp,
+                iconSize = 26.dp,
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.memories_new_event_dialog_title),
+                    style = TextStyle(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                Text(
+                    text = stringResource(R.string.memories_new_event_dialog_subtitle),
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
+                        color = cs.onSurfaceVariant,
+                    ),
+                )
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                LabeledExpressiveInputField(
+                    label = stringResource(R.string.memories_new_event_input_label),
+                    value = name,
+                    onValueChange = { name = it.take(16) },
+                    placeholder = stringResource(R.string.memories_new_event_hint),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = "${name.length} / 16",
+                    modifier = Modifier.align(Alignment.End),
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        color = cs.onSurfaceVariant,
+                        fontFeatureSettings = TABULAR_NUMS,
+                    ),
+                )
+            }
+
+            // 灵感快捷词条（轻点一键填入）
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.memories_new_event_presets_label),
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurfaceVariant,
+                    ),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    presetNames.forEach { preset ->
+                        val active = name.trim() == preset
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (active) cs.primaryContainer else cs.surfaceContainerLow)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (active) cs.primary else cs.outlineVariant.copy(alpha = 0.45f),
+                                    shape = CircleShape,
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { name = preset },
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = preset,
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) cs.primary else cs.onSurface,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(2.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(cs.surfaceContainerLow)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onDismiss,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.common_cancel),
+                        style = TextStyle(
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurfaceVariant,
+                        ),
+                    )
+                }
+                ExpressivePrimaryPillButton(
+                    text = stringResource(R.string.memories_new_event_confirm_btn),
+                    enabled = name.isNotBlank(),
+                    heightDp = 48,
+                    modifier = Modifier.weight(1.35f),
+                    onClick = { onCreate(name.trim()) },
+                )
+            }
+        }
     }
 }
 

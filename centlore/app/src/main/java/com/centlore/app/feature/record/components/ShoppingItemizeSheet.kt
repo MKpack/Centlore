@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +97,7 @@ fun ShoppingItemizeSheet(
     var selectedSubId by remember { mutableStateOf<String?>(null) }
     var itemNameInput by remember { mutableStateOf("") }
     var itemPriceInput by remember { mutableStateOf("") }
+    var itemQuantity by remember { mutableIntStateOf(1) }
 
     val selectedParent = targetLevel1.firstOrNull { it.id == selectedParentId } ?: targetLevel1.firstOrNull()
     val subOptions = remember(categories, selectedParent) {
@@ -227,17 +230,39 @@ fun ShoppingItemizeSheet(
                                 iconSize = 16.dp,
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+                                    )
+                                    if (item.quantity > 1) {
+                                        Text(
+                                            text = "×${item.quantity}",
+                                            style = TextStyle(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = cs.primary,
+                                                fontFeatureSettings = TABULAR_NUMS,
+                                            ),
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = item.name,
+                                    text = buildString {
+                                        append("${item.categoryName} · ${item.statsGroup}")
+                                        if (item.quantity > 1) {
+                                            append(" · $currencySymbol${formatCentsGrouped(item.unitPriceCents)}/件")
+                                        }
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
-                                )
-                                Text(
-                                    text = "${item.categoryName} · ${item.statsGroup}",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
+                                    style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant, fontFeatureSettings = TABULAR_NUMS),
                                 )
                             }
                             Text(
@@ -378,16 +403,21 @@ fun ShoppingItemizeSheet(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LabeledExpressiveInputField(
+                    label = stringResource(R.string.shopping_itemize_item_name_label),
+                    value = itemNameInput,
+                    onValueChange = { itemNameInput = it.take(18) },
+                    placeholder = effectiveCat?.name ?: stringResource(R.string.shopping_itemize_item_name_hint),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     LabeledExpressiveInputField(
-                        label = stringResource(R.string.shopping_itemize_item_name_label),
-                        value = itemNameInput,
-                        onValueChange = { itemNameInput = it.take(18) },
-                        placeholder = effectiveCat?.name ?: stringResource(R.string.shopping_itemize_item_name_hint),
-                        modifier = Modifier.weight(1.25f),
-                    )
-                    LabeledExpressiveInputField(
-                        label = stringResource(R.string.shopping_itemize_item_price_label),
+                        label = stringResource(R.string.shopping_itemize_unit_price_label),
                         value = itemPriceInput,
                         onValueChange = { raw ->
                             val clean = raw.filter { it.isDigit() || it == '.' }
@@ -397,7 +427,11 @@ fun ShoppingItemizeSheet(
                         },
                         placeholder = "0.00",
                         keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.weight(0.95f),
+                        modifier = Modifier.weight(1f),
+                    )
+                    ShoppingQuantityStepper(
+                        quantity = itemQuantity,
+                        onQuantityChange = { itemQuantity = it },
                     )
                 }
 
@@ -414,14 +448,15 @@ fun ShoppingItemizeSheet(
                             onClick = {
                                 val cat = effectiveCat ?: return@clickable
                                 val resolvedName = itemNameInput.trim().ifEmpty { cat.name }
+                                val qty = itemQuantity.coerceIn(1, 99)
                                 draftItems.add(
                                     TransactionItemRecord(
                                         id = "item_${UUID.randomUUID()}",
                                         transactionId = "",
                                         name = resolvedName,
-                                        quantity = 1,
+                                        quantity = qty,
                                         unitPriceCents = parsedPriceCents,
-                                        subtotalCents = parsedPriceCents,
+                                        subtotalCents = parsedPriceCents * qty,
                                         sortOrder = draftItems.size,
                                         categoryId = cat.id,
                                         categoryName = cat.name,
@@ -434,6 +469,7 @@ fun ShoppingItemizeSheet(
                                 )
                                 itemNameInput = ""
                                 itemPriceInput = ""
+                                itemQuantity = 1
                             },
                         )
                         .padding(vertical = 11.dp),
@@ -466,16 +502,16 @@ fun ShoppingItemizeSheet(
 }
 
 // 购物「完成记账」后自动流转的独立第二页「补充购物清单」（全屏卡片页）：
-// - 上方提供「跳过」与账单实付概要；支持按真实消费种类（大类 + 品牌贴纸）逐项补充物品
-// - 顶部预留「AI 识别小票（即将上线）」入口占位（详细规范已记录于产品文档附录 B）
+// - 顶部支持与记账页一致的 1:1 跟手下拉收起手势（无需右上跳过按钮）
+// - 支持按真实消费种类（大类 + 品牌贴纸）逐项补充物品及数量（单价 × 数量自动汇总）
 @Composable
 fun ShoppingItemizePage(
     channelLabel: String,
     totalPaymentCents: Long,
     categories: List<CategoryRecord>,
     currencySymbol: String = "¥",
+    headerDragModifier: Modifier = Modifier,
     onSaveAndClose: (List<TransactionItemRecord>) -> Unit,
-    onSkip: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val targetLevel1 = remember(categories) {
@@ -491,6 +527,7 @@ fun ShoppingItemizePage(
     var selectedSubId by remember { mutableStateOf<String?>(null) }
     var itemNameInput by remember { mutableStateOf("") }
     var itemPriceInput by remember { mutableStateOf("") }
+    var itemQuantity by remember { mutableIntStateOf(1) }
 
     val selectedParent = targetLevel1.firstOrNull { it.id == selectedParentId } ?: targetLevel1.firstOrNull()
     val subOptions = remember(categories, selectedParent) {
@@ -527,15 +564,27 @@ fun ShoppingItemizePage(
                 .centloreImeAwareBottomPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            // 顶栏：标题 + 跳过
-            Row(
+            // 顶部拖拽收起把柄与标题区（支持 1:1 跟手下拉收起，去掉右上角跳过）
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 18.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .then(headerDragModifier)
+                    .padding(top = 10.dp, bottom = 12.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(cs.outlineVariant.copy(alpha = 0.65f)),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Text(
                         text = stringResource(R.string.shopping_itemize_page_title),
                         style = TextStyle(
@@ -549,32 +598,9 @@ fun ShoppingItemizePage(
                         text = "$channelLabel · ${stringResource(R.string.shopping_itemize_paid_format, "$currencySymbol${formatCentsGrouped(totalPaymentCents)}")}",
                         style = TextStyle(
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             color = cs.primary,
                             fontFeatureSettings = TABULAR_NUMS,
-                        ),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(cs.surfaceContainerLow)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onSkip,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.shopping_itemize_skip_btn),
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onSurfaceVariant,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
                 }
@@ -645,17 +671,39 @@ fun ShoppingItemizePage(
                                     iconSize = 16.dp,
                                 )
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Text(
+                                            text = item.name,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+                                        )
+                                        if (item.quantity > 1) {
+                                            Text(
+                                                text = "×${item.quantity}",
+                                                style = TextStyle(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = cs.primary,
+                                                    fontFeatureSettings = TABULAR_NUMS,
+                                                ),
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = item.name,
+                                        text = buildString {
+                                            append("${item.categoryName} · ${item.statsGroup}")
+                                            if (item.quantity > 1) {
+                                                append(" · $currencySymbol${formatCentsGrouped(item.unitPriceCents)}/件")
+                                            }
+                                        },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
-                                    )
-                                    Text(
-                                        text = "${item.categoryName} · ${item.statsGroup}",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
+                                        style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant, fontFeatureSettings = TABULAR_NUMS),
                                     )
                                 }
                                 Text(
@@ -787,16 +835,21 @@ fun ShoppingItemizePage(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LabeledExpressiveInputField(
+                        label = stringResource(R.string.shopping_itemize_item_name_label),
+                        value = itemNameInput,
+                        onValueChange = { itemNameInput = it.take(18) },
+                        placeholder = effectiveCat?.name ?: stringResource(R.string.shopping_itemize_item_name_hint),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
                         LabeledExpressiveInputField(
-                            label = stringResource(R.string.shopping_itemize_item_name_label),
-                            value = itemNameInput,
-                            onValueChange = { itemNameInput = it.take(18) },
-                            placeholder = effectiveCat?.name ?: stringResource(R.string.shopping_itemize_item_name_hint),
-                            modifier = Modifier.weight(1.25f),
-                        )
-                        LabeledExpressiveInputField(
-                            label = stringResource(R.string.shopping_itemize_item_price_label),
+                            label = stringResource(R.string.shopping_itemize_unit_price_label),
                             value = itemPriceInput,
                             onValueChange = { raw ->
                                 val clean = raw.filter { it.isDigit() || it == '.' }
@@ -806,7 +859,28 @@ fun ShoppingItemizePage(
                             },
                             placeholder = "0.00",
                             keyboardType = KeyboardType.Decimal,
-                            modifier = Modifier.weight(0.95f),
+                            modifier = Modifier.weight(1f),
+                        )
+                        ShoppingQuantityStepper(
+                            quantity = itemQuantity,
+                            onQuantityChange = { itemQuantity = it },
+                        )
+                    }
+
+                    if (parsedPriceCents > 0L && itemQuantity > 1) {
+                        Text(
+                            text = stringResource(
+                                R.string.shopping_itemize_subtotal_preview_format,
+                                "$currencySymbol${formatCentsGrouped(parsedPriceCents)}",
+                                itemQuantity,
+                                "$currencySymbol${formatCentsGrouped(parsedPriceCents * itemQuantity)}",
+                            ),
+                            style = TextStyle(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.primary,
+                                fontFeatureSettings = TABULAR_NUMS,
+                            ),
                         )
                     }
 
@@ -823,14 +897,15 @@ fun ShoppingItemizePage(
                                 onClick = {
                                     val cat = effectiveCat ?: return@clickable
                                     val resolvedName = itemNameInput.trim().ifEmpty { cat.name }
+                                    val qty = itemQuantity.coerceIn(1, 99)
                                     draftItems.add(
                                         TransactionItemRecord(
                                             id = "item_${UUID.randomUUID()}",
                                             transactionId = "",
                                             name = resolvedName,
-                                            quantity = 1,
+                                            quantity = qty,
                                             unitPriceCents = parsedPriceCents,
-                                            subtotalCents = parsedPriceCents,
+                                            subtotalCents = parsedPriceCents * qty,
                                             sortOrder = draftItems.size,
                                             categoryId = cat.id,
                                             categoryName = cat.name,
@@ -843,6 +918,7 @@ fun ShoppingItemizePage(
                                     )
                                     itemNameInput = ""
                                     itemPriceInput = ""
+                                    itemQuantity = 1
                                 },
                             )
                             .padding(vertical = 11.dp),
@@ -870,6 +946,103 @@ fun ShoppingItemizePage(
                 modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
                 onClick = { onSaveAndClose(draftItems.toList()) },
             )
+        }
+    }
+}
+
+// 购物清单数量步进器（− 1 +），支持 1..99 快捷调节，配合单价自动折算小计
+@Composable
+fun ShoppingQuantityStepper(
+    quantity: Int,
+    onQuantityChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.shopping_itemize_quantity_label),
+            style = TextStyle(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurfaceVariant,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        Row(
+            modifier = Modifier
+                .height(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(cs.surface)
+                .border(1.dp, cs.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (quantity > 1) cs.surfaceContainer else cs.surfaceContainerLow)
+                    .clickable(
+                        enabled = quantity > 1,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onQuantityChange((quantity - 1).coerceAtLeast(1)) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "−",
+                    style = TextStyle(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (quantity > 1) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
+
+            Text(
+                text = quantity.toString(),
+                modifier = Modifier.width(24.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = cs.onSurface,
+                    fontFeatureSettings = TABULAR_NUMS,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (quantity < 99) cs.primaryContainer else cs.surfaceContainerLow)
+                    .clickable(
+                        enabled = quantity < 99,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onQuantityChange((quantity + 1).coerceAtMost(99)) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "+",
+                    style = TextStyle(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (quantity < 99) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
         }
     }
 }

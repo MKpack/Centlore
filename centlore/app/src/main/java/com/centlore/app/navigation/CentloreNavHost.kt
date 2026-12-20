@@ -66,6 +66,7 @@ import com.centlore.app.feature.event.detail.EventDetailRoute
 import com.centlore.app.feature.home.HomeRoute
 import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 import com.centlore.app.feature.ledger.LedgerRoute
+import com.centlore.app.feature.ledger.detail.ShoppingListRoute
 import com.centlore.app.feature.ledger.detail.TransactionDetailRoute
 import com.centlore.app.feature.memories.MemoriesMode
 import com.centlore.app.feature.memories.MemoriesRoute
@@ -345,6 +346,18 @@ fun CentloreNavHost(
                                 txId = txId,
                                 onBack = { navController.popBackStack() },
                                 onOpenEvent = { evId -> navController.navigate(CentloreDestinations.eventDetail(evId)) },
+                                onOpenShoppingList = { id -> navController.navigate(CentloreDestinations.shoppingList(id)) },
+                            )
+                        }
+
+                        composable(
+                            route = CentloreDestinations.SHOPPING_LIST,
+                            arguments = listOf(navArgument("txId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val txId = entry.arguments?.getString("txId").orEmpty()
+                            ShoppingListRoute(
+                                txId = txId,
+                                onBack = { navController.popBackStack() },
                             )
                         }
 
