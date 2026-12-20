@@ -45,6 +45,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
+import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
@@ -440,6 +441,12 @@ fun TransactionDetailScreen(
                                         title = tx.note.trim(),
                                         dateLabel = tx.dateGroupLabel,
                                         amountLabel = amountText,
+                                        glyph = tx.glyph,
+                                        tone = tx.tone,
+                                        stickerKind = tx.stickerKind,
+                                        stickerValue = tx.stickerValue,
+                                        transactionId = tx.id,
+                                        relativePath = att.relativePath,
                                     )
                                 }
                             }
@@ -503,6 +510,9 @@ fun TransactionDetailScreen(
                                     items = viewerItems,
                                     initialIndex = startIdx,
                                     onDismiss = { viewerIndex = null },
+                                    onDeleteBillAttachment = { attId, relPath ->
+                                        LedgerRepository.deleteTransactionAttachment(context, attId, relPath)
+                                    },
                                 )
                             }
                         }

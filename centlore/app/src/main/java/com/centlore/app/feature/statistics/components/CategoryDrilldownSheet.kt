@@ -55,6 +55,7 @@ import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.feature.statistics.CategoryRankSliceUi
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
@@ -308,6 +309,12 @@ fun CategoryDrilldownSheet(
                                 title = tx?.note?.trim().orEmpty(),
                                 dateLabel = tx?.dateGroupLabel ?: periodCaption,
                                 amountLabel = tx?.let { "-¥${formatCentsGrouped(it.amountCents)}" }.orEmpty(),
+                                glyph = tx?.glyph,
+                                tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
+                                stickerKind = tx?.stickerKind ?: "GLYPH",
+                                stickerValue = tx?.stickerValue.orEmpty(),
+                                transactionId = tx?.id,
+                                relativePath = att.relativePath,
                             )
                         }
                     }
@@ -354,6 +361,11 @@ fun CategoryDrilldownSheet(
                             items = viewerItems,
                             initialIndex = startIdx,
                             onDismiss = { viewerStartIndex = null },
+                            onNavigateToTransaction = { id ->
+                                viewerStartIndex = null
+                                onDismiss()
+                                onTransactionClick(id)
+                            },
                         )
                     }
                 }

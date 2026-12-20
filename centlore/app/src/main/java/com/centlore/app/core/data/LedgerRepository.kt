@@ -245,6 +245,34 @@ object LedgerRepository {
         }
     }
 
+    fun deleteStandaloneEventPhoto(context: Context, eventId: String, photoId: String) {
+        if (eventId.isBlank() || photoId.isBlank()) return
+        val appCtx = context.applicationContext
+        val target = _standaloneEventPhotos.value[eventId]?.firstOrNull { it.id == photoId }
+        _standaloneEventPhotos.update { current ->
+            val filtered = current[eventId].orEmpty().filterNot { it.id == photoId }
+            if (filtered.isEmpty()) current - eventId else current + (eventId to filtered)
+        }
+        ioScope.launch {
+            runCatching { target?.file?.delete() }
+            _standaloneEventPhotos.value = scanStandaloneEventPhotos(appCtx)
+        }
+    }
+
+    fun deleteTransactionAttachment(context: Context, attachmentId: String, relativePath: String?) {
+        if (attachmentId.isBlank()) return
+        val appCtx = context.applicationContext
+        ioScope.launch {
+            container?.ledgerRepository?.deleteTransactionAttachment(attachmentId)
+            if (!relativePath.isNullOrBlank()) {
+                runCatching {
+                    val f = File(appCtx.filesDir, relativePath)
+                    if (f.exists()) f.delete()
+                }
+            }
+        }
+    }
+
     private fun scanStandaloneEventPhotos(context: Context): Map<String, List<StandaloneEventPhoto>> {
         val root = File(context.filesDir, "event_photos")
         if (!root.exists() || !root.isDirectory) return emptyMap()

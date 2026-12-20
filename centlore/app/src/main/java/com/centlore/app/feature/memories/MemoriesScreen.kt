@@ -497,6 +497,7 @@ private fun CleanRealEventsView(
     val cs = MaterialTheme.colorScheme
     val isDark = LocalCentloreSemanticPalettes.current.isDark
     val pillBg = if (isDark) cs.surface.copy(alpha = 0.36f) else Color.White.copy(alpha = 0.72f)
+    val standaloneByEvent by LedgerRepository.standaloneEventPhotos.collectAsState()
 
     val defaultEvent = events.firstOrNull { it.isDefault } ?: events.firstOrNull()
     val customEvents = events.filter { !it.isDefault }
@@ -508,9 +509,17 @@ private fun CleanRealEventsView(
             .padding(bottom = 114.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // 默认常驻事件主票根卡（严格跟随当前 HCT 主题色，零假图）
+        // 默认常驻事件主票根卡（合并直接添加的事件相册照 + 账单附图，独立照置前）
         if (defaultEvent != null) {
-            val realMedia = defaultEvent.eventTransactions.flatMap { attachmentsByTx[it.id].orEmpty() }
+            val standaloneThumbs = standaloneByEvent[defaultEvent.id]
+                .orEmpty()
+                .sortedByDescending { it.createdAtEpochMs }
+                .map { it.file to it.isVideo }
+            val billThumbs = defaultEvent.eventTransactions
+                .flatMap { attachmentsByTx[it.id].orEmpty() }
+                .sortedByDescending { it.first.createdAtEpochMs }
+                .map { (att, file) -> file to (att.caption == "VIDEO" || isVideoFilePath(file.name)) }
+            val realMedia = standaloneThumbs + billThumbs
             val interaction = remember { MutableInteractionSource() }
             TicketNotchCard(
                 modifier = Modifier
@@ -615,7 +624,7 @@ private fun CleanRealEventsView(
                     ) {
                         if (realMedia.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                realMedia.take(3).forEach { (att, file) ->
+                                realMedia.take(3).forEach { (file, isVideo) ->
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
@@ -623,7 +632,7 @@ private fun CleanRealEventsView(
                                     ) {
                                         LocalMediaThumbnail(
                                             file = file,
-                                            isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                                            isVideo = isVideo,
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }
@@ -736,7 +745,15 @@ private fun CleanRealEventsView(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 customEvents.forEach { ev ->
-                    val evMedia = ev.eventTransactions.flatMap { attachmentsByTx[it.id].orEmpty() }
+                    val evStandalone = standaloneByEvent[ev.id]
+                        .orEmpty()
+                        .sortedByDescending { it.createdAtEpochMs }
+                        .map { it.file to it.isVideo }
+                    val evBill = ev.eventTransactions
+                        .flatMap { attachmentsByTx[it.id].orEmpty() }
+                        .sortedByDescending { it.first.createdAtEpochMs }
+                        .map { (att, file) -> file to (att.caption == "VIDEO" || isVideoFilePath(file.name)) }
+                    val evMedia = evStandalone + evBill
                     val cardInteraction = remember { MutableInteractionSource() }
                     Column(
                         modifier = Modifier
@@ -815,7 +832,7 @@ private fun CleanRealEventsView(
 
                         if (evMedia.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                evMedia.take(4).forEach { (att, file) ->
+                                evMedia.take(4).forEach { (file, isVideo) ->
                                     Box(
                                         modifier = Modifier
                                             .size(54.dp)
@@ -823,7 +840,7 @@ private fun CleanRealEventsView(
                                     ) {
                                         LocalMediaThumbnail(
                                             file = file,
-                                            isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                                            isVideo = isVideo,
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }
@@ -848,6 +865,8 @@ private fun TimelineAlbumProgressView(
     onEventClick: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val eventById = remember(events) { events.associateBy { it.id } }
     val eventNameById = remember(events, defaultEventName) {
         events.associate { it.id to it.name } + ("ev_default" to defaultEventName)
     }
@@ -928,10 +947,11 @@ private fun TimelineAlbumProgressView(
         realMilestones
     }
     val totalPhotos = remember(milestones) { milestones.sumOf { it.photos.size } }
-    val flattenedViewerItems = remember(milestones, txById) {
+    val flattenedViewerItems = remember(milestones, txById, eventById) {
         milestones.flatMap { ms ->
             ms.photos.map { photo ->
                 val tx = photo.transactionId?.let { txById[it] }
+                val ev = eventById[photo.eventId]
                 val amtText = tx?.let {
                     val sign = when (it.kind) {
                         TransactionKind.INCOME -> "+"
@@ -947,6 +967,12 @@ private fun TimelineAlbumProgressView(
                     title = if (tx != null) tx.note.trim() else photo.eventName,
                     dateLabel = ms.dateTitle,
                     amountLabel = amtText,
+                    glyph = tx?.glyph ?: ev?.glyph ?: GlyphKind.DAILY_JOURNAL,
+                    tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
+                    stickerKind = tx?.stickerKind ?: "GLYPH",
+                    stickerValue = tx?.stickerValue.orEmpty(),
+                    transactionId = tx?.id,
+                    standaloneEventId = if (tx == null && photo.localFile != null) photo.eventId else null,
                     sampleArtKey = photo.sampleArtKey,
                 )
             }
@@ -1162,12 +1188,16 @@ private fun TimelineAlbumProgressView(
         }
     }
 
-    // 相册级全屏查看器：支持左右滑遍整条时间线、双指缩放、双击放大与视频播放
+    // 相册级全屏查看器：支持左右滑遍整条时间线、直接删除事件照 / 引导去账单删除备注照
     viewerStartIndex?.let { startIdx ->
         CentloreMediaViewerDialog(
             items = flattenedViewerItems,
             initialIndex = startIdx,
             onDismiss = { viewerStartIndex = null },
+            onDeleteStandalonePhoto = { evId, photoId ->
+                LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+            },
+            onNavigateToTransaction = onTransactionClick,
             sampleArtContent = { artKey, caption, mod ->
                 SampleTimelinePhotoArt(
                     artKey = artKey,

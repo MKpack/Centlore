@@ -39,11 +39,15 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,6 +81,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -90,27 +96,47 @@ data class MediaViewerItem(
     val subtitle: String = "",
     val dateLabel: String = "",
     val amountLabel: String = "",
+    val glyph: GlyphKind? = null,
+    val tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+    val stickerKind: String = "GLYPH",
+    val stickerValue: String = "",
+    val transactionId: String? = null,
+    val standaloneEventId: String? = null,
+    val relativePath: String? = null,
     val sampleArtKey: String? = null,
 )
 
-// 重新设计的相册级高清全屏查看器：
-// - 高清无损感原图解码（2400px ARGB_8888 + Exif 自动纠偏 + FilterQuality.High），彻底告别模糊
-// - 高对比深色磨砂顶/底操作层，在纯白小票与夜景照片上图标与文字均清晰可辨
-// - 支持「清屏模式」：轻点图片或点右上「清屏」一键隐藏全部 UI 浮层，再次轻点平滑恢复
-// - 支持左右滑看整组相册、双击 2.5x 缩放、双指自由捏合缩放与平移
+// M3 Expressive 高清全屏相册查看器：
+// - 强绑定当前主题色（primaryContainer / primary）与对应分类/事件八瓣花盘图标
+// - 支持直接删除事件无消费照片；账单备注照片仅允许在账单详情中删除，其他入口引导前往该账单
+// - 轻点画面一键清屏，双指捏合 / 双击自由缩放
 @Composable
 fun CentloreMediaViewerDialog(
     items: List<MediaViewerItem>,
     initialIndex: Int = 0,
     onDismiss: () -> Unit,
+    onDeleteStandalonePhoto: ((eventId: String, photoId: String) -> Unit)? = null,
+    onDeleteBillAttachment: ((attachmentId: String, relativePath: String?) -> Unit)? = null,
+    onNavigateToTransaction: ((txId: String) -> Unit)? = null,
     sampleArtContent: (@Composable (artKey: String, caption: String, modifier: Modifier) -> Unit)? = null,
 ) {
-    if (items.isEmpty()) return
+    if (items.isEmpty()) {
+        onDismiss()
+        return
+    }
     val cs = MaterialTheme.colorScheme
     val safeInitial = initialIndex.coerceIn(0, items.lastIndex)
     val pagerState = rememberPagerState(initialPage = safeInitial, pageCount = { items.size })
     var isCurrentZoomed by remember { mutableStateOf(false) }
     var isCleanScreen by remember { mutableStateOf(false) }
+    var pendingDirectDeleteItem by remember { mutableStateOf<MediaViewerItem?>(null) }
+    var pendingBillRedirectTxId by remember { mutableStateOf<String?>(null) }
+
+    val currentItem = items.getOrNull(pagerState.currentPage.coerceIn(0, items.lastIndex))
+    val canDirectDeleteStandalone = currentItem?.standaloneEventId != null && onDeleteStandalonePhoto != null
+    val canDirectDeleteBill = currentItem?.transactionId != null && onDeleteBillAttachment != null
+    val canRedirectToBill = currentItem?.transactionId != null && onDeleteBillAttachment == null && onNavigateToTransaction != null
+    val showDeleteAction = canDirectDeleteStandalone || canDirectDeleteBill || canRedirectToBill
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -151,7 +177,7 @@ fun CentloreMediaViewerDialog(
                 }
             }
 
-            // 顶部极简 Material 3 返回栏（无黑边，轻点画面清屏）
+            // 顶部 M3 Expressive 主题色操作栏（返回 + 主题色页码 + 删除/账单管理）
             AnimatedVisibility(
                 visible = !isCleanScreen,
                 enter = fadeIn(tween(180)),
@@ -170,26 +196,26 @@ fun CentloreMediaViewerDialog(
                         onClick = onDismiss,
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = cs.surfaceContainerHigh,
-                            contentColor = cs.onSurface,
+                            containerColor = cs.primaryContainer,
+                            contentColor = cs.onPrimaryContainer,
                         ),
                         modifier = Modifier.size(44.dp),
                     ) {
-                        ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
+                        ChevronLeftIcon(tint = cs.onPrimaryContainer, size = 20.dp)
                     }
 
                     if (items.size > 1) {
                         Surface(
                             shape = CircleShape,
-                            color = cs.surfaceContainerHigh,
+                            color = cs.primary,
                             tonalElevation = 2.dp,
                         ) {
                             Text(
-                                text = "${pagerState.currentPage + 1} / ${items.size}",
+                                text = "${(pagerState.currentPage + 1).coerceAtMost(items.size)} / ${items.size}",
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                                 style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.onSurface,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = cs.onPrimary,
                                     fontFeatureSettings = TABULAR_NUMS,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
@@ -199,87 +225,218 @@ fun CentloreMediaViewerDialog(
                         Spacer(Modifier.size(44.dp))
                     }
 
-                    Spacer(Modifier.size(44.dp))
+                    if (showDeleteAction && currentItem != null) {
+                        val isDirect = canDirectDeleteStandalone || canDirectDeleteBill
+                        FilledTonalIconButton(
+                            onClick = {
+                                if (isDirect) {
+                                    pendingDirectDeleteItem = currentItem
+                                } else {
+                                    pendingBillRedirectTxId = currentItem.transactionId
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = if (isDirect) cs.errorContainer else cs.primaryContainer,
+                                contentColor = if (isDirect) cs.error else cs.onPrimaryContainer,
+                            ),
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            TrashCanIcon(
+                                tint = if (isDirect) cs.error else cs.onPrimaryContainer,
+                                size = 18.dp,
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.size(44.dp))
+                    }
                 }
             }
 
-            // 底部极简 Material 3 信息条（无黑边：账单图仅展示备注/日期/金钱；事件纯照片仅展示事件名/日期）
-            val currentItem = items.getOrNull(pagerState.currentPage)
+            // 底部高表现力 M3E 主题色信息卡（绑定当前主题主容器色 + 分类/事件八瓣花盘图标 + 备注/日期/金钱）
             val resolvedPrimary = currentItem?.title.orEmpty().trim()
             val resolvedDate = currentItem?.dateLabel?.ifBlank { currentItem.subtitle }.orEmpty().trim()
             val resolvedAmount = currentItem?.amountLabel.orEmpty().trim()
             val hasInfo = resolvedPrimary.isNotBlank() || resolvedDate.isNotBlank() || resolvedAmount.isNotBlank()
             AnimatedVisibility(
-                visible = !isCleanScreen && hasInfo,
+                visible = !isCleanScreen && hasInfo && currentItem != null,
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(180)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                ) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        color = cs.surfaceContainerHigh,
-                        tonalElevation = 3.dp,
+                if (currentItem != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(28.dp),
+                            color = cs.primaryContainer,
+                            tonalElevation = 4.dp,
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                if (resolvedPrimary.isNotBlank()) {
-                                    Text(
-                                        text = resolvedPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.onSurface,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
+                                if (currentItem.glyph != null) {
+                                    CategoryStickerBadge(
+                                        glyph = currentItem.glyph,
+                                        tone = if (currentItem.stickerKind == "GLYPH") {
+                                            FlowerSemanticTone.WHITE_TRANSLUCENT
+                                        } else {
+                                            currentItem.tone
+                                        },
+                                        stickerKind = currentItem.stickerKind,
+                                        stickerValue = currentItem.stickerValue,
+                                        size = 44.dp,
+                                        iconSize = 20.dp,
                                     )
                                 }
-                                if (resolvedDate.isNotBlank()) {
-                                    Text(
-                                        text = resolvedDate,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = cs.onSurfaceVariant,
-                                            fontFeatureSettings = TABULAR_NUMS,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    if (resolvedPrimary.isNotBlank()) {
+                                        Text(
+                                            text = resolvedPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = cs.onPrimaryContainer,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                    if (resolvedDate.isNotBlank()) {
+                                        Text(
+                                            text = resolvedDate,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = cs.primary,
+                                                fontFeatureSettings = TABULAR_NUMS,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
                                 }
-                            }
-                            if (resolvedAmount.isNotBlank()) {
-                                Text(
-                                    text = resolvedAmount,
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold,
+                                if (resolvedAmount.isNotBlank()) {
+                                    Surface(
+                                        shape = CircleShape,
                                         color = cs.primary,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
+                                    ) {
+                                        Text(
+                                            text = resolvedAmount,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontWeight = FontWeight.Black,
+                                                color = cs.onPrimary,
+                                                fontFeatureSettings = TABULAR_NUMS,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    // 直接删除确认框（事件直接添加的无消费照片，或当前已在账单详情页内的账单附图）
+    pendingDirectDeleteItem?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDirectDeleteItem = null },
+            containerColor = cs.surface,
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.media_delete_confirm_title),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.media_delete_confirm_desc),
+                    style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurfaceVariant),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDirectDeleteItem = null
+                        val willBeEmpty = items.size <= 1
+                        if (target.standaloneEventId != null && onDeleteStandalonePhoto != null) {
+                            onDeleteStandalonePhoto(target.standaloneEventId, target.id)
+                        } else if (onDeleteBillAttachment != null) {
+                            onDeleteBillAttachment(target.id, target.relativePath)
+                        }
+                        if (willBeEmpty) onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = cs.error,
+                        contentColor = cs.onError,
+                    ),
+                    shape = CircleShape,
+                ) {
+                    Text(stringResource(R.string.common_delete), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDirectDeleteItem = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
+
+    // 账单备注照片在非账单页删除时：引导跳转至对应账单详情页删除
+    pendingBillRedirectTxId?.let { txId ->
+        AlertDialog(
+            onDismissRequest = { pendingBillRedirectTxId = null },
+            containerColor = cs.surface,
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.media_delete_bill_redirect_title),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.media_delete_bill_redirect_desc),
+                    style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurfaceVariant),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingBillRedirectTxId = null
+                        onDismiss()
+                        onNavigateToTransaction?.invoke(txId)
+                    },
+                    shape = CircleShape,
+                ) {
+                    Text(stringResource(R.string.media_delete_bill_redirect_cta), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBillRedirectTxId = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }
 

@@ -600,4 +600,11 @@
     <!-- Event Standalone Album -->
     <string name="event_album_header_count_format">共 %1$d 张照片</string>
     <string name="event_album_add_photo_btn">添加照片</string>
+
+    <!-- Media Delete & Redirect -->
+    <string name="media_delete_confirm_title">删除这张照片？</string>
+    <string name="media_delete_confirm_desc">删除后将从本地相册移除，无法撤销。</string>
+    <string name="media_delete_bill_redirect_title">需在对应账单中删除</string>
+    <string name="media_delete_bill_redirect_desc">该照片关联了一笔记账记录，请前往对应账单详情页进行删除管理。</string>
+    <string name="media_delete_bill_redirect_cta">前往账单</string>
 </resources>

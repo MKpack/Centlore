@@ -72,6 +72,8 @@ import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.home.components.HomeRecentEventsGrid
@@ -533,6 +535,7 @@ fun HomeScreen(
                     events = uiState.allEvents,
                     defaultEventName = uiState.defaultEventName,
                     onOpenAllPhotos = { onEventClick("ev_default", 0) },
+                    onTransactionClick = onTransactionClick,
                 )
                 }
             }
@@ -733,7 +736,7 @@ private fun HomeEventScopeContent(
             }
     }
     var homeMediaViewerIndex by remember { mutableStateOf<Int?>(null) }
-    val homeMediaViewerItems = remember(standaloneForEvent, existingEventMedia, txById, event.name) {
+    val homeMediaViewerItems = remember(standaloneForEvent, existingEventMedia, txById, event.name, event.glyph, event.id) {
         val standaloneItems = standaloneForEvent.map { sp ->
             MediaViewerItem(
                 id = sp.id,
@@ -742,6 +745,9 @@ private fun HomeEventScopeContent(
                 title = event.name,
                 dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
                 amountLabel = "",
+                glyph = event.glyph,
+                tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                standaloneEventId = event.id,
             )
         }
         val billItems = existingEventMedia.map { (att, file) ->
@@ -761,6 +767,12 @@ private fun HomeEventScopeContent(
                 title = tx?.note?.trim().orEmpty(),
                 dateLabel = tx?.dateGroupLabel.orEmpty(),
                 amountLabel = amt,
+                glyph = tx?.glyph,
+                tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
+                stickerKind = tx?.stickerKind ?: "GLYPH",
+                stickerValue = tx?.stickerValue.orEmpty(),
+                transactionId = tx?.id,
+                relativePath = att.relativePath,
             )
         }
         (standaloneItems + billItems).take(8)
@@ -817,6 +829,10 @@ private fun HomeEventScopeContent(
                 items = homeMediaViewerItems,
                 initialIndex = startIdx,
                 onDismiss = { homeMediaViewerIndex = null },
+                onDeleteStandalonePhoto = { evId, photoId ->
+                    LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+                },
+                onNavigateToTransaction = onTransactionClick,
             )
         }
     }
@@ -914,10 +930,12 @@ private fun HomeRecentAlbumSection(
     events: List<LifeEvent>,
     defaultEventName: String,
     onOpenAllPhotos: () -> Unit,
+    onTransactionClick: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val txById = remember(transactions) { transactions.associateBy { it.id } }
+    val eventById = remember(events) { events.associateBy { it.id } }
     val eventNameById = remember(events, defaultEventName) {
         events.associate { it.id to it.name } + ("ev_default" to defaultEventName)
     }
@@ -943,8 +961,9 @@ private fun HomeRecentAlbumSection(
             }
     }
 
-    val viewerItems = remember(allStandalone, recentBillMedia, txById, eventNameById, defaultEventName) {
+    val viewerItems = remember(allStandalone, recentBillMedia, txById, eventById, eventNameById, defaultEventName) {
         val standaloneItems = allStandalone.map { sp ->
+            val ev = eventById[sp.eventId]
             MediaViewerItem(
                 id = sp.id,
                 file = sp.file,
@@ -952,6 +971,9 @@ private fun HomeRecentAlbumSection(
                 title = eventNameById[sp.eventId] ?: defaultEventName,
                 dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
                 amountLabel = "",
+                glyph = ev?.glyph ?: GlyphKind.DAILY_JOURNAL,
+                tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                standaloneEventId = sp.eventId,
             )
         }
         val billItems = recentBillMedia.map { (att, file) ->
@@ -971,6 +993,12 @@ private fun HomeRecentAlbumSection(
                 title = tx?.note?.trim().orEmpty(),
                 dateLabel = tx?.dateGroupLabel.orEmpty(),
                 amountLabel = amt,
+                glyph = tx?.glyph,
+                tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
+                stickerKind = tx?.stickerKind ?: "GLYPH",
+                stickerValue = tx?.stickerValue.orEmpty(),
+                transactionId = tx?.id,
+                relativePath = att.relativePath,
             )
         }
         (standaloneItems + billItems).take(12)
@@ -1051,6 +1079,10 @@ private fun HomeRecentAlbumSection(
                 items = viewerItems,
                 initialIndex = startIdx,
                 onDismiss = { viewerIndex = null },
+                onDeleteStandalonePhoto = { evId, photoId ->
+                    LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+                },
+                onNavigateToTransaction = onTransactionClick,
             )
         }
     }

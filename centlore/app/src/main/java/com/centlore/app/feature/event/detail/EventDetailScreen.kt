@@ -149,8 +149,8 @@ fun EventDetailScreen(
     }
     val txById = remember(uiState.transactions) { uiState.transactions.associateBy { it.id } }
 
-    // 合并预览序列：独立生活照严格置于账单备注照片之前
-    val viewerItems = remember(standalonePhotos, existingBillMedia, txById, uiState.title) {
+    // 合并预览序列：独立生活照严格置于账单备注照片之前，并强绑定事件/分类图标与删除路由
+    val viewerItems = remember(standalonePhotos, existingBillMedia, txById, uiState.title, uiState.glyph, uiState.eventId) {
         val standaloneItems = standalonePhotos.map { sp ->
             MediaViewerItem(
                 id = sp.id,
@@ -159,6 +159,9 @@ fun EventDetailScreen(
                 title = uiState.title,
                 dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
                 amountLabel = "",
+                glyph = uiState.glyph,
+                tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                standaloneEventId = uiState.eventId,
             )
         }
         val billItems = existingBillMedia.map { (att, file) ->
@@ -178,6 +181,12 @@ fun EventDetailScreen(
                 title = tx?.note?.trim().orEmpty(),
                 dateLabel = tx?.dateGroupLabel.orEmpty(),
                 amountLabel = amtText,
+                glyph = tx?.glyph,
+                tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
+                stickerKind = tx?.stickerKind ?: "GLYPH",
+                stickerValue = tx?.stickerValue.orEmpty(),
+                transactionId = tx?.id,
+                relativePath = att.relativePath,
             )
         }
         standaloneItems + billItems
@@ -466,42 +475,7 @@ fun EventDetailScreen(
                         }
                     }
                 } else {
-                    // 账目视图：若有真实照片先展示最多 3 张真实缩略图预览（事件独立生活照优先置前），无则直接展示事件账目
-                    if (viewerItems.isNotEmpty()) {
-                        val preview = viewerItems.take(3)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            preview.forEachIndexed { idx, item ->
-                                val file = item.file
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(84.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = { viewerStartIndex = idx },
-                                        ),
-                                ) {
-                                    if (file != null) {
-                                        LocalMediaThumbnail(
-                                            file = file,
-                                            isVideo = item.isVideo,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    }
-                                }
-                            }
-                            repeat(3 - preview.size) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                    }
-
+                    // 账目视图：专注展示事件账目明细，不再重复展示照片（照片集中于「相册」栏）
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -589,6 +563,10 @@ fun EventDetailScreen(
                     items = viewerItems,
                     initialIndex = startIdx,
                     onDismiss = { viewerStartIndex = null },
+                    onDeleteStandalonePhoto = { evId, photoId ->
+                        LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+                    },
+                    onNavigateToTransaction = onTransactionClick,
                 )
             }
         }
