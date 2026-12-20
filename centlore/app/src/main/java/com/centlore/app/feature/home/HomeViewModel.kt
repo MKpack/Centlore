@@ -58,17 +58,17 @@ class HomeViewModel(
     private val selectedScopeEventId = MutableStateFlow<String?>(null)
     private val isAmountMasked = MutableStateFlow(false)
 
-    val uiState: StateFlow<HomeUiState> = combine(
-        repository.snapshot,
-        repository.categories,
-        selectedScopeEventId,
-        isAmountMasked,
-    ) { snap, cats, scopeEventId, masked ->
+    private fun buildHomeState(
+        snap: com.centlore.app.core.data.LedgerSnapshot,
+        cats: List<CategoryRecord>,
+        scopeEventId: String?,
+        masked: Boolean,
+    ): HomeUiState {
         val events = snap.resolvedEvents
         val normalizedScopeId = scopeEventId?.takeIf { it != "ev_default" }
         val activeEv = normalizedScopeId?.let { id -> events.firstOrNull { it.id == id } }
         val defaultEv = events.firstOrNull { it.isDefault }
-        HomeUiState(
+        return HomeUiState(
             selectedScopeEventId = normalizedScopeId,
             defaultEventName = snap.defaultEventName.trim().ifEmpty { "我的日常" },
             activeEvent = activeEv,
@@ -100,10 +100,24 @@ class HomeViewModel(
             categories = cats,
             accounts = snap.accounts,
         )
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        repository.snapshot,
+        repository.categories,
+        selectedScopeEventId,
+        isAmountMasked,
+    ) { snap, cats, scopeEventId, masked ->
+        buildHomeState(snap, cats, scopeEventId, masked)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = HomeUiState(),
+        initialValue = buildHomeState(
+            snap = repository.snapshot.value,
+            cats = repository.categories.value,
+            scopeEventId = null,
+            masked = false,
+        ),
     )
 
     fun selectScopeEvent(eventId: String?) {

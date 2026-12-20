@@ -3,7 +3,9 @@ package com.centlore.app.feature.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +40,10 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,6 +78,7 @@ import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.LifeEvent
+import com.centlore.app.feature.home.components.HomeGuideSheet
 import com.centlore.app.feature.home.components.HomeRecentEventsGrid
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
@@ -90,6 +97,7 @@ fun HomeRoute(
     onAddTransactionClick: (String?) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    onOpenGuideClick: () -> Unit = {},
     onAvatarClick: () -> Unit,
     initialEventScopeId: String? = null,
     initialShowQuickMenu: Boolean = false,
@@ -101,6 +109,7 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsState()
     var showEventSelector by remember { mutableStateOf(false) }
     var showQuickMenu by remember { mutableStateOf(initialShowQuickMenu) }
+    var showGuideSheet by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(initialEventScopeId) {
         if (initialEventScopeId != null) {
@@ -129,8 +138,13 @@ fun HomeRoute(
         },
         onEventClick = onEventClick,
         onTransactionClick = onTransactionClick,
+        onOpenGuideClick = { showGuideSheet = true },
         onAvatarClick = onAvatarClick,
     )
+
+    if (showGuideSheet) {
+        HomeGuideSheet(onDismiss = { showGuideSheet = false })
+    }
 
     if (showEventSelector) {
         SelectEventBottomSheet(
@@ -165,6 +179,7 @@ fun HomeScreen(
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    onOpenGuideClick: () -> Unit = {},
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBottomBar: Boolean = true,
@@ -274,15 +289,21 @@ fun HomeScreen(
                         }
                     }
 
-                    if (showTopAvatar) {
-                        CentloreUserAvatar(
-                            avatarUri = uiState.avatarUri,
-                            size = 40.dp,
-                            frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
-                            onClick = onAvatarClick,
-                        )
-                    } else {
-                        Spacer(Modifier.size(40.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HomeGuideIconButton(onClick = onOpenGuideClick)
+                        if (showTopAvatar) {
+                            CentloreUserAvatar(
+                                avatarUri = uiState.avatarUri,
+                                size = 40.dp,
+                                frameKind = AvatarFrameKind.CIRCLE_TOP_BAR,
+                                onClick = onAvatarClick,
+                            )
+                        } else {
+                            Spacer(Modifier.size(40.dp))
+                        }
                     }
                 }
 
@@ -941,6 +962,55 @@ private fun HomeStubPill(
                     fontFeatureSettings = TABULAR_NUMS,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeGuideIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(cs.surfaceContainerLow)
+            .border(1.dp, cs.outlineVariant.copy(alpha = 0.4f), CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        // 极简翻开手账书页图标（呼应 Centlore = Cent × lore 与使用指南）
+        Canvas(modifier = Modifier.size(17.dp)) {
+            val u = size.width / 24f
+            val stroke = Stroke(width = 2.0f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val leftPage = Path().apply {
+                moveTo(12f * u, 6.2f * u)
+                cubicTo(10.2f * u, 4.9f * u, 6.6f * u, 4.6f * u, 3.5f * u, 5.4f * u)
+                lineTo(3.5f * u, 18.2f * u)
+                cubicTo(6.6f * u, 17.4f * u, 10.2f * u, 17.8f * u, 12f * u, 19.2f * u)
+            }
+            val rightPage = Path().apply {
+                moveTo(12f * u, 6.2f * u)
+                cubicTo(13.8f * u, 4.9f * u, 17.4f * u, 4.6f * u, 20.5f * u, 5.4f * u)
+                lineTo(20.5f * u, 18.2f * u)
+                cubicTo(17.4f * u, 17.4f * u, 13.8f * u, 17.8f * u, 12f * u, 19.2f * u)
+            }
+            drawPath(leftPage, color = cs.onSurfaceVariant, style = stroke)
+            drawPath(rightPage, color = cs.onSurfaceVariant, style = stroke)
+            drawLine(
+                color = cs.primary,
+                start = androidx.compose.ui.geometry.Offset(12f * u, 6.2f * u),
+                end = androidx.compose.ui.geometry.Offset(12f * u, 19.2f * u),
+                strokeWidth = 2.0f * u,
+                cap = StrokeCap.Round,
             )
         }
     }

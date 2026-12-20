@@ -32,21 +32,26 @@ class MemoriesViewModel(
 
     private val mode = MutableStateFlow(MemoriesMode.BY_EVENT)
 
+    private fun buildMemoriesState(
+        snap: com.centlore.app.core.data.LedgerSnapshot,
+        currentMode: MemoriesMode,
+    ) = MemoriesUiState(
+        avatarUri = snap.userProfile.avatarUri,
+        mode = currentMode,
+        defaultEventName = snap.defaultEventName.trim().ifEmpty { "我的日常" },
+        events = snap.resolvedEvents,
+        transactions = snap.transactions,
+    )
+
     val uiState: StateFlow<MemoriesUiState> = combine(
         repository.snapshot,
         mode,
     ) { snap, currentMode ->
-        MemoriesUiState(
-            avatarUri = snap.userProfile.avatarUri,
-            mode = currentMode,
-            defaultEventName = snap.defaultEventName.trim().ifEmpty { "我的日常" },
-            events = snap.resolvedEvents,
-            transactions = snap.transactions,
-        )
+        buildMemoriesState(snap, currentMode)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = MemoriesUiState(),
+        initialValue = buildMemoriesState(repository.snapshot.value, MemoriesMode.BY_EVENT),
     )
 
     fun setMode(next: MemoriesMode) {

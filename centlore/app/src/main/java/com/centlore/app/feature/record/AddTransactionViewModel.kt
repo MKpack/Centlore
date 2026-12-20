@@ -406,7 +406,7 @@ class AddTransactionViewModel(
     fun onSubmit(
         context: Context,
         onValidationFailed: () -> Unit,
-        onSavedAndClose: () -> Unit,
+        onSaved: (savedTxId: String, isShopping: Boolean, amountCents: Long, categoryLabel: String) -> Unit,
     ) {
         if (isSaving.value) return
         val state = uiState.value
@@ -434,6 +434,7 @@ class AddTransactionViewModel(
         val mediaSnapshot = state.pickedMedia.map { it.uri to it.isVideo }
         val chosenCat = state.effectiveCategory
         val remarkSnapshot = noteInput.trim()
+        val isShopping = state.isShoppingCategory
 
         viewModelScope.launch {
             val savedAttachments = if (mediaSnapshot.isNotEmpty()) {
@@ -459,7 +460,7 @@ class AddTransactionViewModel(
                 else -> chosenCat?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER
             }
 
-            repository.addTransaction(
+            val savedTxId = repository.addTransaction(
                 kind = state.kind,
                 amountCents = cents,
                 categoryName = catName,
@@ -473,13 +474,13 @@ class AddTransactionViewModel(
                 accountId = fromAcc?.id,
                 toAccountId = if (state.kind == TransactionKind.TRANSFER) toAcc?.id else null,
                 toAccountName = if (state.kind == TransactionKind.TRANSFER) toAcc?.profileName else null,
-                items = if (state.isShoppingCategory) state.shoppingItems else emptyList(),
+                items = emptyList(),
                 attachments = savedAttachments,
                 stickerKind = if (state.kind == TransactionKind.TRANSFER) "GLYPH" else chosenCat?.stickerKind ?: "GLYPH",
                 stickerValue = if (state.kind == TransactionKind.TRANSFER) "" else chosenCat?.stickerValue.orEmpty(),
             )
             isSaving.value = false
-            onSavedAndClose()
+            onSaved(savedTxId, isShopping, cents, catName)
         }
     }
 

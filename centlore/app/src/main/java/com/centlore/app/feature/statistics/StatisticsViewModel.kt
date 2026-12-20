@@ -94,13 +94,13 @@ class StatisticsViewModel(
     private val dimensionTab = MutableStateFlow(StatsDimensionTab.BY_CATEGORY)
     private val activeYearMonth = MutableStateFlow(YearMonth.now())
 
-    val uiState: StateFlow<StatisticsUiState> = combine(
-        repository.snapshot,
-        periodTab,
-        kindTab,
-        dimensionTab,
-        activeYearMonth,
-    ) { snap, period, kind, dim, ym ->
+    private fun buildStatsState(
+        snap: com.centlore.app.core.data.LedgerSnapshot,
+        period: StatsPeriodTab,
+        kind: StatsKindTab,
+        dim: StatsDimensionTab,
+        ym: YearMonth,
+    ): StatisticsUiState {
         val targetTxKind = if (kind == StatsKindTab.EXPENSE) {
             TransactionKind.EXPENSE
         } else {
@@ -226,7 +226,7 @@ class StatisticsViewModel(
             effectiveYm.year < currentYm.year
         }
 
-        StatisticsUiState(
+        return StatisticsUiState(
             avatarUri = snap.userProfile.avatarUri,
             period = period,
             kind = kind,
@@ -242,10 +242,26 @@ class StatisticsViewModel(
             trendBars = bars,
             slices = slices,
         )
+    }
+
+    val uiState: StateFlow<StatisticsUiState> = combine(
+        repository.snapshot,
+        periodTab,
+        kindTab,
+        dimensionTab,
+        activeYearMonth,
+    ) { snap, period, kind, dim, ym ->
+        buildStatsState(snap, period, kind, dim, ym)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = StatisticsUiState(),
+        initialValue = buildStatsState(
+            snap = repository.snapshot.value,
+            period = StatsPeriodTab.MONTH,
+            kind = StatsKindTab.EXPENSE,
+            dim = StatsDimensionTab.BY_CATEGORY,
+            ym = YearMonth.now(),
+        ),
     )
 
     private data class StatSplitUnit(

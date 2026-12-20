@@ -78,13 +78,13 @@ class LedgerViewModel(
     var searchQueryInput by mutableStateOf("")
         private set
 
-    val uiState: StateFlow<LedgerUiState> = combine(
-        repository.snapshot,
-        filter,
-        activeYearMonth,
-        selectedDay,
-        searchQuery,
-    ) { snap, currentFilter, rawYm, pickedDay, query ->
+    private fun buildLedgerState(
+        snap: com.centlore.app.core.data.LedgerSnapshot,
+        currentFilter: LedgerFilter,
+        rawYm: YearMonth,
+        pickedDay: Int?,
+        query: String,
+    ): LedgerUiState {
         val currentYm = YearMonth.now()
         val parsedList = snap.transactions.map { tx ->
             val date = resolveTransactionLocalDate(tx)
@@ -154,7 +154,7 @@ class LedgerViewModel(
         val summaryExpense = scopedForSummary.filter { it.kind == TransactionKind.EXPENSE }.sumOf { it.amountCents }
         val summaryIncome = scopedForSummary.filter { it.kind == TransactionKind.INCOME }.sumOf { it.amountCents }
 
-        LedgerUiState(
+        return LedgerUiState(
             avatarUri = snap.userProfile.avatarUri,
             activeYear = effectiveYm.year,
             activeMonth = effectiveYm.monthValue,
@@ -169,10 +169,26 @@ class LedgerViewModel(
             dailyActivityByMonth = activityByMonth,
             dayGroups = dayGroups,
         )
+    }
+
+    val uiState: StateFlow<LedgerUiState> = combine(
+        repository.snapshot,
+        filter,
+        activeYearMonth,
+        selectedDay,
+        searchQuery,
+    ) { snap, currentFilter, rawYm, pickedDay, query ->
+        buildLedgerState(snap, currentFilter, rawYm, pickedDay, query)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = LedgerUiState(),
+        initialValue = buildLedgerState(
+            snap = repository.snapshot.value,
+            currentFilter = LedgerFilter.ALL,
+            rawYm = YearMonth.now(),
+            pickedDay = null,
+            query = "",
+        ),
     )
 
     fun onSelectFilter(index: Int) {

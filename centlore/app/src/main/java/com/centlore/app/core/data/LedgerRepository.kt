@@ -153,6 +153,18 @@ object LedgerRepository {
     private val _startupReady = MutableStateFlow(false)
     val startupReady: StateFlow<Boolean> = _startupReady.asStateFlow()
 
+    @Volatile
+    private var dataStoreHydrated = false
+
+    @Volatile
+    private var roomSnapshotHydrated = false
+
+    private fun refreshStartupReady() {
+        if (dataStoreHydrated && roomSnapshotHydrated && !_startupReady.value) {
+            _startupReady.value = true
+        }
+    }
+
     fun setCurrencyCode(code: String) {
         _currencyCode.value = code
         container?.let { c ->
@@ -232,11 +244,7 @@ object LedgerRepository {
         if (container != null) return
         container = dataContainer
 
-        ioScope.launch {
-            dataContainer.ledgerRepository.seedInitialDataIfEmpty()
-        }
-
-        // 实时订阅 DataStore 主题配置与首次启动完成状态（统一等待首帧就绪，避免闪屏或错跳）
+        // 实时订阅 DataStore 主题配置与首次启动完成状态
         ioScope.launch {
             combine(
                 dataContainer.userPreferencesRepository.observeThemeConfig(),
@@ -254,21 +262,25 @@ object LedgerRepository {
                 _currencyCode.value = profile.currencyCode
                 _hideAssetsByDefault.value = profile.hideAssetsByDefault
                 _onboardingCompleted.value = profile.onboardingCompleted
-                _startupReady.value = true
+                dataStoreHydrated = true
+                refreshStartupReady()
             }
         }
 
-        // 实时订阅表 3 分类列表（预置 + 自定义）
+        // 先完成数据库预置/迁移校验，再开始订阅 Room 快照，确保冷启动首帧即含完整真实数据、绝不闪现空态
         ioScope.launch {
-            dataContainer.ledgerRepository.observeCategories(includeArchived = false).collect { list ->
-                if (list.isNotEmpty()) {
-                    _categories.value = list
+            dataContainer.ledgerRepository.seedInitialDataIfEmpty()
+
+            // 实时订阅表 3 分类列表（预置 + 自定义）
+            launch {
+                dataContainer.ledgerRepository.observeCategories(includeArchived = false).collect { list ->
+                    if (list.isNotEmpty()) {
+                        _categories.value = list
+                    }
                 }
             }
-        }
 
-        // 实时合并 Room 账户/事件/流水/商品明细 + DataStore 用户资料（唯一数据源）
-        ioScope.launch {
+            // 实时合并 Room 账户/事件/流水/商品明细 + DataStore 用户资料（唯一数据源）
             val coreRoomFlow = combine(
                 dataContainer.ledgerRepository.observeAccounts(),
                 dataContainer.ledgerRepository.observeEvents(),
@@ -286,6 +298,10 @@ object LedgerRepository {
                 mapToUiSnapshot(room.accounts, room.events, room.transactions, room.allItems, allCats, profile, drafts)
             }.collect { uiSnapshot ->
                 _snapshot.value = uiSnapshot
+                if (!roomSnapshotHydrated) {
+                    roomSnapshotHydrated = true
+                    refreshStartupReady()
+                }
             }
         }
     }
@@ -708,8 +724,8 @@ object LedgerRepository {
         attachments: List<TransactionAttachmentRecord> = emptyList(),
         stickerKind: String = "GLYPH",
         stickerValue: String = "",
-    ) {
-        if (amountCents <= 0L) return
+    ): String {
+        if (amountCents <= 0L) return ""
         val accounts = _snapshot.value.accounts
         val matchedFrom = accountId?.let { id -> accounts.firstOrNull { it.id == id } }
             ?: accounts.firstOrNull { it.profileName == accountName || it.onboardingName == accountName }
@@ -815,6 +831,7 @@ object LedgerRepository {
                 }
             }
         }
+        return txId
     }
 
     private data class RoomCoreBundle(
