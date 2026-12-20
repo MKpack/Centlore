@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -27,12 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -45,178 +40,103 @@ import com.centlore.app.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// 统一品牌徽标（与桌面 App 图标 1:1 呼应：松石青叠卡 + 暖瓷白票根 + 琥珀晨光币 + 极简手账横杠）
+// 极简统一品牌徽标（与桌面 App 图标 1:1 呼应：哑光纸白底 + 墨青手账体 + 书签切口 + 暖沙圆点）
 @Composable
 fun CentloreBrandEmblem(
     size: Dp = 84.dp,
     cornerRadius: Dp = 24.dp,
-    sunProgress: Float = 1f,
+    accentProgress: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(cornerRadius))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF194E48),
-                        Color(0xFF113834),
-                        Color(0xFF0A2220),
-                    ),
-                ),
-            ),
+            .background(Color(0xFFF3F1EC)),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val u = this.size.width / 108f
+            val p = accentProgress.coerceIn(0f, 1f)
 
-            // 后层薄荷玉副卡
+            // 居中极简哑光墨青手账体
             drawRoundRect(
-                color = Color(0xFF4DB5A2),
-                topLeft = Offset(26f * u, 21f * u),
-                size = Size(58f * u, 58f * u),
-                cornerRadius = CornerRadius(12f * u, 12f * u),
+                color = Color(0xFF243532),
+                topLeft = Offset(24f * u, 24f * u),
+                size = Size(60f * u, 60f * u),
+                cornerRadius = CornerRadius(14f * u, 14f * u),
             )
 
-            // 前层暖瓷白物理票根主卡
-            val ticketLeft = 22f * u
-            val ticketTop = 26f * u
-            val ticketRight = 82f * u
-            val ticketBottom = 86f * u
-            val r = 12f * u
-            val notchY = 56f * u
-            val notchR = 5f * u
-
-            val ticketPath = Path().apply {
-                moveTo(ticketLeft + r, ticketTop)
-                lineTo(ticketRight - r, ticketTop)
-                arcTo(Rect(ticketRight - 2 * r, ticketTop, ticketRight, ticketTop + 2 * r), -90f, 90f, false)
-                lineTo(ticketRight, notchY - notchR)
-                arcTo(Rect(ticketRight - notchR, notchY - notchR, ticketRight + notchR, notchY + notchR), -90f, -180f, false)
-                lineTo(ticketRight, ticketBottom - r)
-                arcTo(Rect(ticketRight - 2 * r, ticketBottom - 2 * r, ticketRight, ticketBottom), 0f, 90f, false)
-                lineTo(ticketLeft + r, ticketBottom)
-                arcTo(Rect(ticketLeft, ticketBottom - 2 * r, ticketLeft + 2 * r, ticketBottom), 90f, 90f, false)
-                lineTo(ticketLeft, notchY + notchR)
-                arcTo(Rect(ticketLeft - notchR, notchY - notchR, ticketLeft + notchR, notchY + notchR), 90f, -180f, false)
-                lineTo(ticketLeft, ticketTop + r)
-                arcTo(Rect(ticketLeft, ticketTop, ticketLeft + 2 * r, ticketTop + 2 * r), 180f, 90f, false)
+            // 右上角极简书签切口
+            val ribbonH = 22f * p
+            val ribbon = Path().apply {
+                moveTo(61f * u, 24f * u)
+                lineTo(71f * u, 24f * u)
+                lineTo(71f * u, (24f + ribbonH) * u)
+                lineTo(66f * u, (24f + ribbonH - 4.2f * p) * u)
+                lineTo(61f * u, (24f + ribbonH) * u)
                 close()
             }
-            drawPath(
-                path = ticketPath,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFFDF8), Color(0xFFF3ECE0)),
-                    start = Offset(ticketLeft, ticketTop),
-                    end = Offset(ticketRight, ticketBottom),
-                ),
-            )
+            drawPath(path = ribbon, color = Color(0xFFF3F1EC))
 
-            // 琥珀晨光币（随 sunProgress 轻盈浮现升起）
-            val p = sunProgress.coerceIn(0f, 1f)
-            val sunRadius = (9.5f * u) * (0.55f + 0.45f * p)
-            val sunCenterY = (43.5f + (1f - p) * 5f) * u
+            // 左下角低饱和暖沙圆点
             drawCircle(
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFF7C257), Color(0xFFE59324)),
-                    start = Offset(44f * u, sunCenterY - sunRadius),
-                    end = Offset(60f * u, sunCenterY + sunRadius),
-                ),
-                radius = sunRadius,
-                center = Offset(52f * u, sunCenterY),
+                color = Color(0xFFC6B497),
+                radius = 6.5f * u * (0.4f + 0.6f * p),
+                center = Offset(42.5f * u, 65.5f * u),
                 alpha = p,
-            )
-            drawCircle(
-                color = Color(0xFFFFF8E8),
-                radius = 2.2f * u * p,
-                center = Offset(49f * u, sunCenterY - 2.6f * u),
-                alpha = p * 0.9f,
-            )
-
-            // 虚线撕痕
-            var x = 32f * u
-            while (x < 71f * u) {
-                drawLine(
-                    color = Color(0xFFC8D6D2),
-                    start = Offset(x, notchY),
-                    end = Offset((x + 6f * u).coerceAtMost(72f * u), notchY),
-                    strokeWidth = 2.1f * u,
-                    cap = StrokeCap.Round,
-                )
-                x += 10.5f * u
-            }
-
-            // 两条手账记录横杠
-            drawLine(
-                color = Color(0xFF144943),
-                start = Offset(34f * u, 67f * u),
-                end = Offset((34f + 36f * p) * u, 67f * u),
-                strokeWidth = 4.4f * u,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = Color(0xFF2E7D72),
-                start = Offset(34f * u, 75.5f * u),
-                end = Offset((34f + 22f * p) * u, 75.5f * u),
-                strokeWidth = 4.0f * u,
-                cap = StrokeCap.Round,
             )
         }
     }
 }
 
-// 冷启动平滑开屏动画页：在本地 SQLCipher 与 DataStore 首帧就绪期间呈现丝滑品牌过渡，消除冷启动白屏感
+// 冷启动平滑开屏动画页（纯净无底标语）：在本地 SQLCipher 与 DataStore 首帧就绪期间呈现丝滑入场过渡
 @Composable
 fun CentloreSplashOverlay(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val cardScale = remember { Animatable(0.84f) }
+    val cardScale = remember { Animatable(0.88f) }
     val cardAlpha = remember { Animatable(0f) }
-    val sunProgress = remember { Animatable(0f) }
+    val accentProgress = remember { Animatable(0f) }
     val textAlpha = remember { Animatable(0f) }
-    val textOffsetY = remember { Animatable(14f) }
+    val textOffsetY = remember { Animatable(12f) }
 
     LaunchedEffect(Unit) {
         launch {
-            cardAlpha.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+            cardAlpha.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
         }
         launch {
             cardScale.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.72f,
+                    dampingRatio = 0.78f,
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             )
         }
         launch {
-            delay(80)
-            sunProgress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            delay(70)
+            accentProgress.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
         }
         launch {
-            delay(130)
-            launch { textAlpha.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
-            launch { textOffsetY.animateTo(0f, tween(340, easing = FastOutSlowInEasing)) }
+            delay(110)
+            launch { textAlpha.animateTo(1f, tween(300, easing = FastOutSlowInEasing)) }
+            launch { textOffsetY.animateTo(0f, tween(320, easing = FastOutSlowInEasing)) }
         }
     }
 
     CentloreCanvas(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 CentloreBrandEmblem(
-                    size = 92.dp,
-                    cornerRadius = 26.dp,
-                    sunProgress = sunProgress.value,
+                    size = 86.dp,
+                    cornerRadius = 24.dp,
+                    accentProgress = accentProgress.value,
                     modifier = Modifier.graphicsLayer {
                         scaleX = cardScale.value
                         scaleY = cardScale.value
@@ -224,7 +144,7 @@ fun CentloreSplashOverlay(
                     },
                 )
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
 
                 Text(
                     text = stringResource(R.string.app_name),
@@ -233,31 +153,14 @@ fun CentloreSplashOverlay(
                         translationY = textOffsetY.value
                     },
                     style = TextStyle(
-                        fontSize = 26.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.6).sp,
+                        letterSpacing = (-0.5).sp,
                         color = cs.onSurface,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
             }
-
-            Text(
-                text = stringResource(R.string.splash_tagline),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 36.dp)
-                    .graphicsLayer {
-                        alpha = textAlpha.value * 0.72f
-                    },
-                style = TextStyle(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 2.4.sp,
-                    color = cs.onSurfaceVariant,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
         }
     }
 }

@@ -13,6 +13,7 @@ class CentloreApplication : Application() {
         container = CentloreDataContainer(this)
         instance = this
         LedgerRepository.bindPersistence(container)
+        LedgerRepository.ensureStandaloneEventPhotosLoaded(this)
     }
 
     companion object {

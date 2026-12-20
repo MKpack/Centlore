@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.formatPhotoEpochDateLabel
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -72,6 +73,7 @@ import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.LifeEvent
+import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.home.components.HomeRecentEventsGrid
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
@@ -525,9 +527,11 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(20.dp))
 
-                // 相册（置于最近事件下方，实时展示最近添加的本地图片/视频，轻点全屏高清预览）
+                // 相册（置于最近事件下方，实时展示最近添加的本地图片/视频，独立事件生活照置前）
                 HomeRecentAlbumSection(
                     transactions = uiState.allTransactions,
+                    events = uiState.allEvents,
+                    defaultEventName = uiState.defaultEventName,
                     onOpenAllPhotos = { onEventClick("ev_default", 0) },
                 )
                 }
@@ -710,31 +714,59 @@ private fun HomeEventScopeContent(
     Spacer(Modifier.height(10.dp))
 
     val context = LocalContext.current
+    val standaloneMap by LedgerRepository.standaloneEventPhotos.collectAsState()
+    val standaloneForEvent = remember(standaloneMap, event.id) {
+        standaloneMap[event.id].orEmpty().sortedByDescending { it.createdAtEpochMs }
+    }
     val eventAttachmentsFlow = remember(event.eventTransactions) {
         val flows = event.eventTransactions.take(24).map { LedgerRepository.observeTransactionAttachments(it.id) }
         if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
     }
     val rawEventAttachments: List<TransactionAttachmentRecord> by eventAttachmentsFlow.collectAsState(initial = emptyList())
+    val txById = remember(event.eventTransactions) { event.eventTransactions.associateBy { it.id } }
     val existingEventMedia = remember(rawEventAttachments) {
-        rawEventAttachments.mapNotNull { att ->
-            val f = File(context.filesDir, att.relativePath)
-            if (f.exists()) att to f else null
-        }.take(6)
+        rawEventAttachments
+            .sortedByDescending { it.createdAtEpochMs }
+            .mapNotNull { att ->
+                val f = File(context.filesDir, att.relativePath)
+                if (f.exists()) att to f else null
+            }
     }
     var homeMediaViewerIndex by remember { mutableStateOf<Int?>(null) }
-    val homeMediaViewerItems = remember(existingEventMedia, event.name) {
-        existingEventMedia.map { (att, file) ->
+    val homeMediaViewerItems = remember(standaloneForEvent, existingEventMedia, txById, event.name) {
+        val standaloneItems = standaloneForEvent.map { sp ->
+            MediaViewerItem(
+                id = sp.id,
+                file = sp.file,
+                isVideo = sp.isVideo,
+                title = event.name,
+                dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
+                amountLabel = "",
+            )
+        }
+        val billItems = existingEventMedia.map { (att, file) ->
+            val tx = txById[att.transactionId]
+            val amt = tx?.let {
+                val sign = when (it.kind) {
+                    TransactionKind.INCOME -> "+"
+                    TransactionKind.EXPENSE -> "-"
+                    TransactionKind.TRANSFER -> ""
+                }
+                "${sign}¥${formatCentsGrouped(it.amountCents)}"
+            }.orEmpty()
             MediaViewerItem(
                 id = att.id,
                 file = file,
                 isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
-                title = event.name,
-                subtitle = event.dateRangeShort,
+                title = tx?.note?.trim().orEmpty(),
+                dateLabel = tx?.dateGroupLabel.orEmpty(),
+                amountLabel = amt,
             )
         }
+        (standaloneItems + billItems).take(8)
     }
 
-    if (existingEventMedia.isEmpty()) {
+    if (homeMediaViewerItems.isEmpty()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -760,8 +792,8 @@ private fun HomeEventScopeContent(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            existingEventMedia.forEachIndexed { idx, (att, file) ->
-                val isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name)
+            homeMediaViewerItems.forEachIndexed { idx, item ->
+                val file = item.file ?: return@forEachIndexed
                 Box(
                     modifier = Modifier
                         .size(width = 112.dp, height = 92.dp)
@@ -774,7 +806,7 @@ private fun HomeEventScopeContent(
                 ) {
                     LocalMediaThumbnail(
                         file = file,
-                        isVideo = isVideo,
+                        isVideo = item.isVideo,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -879,11 +911,21 @@ private fun HomeSectionActionPill(
 @Composable
 private fun HomeRecentAlbumSection(
     transactions: List<com.centlore.app.core.model.Transaction>,
+    events: List<LifeEvent>,
+    defaultEventName: String,
     onOpenAllPhotos: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val txById = remember(transactions) { transactions.associateBy { it.id } }
+    val eventNameById = remember(events, defaultEventName) {
+        events.associate { it.id to it.name } + ("ev_default" to defaultEventName)
+    }
+
+    val standaloneMap by LedgerRepository.standaloneEventPhotos.collectAsState()
+    val allStandalone = remember(standaloneMap) {
+        standaloneMap.values.flatten().sortedByDescending { it.createdAtEpochMs }
+    }
 
     val attachmentsFlow = remember(transactions) {
         val flows = transactions.take(50).map { tx ->
@@ -892,14 +934,46 @@ private fun HomeRecentAlbumSection(
         if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
     }
     val rawAttachments: List<TransactionAttachmentRecord> by attachmentsFlow.collectAsState(initial = emptyList())
-    val recentMedia = remember(rawAttachments) {
+    val recentBillMedia = remember(rawAttachments) {
         rawAttachments
             .sortedByDescending { it.createdAtEpochMs }
             .mapNotNull { att ->
                 val f = File(context.filesDir, att.relativePath)
                 if (f.exists()) att to f else null
             }
-            .take(12)
+    }
+
+    val viewerItems = remember(allStandalone, recentBillMedia, txById, eventNameById, defaultEventName) {
+        val standaloneItems = allStandalone.map { sp ->
+            MediaViewerItem(
+                id = sp.id,
+                file = sp.file,
+                isVideo = sp.isVideo,
+                title = eventNameById[sp.eventId] ?: defaultEventName,
+                dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
+                amountLabel = "",
+            )
+        }
+        val billItems = recentBillMedia.map { (att, file) ->
+            val tx = txById[att.transactionId]
+            val amt = tx?.let {
+                val sign = when (it.kind) {
+                    TransactionKind.INCOME -> "+"
+                    TransactionKind.EXPENSE -> "-"
+                    TransactionKind.TRANSFER -> ""
+                }
+                "${sign}¥${formatCentsGrouped(it.amountCents)}"
+            }.orEmpty()
+            MediaViewerItem(
+                id = att.id,
+                file = file,
+                isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                title = tx?.note?.trim().orEmpty(),
+                dateLabel = tx?.dateGroupLabel.orEmpty(),
+                amountLabel = amt,
+            )
+        }
+        (standaloneItems + billItems).take(12)
     }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -927,7 +1001,7 @@ private fun HomeRecentAlbumSection(
 
     Spacer(Modifier.height(10.dp))
 
-    if (recentMedia.isEmpty()) {
+    if (viewerItems.isEmpty()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -946,27 +1020,14 @@ private fun HomeRecentAlbumSection(
             )
         }
     } else {
-        val viewerItems = remember(recentMedia, txById) {
-            recentMedia.map { (att, file) ->
-                val tx = txById[att.transactionId]
-                MediaViewerItem(
-                    id = att.id,
-                    file = file,
-                    isVideo = isVideoFilePath(file.name),
-                    title = tx?.categoryName?.ifBlank { tx.title }.orEmpty(),
-                    subtitle = tx?.let { "${it.dateGroupLabel} · ¥${formatCentsGrouped(it.amountCents)}" }.orEmpty(),
-                )
-            }
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            recentMedia.forEachIndexed { idx, (att, file) ->
-                val isVideo = isVideoFilePath(file.name)
-                val tx = txById[att.transactionId]
+            viewerItems.forEachIndexed { idx, item ->
+                val file = item.file ?: return@forEachIndexed
                 Box(
                     modifier = Modifier
                         .size(width = 114.dp, height = 96.dp)
@@ -979,31 +1040,9 @@ private fun HomeRecentAlbumSection(
                 ) {
                     LocalMediaThumbnail(
                         file = file,
-                        isVideo = isVideo,
+                        isVideo = item.isVideo,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    if (tx != null) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(6.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.45f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = tx.categoryName.ifBlank { tx.title },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                    }
                 }
             }
         }

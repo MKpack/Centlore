@@ -88,6 +88,7 @@ import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
+import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.ledger.resolveTransactionLocalDate
 import com.centlore.app.feature.memories.components.SampleTimelinePhotoArt
 import com.centlore.app.feature.memories.components.TimelineDateMilestone
@@ -861,8 +862,28 @@ private fun TimelineAlbumProgressView(
         DayOfWeek.SUNDAY to stringResource(R.string.weekday_sun),
     )
 
-    val realMilestones = remember(transactions, attachmentsByTx, eventNameById) {
-        val datedTiles = transactions.flatMap { tx ->
+    val standaloneByEvent by LedgerRepository.standaloneEventPhotos.collectAsState()
+    val txById = remember(transactions) { transactions.associateBy { it.id } }
+
+    val realMilestones = remember(standaloneByEvent, transactions, attachmentsByTx, eventNameById) {
+        val standaloneDated = standaloneByEvent.values.flatten()
+            .sortedByDescending { it.createdAtEpochMs }
+            .map { sp ->
+                val date = java.time.Instant.ofEpochMilli(sp.createdAtEpochMs)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .toLocalDate()
+                val evName = eventNameById[sp.eventId] ?: defaultEventName
+                date to TimelinePhotoTile(
+                    id = sp.id,
+                    caption = evName,
+                    eventId = sp.eventId,
+                    eventName = evName,
+                    transactionId = null,
+                    localFile = sp.file,
+                    isVideo = sp.isVideo,
+                )
+            }
+        val billDated = transactions.flatMap { tx ->
             val mediaList = attachmentsByTx[tx.id].orEmpty()
             if (mediaList.isEmpty()) {
                 emptyList()
@@ -872,7 +893,7 @@ private fun TimelineAlbumProgressView(
                 mediaList.map { (att, file) ->
                     date to TimelinePhotoTile(
                         id = att.id,
-                        caption = tx.title,
+                        caption = tx.note.trim(),
                         eventId = tx.eventId,
                         eventName = evName,
                         transactionId = tx.id,
@@ -882,7 +903,8 @@ private fun TimelineAlbumProgressView(
                 }
             }
         }
-        datedTiles
+        // 同日内事件独立风景照严格置于账单备注照片之前
+        (standaloneDated + billDated)
             .groupBy { it.first }
             .entries
             .sortedByDescending { it.key }
@@ -906,15 +928,25 @@ private fun TimelineAlbumProgressView(
         realMilestones
     }
     val totalPhotos = remember(milestones) { milestones.sumOf { it.photos.size } }
-    val flattenedViewerItems = remember(milestones) {
+    val flattenedViewerItems = remember(milestones, txById) {
         milestones.flatMap { ms ->
             ms.photos.map { photo ->
+                val tx = photo.transactionId?.let { txById[it] }
+                val amtText = tx?.let {
+                    val sign = when (it.kind) {
+                        TransactionKind.INCOME -> "+"
+                        TransactionKind.EXPENSE -> "-"
+                        TransactionKind.TRANSFER -> ""
+                    }
+                    "${sign}¥${formatCentsGrouped(it.amountCents)}"
+                }.orEmpty()
                 MediaViewerItem(
                     id = photo.id,
                     file = photo.localFile,
                     isVideo = photo.isVideo,
-                    title = photo.caption,
-                    subtitle = "${ms.dateTitle} · ${photo.eventName}",
+                    title = if (tx != null) tx.note.trim() else photo.eventName,
+                    dateLabel = ms.dateTitle,
+                    amountLabel = amtText,
                     sampleArtKey = photo.sampleArtKey,
                 )
             }

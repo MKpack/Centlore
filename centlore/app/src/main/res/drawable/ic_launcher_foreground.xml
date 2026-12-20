@@ -1,72 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 后层薄荷玉副卡：营造轻盈叠卡层次（严格位于 66dp 安全区内） -->
+    <!-- 极简单色哑光墨青手账体（严格居中安全区，纯几何、零投影零渐变） -->
     <path
-        android:fillColor="#4DB5A2"
-        android:pathData="M37,25 L71,25 C76.5,25 81,29.5 81,35 L81,69 C81,74.5 76.5,79 71,79 L37,79 C31.5,79 27,74.5 27,69 L27,35 C27,29.5 31.5,25 37,25 Z" />
+        android:fillColor="#243532"
+        android:pathData="M41,30 L67,30 C72.5,30 77,34.5 77,40 L77,68 C77,73.5 72.5,78 67,78 L41,78 C35.5,78 31,73.5 31,68 L31,40 C31,34.5 35.5,30 41,30 Z" />
 
-    <!-- 柔和卡片投影 -->
+    <!-- 右上角极简书签切口（呼应生活手账归档，纸白底色镂空） -->
     <path
-        android:fillColor="#29071A18"
-        android:pathData="M35,31 L69,31 C74.5,31 79,35.5 79,41 L79,53.5 A4.5,4.5 0 0,0 79,62.5 L79,75 C79,80.5 74.5,85 69,85 L35,85 C29.5,85 25,80.5 25,75 L25,62.5 A4.5,4.5 0 0,0 25,53.5 L25,41 C25,35.5 29.5,31 35,31 Z" />
+        android:fillColor="#F3F1EC"
+        android:pathData="M59,30 L67,30 L67,49 L63,45.5 L59,49 Z" />
 
-    <!-- 前层暖瓷白物理票根主卡：左右内凹圆缺口呼应产品核心票根语言 -->
-    <path android:pathData="M35,29 L69,29 C74.5,29 79,33.5 79,39 L79,52 A4.5,4.5 0 0,0 79,61 L79,73 C79,78.5 74.5,83 69,83 L35,83 C29.5,83 25,78.5 25,73 L25,61 A4.5,4.5 0 0,0 25,52 L25,39 C25,33.5 29.5,29 35,29 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="74"
-                android:endY="83"
-                android:startX="30"
-                android:startY="29"
-                android:type="linear">
-                <item android:color="#FFFDF8" android:offset="0.0" />
-                <item android:color="#F4EEE3" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- 上半区：琥珀晨光硬币日出（代表每一分收支与生活微光，无字母、小尺寸极清晰） -->
-    <path android:pathData="M52,35.5 A9,9 0 1,0 52,53.5 A9,9 0 1,0 52,35.5 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="58"
-                android:endY="53"
-                android:startX="45"
-                android:startY="36"
-                android:type="linear">
-                <item android:color="#F7C257" android:offset="0.0" />
-                <item android:color="#E59324" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- 硬币中心柔光小点 -->
+    <!-- 左下角一枚克制暖沙圆点（呼应每一分克制记账，低饱和不张狂） -->
     <path
-        android:fillColor="#FFF8E8"
-        android:pathData="M49.2,40.4 A2.2,2.2 0 1,0 49.2,44.8 A2.2,2.2 0 1,0 49.2,40.4 Z" />
-
-    <!-- 中段票根虚线撕痕 -->
-    <path
-        android:pathData="M34.5,56.5 L40.5,56.5 M45,56.5 L51,56.5 M55.5,56.5 L61.5,56.5 M66,56.5 L69.5,56.5"
-        android:strokeColor="#C8D6D2"
-        android:strokeLineCap="round"
-        android:strokeWidth="2.1" />
-
-    <!-- 下半区：两条极简深青手账记录横杠（清晰克制、与票根上下平衡） -->
-    <path
-        android:pathData="M36,65.5 L68,65.5"
-        android:strokeColor="#144943"
-        android:strokeLineCap="round"
-        android:strokeWidth="4.2" />
-    <path
-        android:pathData="M36,73.5 L55,73.5"
-        android:strokeColor="#2E7D72"
-        android:strokeLineCap="round"
-        android:strokeWidth="3.8" />
+        android:fillColor="#C6B497"
+        android:pathData="M45,58 A5.2,5.2 0 1,0 45,68.4 A5.2,5.2 0 1,0 45,58 Z" />
 </vector>

@@ -37,13 +37,35 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+
+// 事件独立相册照片（无消费风景/生活照，按事件独立目录本地持久化，不污染任何账单流水与统计）
+data class StandaloneEventPhoto(
+    val id: String,
+    val eventId: String,
+    val file: File,
+    val isVideo: Boolean,
+    val createdAtEpochMs: Long,
+)
+
+fun formatPhotoEpochDateLabel(epochMs: Long): String {
+    val dt = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate()
+    val today = LocalDate.now()
+    return if (dt.year == today.year) {
+        "${dt.monthValue}月${dt.dayOfMonth}日"
+    } else {
+        "${dt.year}年${dt.monthValue}月${dt.dayOfMonth}日"
+    }
+}
 
 data class LedgerSnapshot(
     val userProfile: UserProfile = UserProfile(),
@@ -180,6 +202,77 @@ object LedgerRepository {
         container?.let { c ->
             ioScope.launch { c.userPreferencesRepository.updateCurrencyCode(code) }
         }
+    }
+
+    private val _standaloneEventPhotos = MutableStateFlow<Map<String, List<StandaloneEventPhoto>>>(emptyMap())
+    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> = _standaloneEventPhotos.asStateFlow()
+
+    @Volatile
+    private var standalonePhotosLoaded: Boolean = false
+
+    fun ensureStandaloneEventPhotosLoaded(context: Context) {
+        if (standalonePhotosLoaded) return
+        standalonePhotosLoaded = true
+        val appCtx = context.applicationContext
+        ioScope.launch {
+            _standaloneEventPhotos.value = scanStandaloneEventPhotos(appCtx)
+        }
+    }
+
+    fun addStandaloneEventPhotos(context: Context, eventId: String, uris: List<Uri>) {
+        if (eventId.isBlank() || uris.isEmpty()) return
+        val appCtx = context.applicationContext
+        ioScope.launch {
+            val eventDir = File(File(appCtx.filesDir, "event_photos"), eventId).apply { mkdirs() }
+            val nowBase = System.currentTimeMillis()
+            uris.forEachIndexed { idx, uri ->
+                val mime = runCatching { appCtx.contentResolver.getType(uri) }.getOrNull().orEmpty()
+                val ext = MimeTypeMap.getSingleton()
+                    .getExtensionFromMimeType(mime)
+                    ?.lowercase()
+                    ?.filter { it.isLetterOrDigit() }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: if (mime.startsWith("video/")) "mp4" else "jpg"
+                val stamp = nowBase + idx
+                val dest = File(eventDir, "${stamp}_${UUID.randomUUID()}.$ext")
+                runCatching {
+                    appCtx.contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+            }
+            _standaloneEventPhotos.value = scanStandaloneEventPhotos(appCtx)
+        }
+    }
+
+    private fun scanStandaloneEventPhotos(context: Context): Map<String, List<StandaloneEventPhoto>> {
+        val root = File(context.filesDir, "event_photos")
+        if (!root.exists() || !root.isDirectory) return emptyMap()
+        val result = LinkedHashMap<String, List<StandaloneEventPhoto>>()
+        root.listFiles()?.filter { it.isDirectory }?.forEach { eventDir ->
+            val evId = eventDir.name
+            val photos = eventDir.listFiles()
+                ?.filter { it.isFile && it.length() > 0L }
+                ?.map { f ->
+                    val prefix = f.name.substringBefore('_').toLongOrNull()
+                    val ts = prefix ?: f.lastModified()
+                    val ext = f.extension.lowercase()
+                    val video = ext in setOf("mp4", "mkv", "mov", "webm", "3gp", "m4v")
+                    StandaloneEventPhoto(
+                        id = "evphoto_${evId}_${f.name}",
+                        eventId = evId,
+                        file = f,
+                        isVideo = video,
+                        createdAtEpochMs = ts,
+                    )
+                }
+                ?.sortedByDescending { it.createdAtEpochMs }
+                .orEmpty()
+            if (photos.isNotEmpty()) {
+                result[evId] = photos
+            }
+        }
+        return result
     }
 
     fun setHideAssetsByDefault(hidden: Boolean) {

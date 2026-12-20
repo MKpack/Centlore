@@ -296,15 +296,18 @@ fun CategoryDrilldownSheet(
                 }
                 if (existingPhotos.isNotEmpty()) {
                     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
-                    val viewerItems = remember(existingPhotos, slice.name, periodCaption) {
+                    val txById = remember(slice.transactions) { slice.transactions.associateBy { it.id } }
+                    val viewerItems = remember(existingPhotos, txById, periodCaption) {
                         existingPhotos.map { (att, file) ->
+                            val tx = txById[att.transactionId]
                             MediaViewerItem(
                                 id = att.id,
                                 file = file,
                                 isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
                                     isVideoFilePath(att.relativePath),
-                                title = slice.name,
-                                subtitle = periodCaption,
+                                title = tx?.note?.trim().orEmpty(),
+                                dateLabel = tx?.dateGroupLabel ?: periodCaption,
+                                amountLabel = tx?.let { "-¥${formatCentsGrouped(it.amountCents)}" }.orEmpty(),
                             )
                         }
                     }

@@ -429,7 +429,7 @@ fun TransactionDetailScreen(
                             }
                         } else {
                             val context = LocalContext.current
-                            val viewerItems = remember(uiState.attachments, tx) {
+                            val viewerItems = remember(uiState.attachments, tx, amountText) {
                                 uiState.attachments.map { att ->
                                     val f = java.io.File(context.filesDir, att.relativePath)
                                     MediaViewerItem(
@@ -437,8 +437,9 @@ fun TransactionDetailScreen(
                                         file = f.takeIf { it.exists() },
                                         isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
                                             isVideoFilePath(att.relativePath),
-                                        title = tx.title,
-                                        subtitle = "${tx.dateGroupLabel} ${tx.timeOrDateLabel}",
+                                        title = tx.note.trim(),
+                                        dateLabel = tx.dateGroupLabel,
+                                        amountLabel = amountText,
                                     )
                                 }
                             }

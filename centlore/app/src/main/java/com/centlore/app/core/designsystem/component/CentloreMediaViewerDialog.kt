@@ -88,6 +88,8 @@ data class MediaViewerItem(
     val isVideo: Boolean = false,
     val title: String = "",
     val subtitle: String = "",
+    val dateLabel: String = "",
+    val amountLabel: String = "",
     val sampleArtKey: String? = null,
 )
 
@@ -104,13 +106,11 @@ fun CentloreMediaViewerDialog(
     sampleArtContent: (@Composable (artKey: String, caption: String, modifier: Modifier) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
+    val cs = MaterialTheme.colorScheme
     val safeInitial = initialIndex.coerceIn(0, items.lastIndex)
     val pagerState = rememberPagerState(initialPage = safeInitial, pageCount = { items.size })
     var isCurrentZoomed by remember { mutableStateOf(false) }
     var isCleanScreen by remember { mutableStateOf(false) }
-
-    val chromeContainer = Color(0xB8161B1E)
-    val chromeBorder = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -122,7 +122,7 @@ fun CentloreMediaViewerDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF050709)),
+                .background(Color(0xFF0A0C0D)),
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -151,7 +151,7 @@ fun CentloreMediaViewerDialog(
                 }
             }
 
-            // 顶部 M3 悬浮操作栏（轻点画面即可清屏，去掉冗余清屏按钮）
+            // 顶部极简 Material 3 返回栏（无黑边，轻点画面清屏）
             AnimatedVisibility(
                 visible = !isCleanScreen,
                 enter = fadeIn(tween(180)),
@@ -161,13 +161,6 @@ fun CentloreMediaViewerDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                0.0f to Color(0xB3000000),
-                                0.7f to Color(0x4D000000),
-                                1.0f to Color.Transparent,
-                            ),
-                        )
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,28 +170,26 @@ fun CentloreMediaViewerDialog(
                         onClick = onDismiss,
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = chromeContainer,
-                            contentColor = Color.White,
+                            containerColor = cs.surfaceContainerHigh,
+                            contentColor = cs.onSurface,
                         ),
-                        modifier = Modifier
-                            .size(44.dp)
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                        modifier = Modifier.size(44.dp),
                     ) {
-                        ChevronLeftIcon(tint = Color.White, size = 20.dp)
+                        ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                     }
 
                     if (items.size > 1) {
                         Surface(
                             shape = CircleShape,
-                            color = chromeContainer,
-                            border = chromeBorder,
+                            color = cs.surfaceContainerHigh,
+                            tonalElevation = 2.dp,
                         ) {
                             Text(
                                 text = "${pagerState.currentPage + 1} / ${items.size}",
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = cs.onSurface,
                                     fontFeatureSettings = TABULAR_NUMS,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
@@ -212,80 +203,77 @@ fun CentloreMediaViewerDialog(
                 }
             }
 
-            // 底部 M3 悬浮信息卡（轻点画面平滑淡出）
+            // 底部极简 Material 3 信息条（无黑边：账单图仅展示备注/日期/金钱；事件纯照片仅展示事件名/日期）
             val currentItem = items.getOrNull(pagerState.currentPage)
-            val hasCaption = currentItem != null && (currentItem.title.isNotBlank() || currentItem.subtitle.isNotBlank())
+            val resolvedPrimary = currentItem?.title.orEmpty().trim()
+            val resolvedDate = currentItem?.dateLabel?.ifBlank { currentItem.subtitle }.orEmpty().trim()
+            val resolvedAmount = currentItem?.amountLabel.orEmpty().trim()
+            val hasInfo = resolvedPrimary.isNotBlank() || resolvedDate.isNotBlank() || resolvedAmount.isNotBlank()
             AnimatedVisibility(
-                visible = !isCleanScreen && hasCaption,
+                visible = !isCleanScreen && hasInfo,
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(180)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                if (currentItem != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color.Transparent,
-                                    0.45f to Color(0x66000000),
-                                    1.0f to Color(0xC8000000),
-                                ),
-                            )
-                            .navigationBarsPadding()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        color = cs.surfaceContainerHigh,
+                        tonalElevation = 3.dp,
                     ) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color(0xC214191C),
-                            border = chromeBorder,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.14f),
-                                    modifier = Modifier.size(38.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        GalleryPhotoIcon(tint = Color.White, size = 18.dp)
-                                    }
+                                if (resolvedPrimary.isNotBlank()) {
+                                    Text(
+                                        text = resolvedPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
                                 }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    if (currentItem.title.isNotBlank()) {
-                                        Text(
-                                            text = currentItem.title,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                            ),
-                                        )
-                                    }
-                                    if (currentItem.subtitle.isNotBlank()) {
-                                        Text(
-                                            text = currentItem.subtitle,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                color = Color.White.copy(alpha = 0.80f),
-                                                fontFeatureSettings = TABULAR_NUMS,
-                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                            ),
-                                        )
-                                    }
+                                if (resolvedDate.isNotBlank()) {
+                                    Text(
+                                        text = resolvedDate,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = cs.onSurfaceVariant,
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
                                 }
+                            }
+                            if (resolvedAmount.isNotBlank()) {
+                                Text(
+                                    text = resolvedAmount,
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = cs.primary,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
                             }
                         }
                     }

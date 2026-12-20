@@ -32,7 +32,7 @@
     <string name="nav_statistics">统计</string>
     <string name="nav_memories">回忆</string>
     <string name="nav_add_record">记一笔</string>
-    <string name="nav_profile_accounts">我与账户</string>
+    <string name="nav_profile_accounts">我</string>
 
     <!-- ========================================================= -->
     <!-- Transaction Kinds & Core Models                           -->
@@ -362,7 +362,7 @@
     <!-- ========================================================= -->
     <!-- 10 Profile & Accounts                                     -->
     <!-- ========================================================= -->
-    <string name="profile_title">我与账户</string>
+    <string name="profile_title">我</string>
     <string name="profile_edit_avatar_desc">编辑个人头像</string>
     <string name="profile_unnamed_nickname">未设置昵称</string>
     <string name="profile_recorded_summary_format">已记录 %1$d 天 · %2$d 笔账目</string>
@@ -442,7 +442,7 @@
     <string name="record_transfer_from_label">转出账户</string>
     <string name="record_transfer_to_label">转入账户</string>
     <string name="record_account_empty_title">暂未添加账户</string>
-    <string name="record_account_empty_sub">将仅记录流水，可前往「我与账户」添加</string>
+    <string name="record_account_empty_sub">将仅记录流水，可前往「我」添加</string>
     <string name="record_account_picker_title">选择支付方式</string>
     <string name="record_account_picker_count_format">%1$d 个账户</string>
     <string name="record_account_picker_balance_prefix">当前余额</string>
@@ -545,7 +545,7 @@
     <string name="guide_brand_philosophy">正式名称采用首字母大写的 Centlore（桌面图标、标题与正文标准写法），视觉徽标可拆写为 Cent · lore：前者代表克制精准的每一分收支，后者代表沉淀为书卷的生活传记。</string>
     <string name="guide_section_tips">核心玩法与隐藏技巧</string>
     <string name="guide_item_quick_title">长按底部 + · 一键快捷记账</string>
-    <string name="guide_item_quick_desc">轻点 + 进入完整记账；长按 + 呼出高频模板一键入账。可在长按菜单「管理预设」或「我与账户 → 设置 → 快捷记账预设」中用记账同款界面自由增删。</string>
+    <string name="guide_item_quick_desc">轻点 + 进入完整记账；长按 + 呼出高频模板一键入账。可在长按菜单「管理预设」或「我 → 设置 → 快捷记账预设」中用记账同款界面自由增删。</string>
     <string name="guide_item_stickers_title">细记粗统 · 大类极简 + 品牌贴纸</string>
     <string name="guide_item_stickers_desc">记账可只选一级大类一步完成，也可点选二级单品/品牌贴纸；账目列表上显细分、下显大类，备注点进详情查看；统计外层按大类汇总，点大类可下钻单品排行榜。</string>
     <string name="guide_item_shopping_title">购物拆账 · 渠道与消费本质分离</string>
@@ -555,7 +555,7 @@
     <string name="guide_item_calendar_title">单色热力日历 &amp; 滑动切月</string>
     <string name="guide_item_calendar_desc">账目页日历支持左右滑月，用统一主题色深浅呈现每日消费热度并标注「今」日；统计页支持左右滑切月与「支出 / 收入」「按分类 / 按事件」切换。</string>
     <string name="guide_item_privacy_title">本地加密 &amp; 资产隐私保护</string>
-    <string name="guide_item_privacy_desc">全部账单与影像均保存在本地 SQLCipher AES-256 加密数据库；进入「我与账户」默认遮罩总资产，点小眼睛或单项金额可临时查看，长按账户可拖动排序。</string>
+    <string name="guide_item_privacy_desc">全部账单与影像均保存在本地 SQLCipher AES-256 加密数据库；进入「我」默认遮罩总资产，点小眼睛或单项金额可临时查看，长按账户可拖动排序。</string>
 
     <!-- Fullscreen Media Viewer -->
     <string name="media_viewer_clean_screen">清屏</string>
@@ -596,4 +596,8 @@
     <string name="memories_preset_study">考研备考</string>
     <string name="memories_preset_pet">宠物成长</string>
     <string name="memories_preset_upgrade">数码升级</string>
+
+    <!-- Event Standalone Album -->
+    <string name="event_album_header_count_format">共 %1$d 张照片</string>
+    <string name="event_album_add_photo_btn">添加照片</string>
 </resources>

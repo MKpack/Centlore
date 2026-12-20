@@ -1,5 +1,9 @@
 package com.centlore.app.feature.event.detail
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.formatPhotoEpochDateLabel
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
@@ -54,6 +60,7 @@ import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MediaViewerItem
+import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
 import com.centlore.app.core.designsystem.component.TransactionRowItem
@@ -62,7 +69,9 @@ import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.theme.centloreSharedEventBadge
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.TransactionKind
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -108,30 +117,70 @@ fun EventDetailScreen(
     val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.62f)
     var selectedSubTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
 
-    // 实时聚合该事件下全部账单的真实本地图片/视频附件（表 6 transaction_attachments）
+    // 实时聚合：1) 事件无消费独立生活照（必须置于最前，仅展示日期与事件名）；2) 账单备注照片（置后，仅展示备注/日期/金钱）
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        LedgerRepository.ensureStandaloneEventPhotosLoaded(context)
+    }
+    val standalonePhotosByEvent by LedgerRepository.standaloneEventPhotos.collectAsState()
+    val standalonePhotos = remember(standalonePhotosByEvent, uiState.eventId) {
+        standalonePhotosByEvent[uiState.eventId].orEmpty().sortedByDescending { it.createdAtEpochMs }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(12),
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            LedgerRepository.addStandaloneEventPhotos(context, uiState.eventId, uris)
+        }
+    }
+
     val attachmentsFlow = remember(uiState.transactions) {
         val flows = uiState.transactions.take(60).map { LedgerRepository.observeTransactionAttachments(it.id) }
         if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
     }
     val rawAttachments: List<TransactionAttachmentRecord> by attachmentsFlow.collectAsState(initial = emptyList())
-    val existingMedia = remember(rawAttachments) {
-        rawAttachments.mapNotNull { att ->
-            val file = File(context.filesDir, att.relativePath)
-            if (file.exists()) att to file else null
-        }
+    val existingBillMedia = remember(rawAttachments) {
+        rawAttachments
+            .sortedByDescending { it.createdAtEpochMs }
+            .mapNotNull { att ->
+                val file = File(context.filesDir, att.relativePath)
+                if (file.exists()) att to file else null
+            }
     }
     val txById = remember(uiState.transactions) { uiState.transactions.associateBy { it.id } }
-    val viewerItems = remember(existingMedia, txById, uiState.title) {
-        existingMedia.map { (att, file) ->
+
+    // 合并预览序列：独立生活照严格置于账单备注照片之前
+    val viewerItems = remember(standalonePhotos, existingBillMedia, txById, uiState.title) {
+        val standaloneItems = standalonePhotos.map { sp ->
+            MediaViewerItem(
+                id = sp.id,
+                file = sp.file,
+                isVideo = sp.isVideo,
+                title = uiState.title,
+                dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
+                amountLabel = "",
+            )
+        }
+        val billItems = existingBillMedia.map { (att, file) ->
             val tx = txById[att.transactionId]
+            val amtText = tx?.let {
+                val sign = when (it.kind) {
+                    TransactionKind.INCOME -> "+"
+                    TransactionKind.EXPENSE -> "-"
+                    TransactionKind.TRANSFER -> ""
+                }
+                "${sign}¥${formatCentsGrouped(it.amountCents)}"
+            }.orEmpty()
             MediaViewerItem(
                 id = att.id,
                 file = file,
                 isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
-                title = tx?.title ?: uiState.title,
-                subtitle = tx?.let { "${it.dateGroupLabel} · ${uiState.title}" } ?: uiState.title,
+                title = tx?.note?.trim().orEmpty(),
+                dateLabel = tx?.dateGroupLabel.orEmpty(),
+                amountLabel = amtText,
             )
         }
+        standaloneItems + billItems
     }
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -232,7 +281,7 @@ fun EventDetailScreen(
                             )
                             EventStatStubPill(
                                 label = stringResource(R.string.event_detail_photos),
-                                value = stringResource(R.string.common_photo_count_format, existingMedia.size),
+                                value = stringResource(R.string.common_photo_count_format, viewerItems.size),
                                 backgroundColor = stubBg,
                                 modifier = Modifier.weight(1f),
                             )
@@ -256,13 +305,70 @@ fun EventDetailScreen(
                 Spacer(Modifier.height(14.dp))
 
                 if (selectedSubTab == 0) {
-                    // 相册视图：真实附件 3 列网格或空状态
-                    if (existingMedia.isEmpty()) {
+                    // 相册视图：支持「+」随时添加无消费风景/生活照，且无消费照片排在账单备注照片之前
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.event_album_header_count_format, viewerItems.size),
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurfaceVariant,
+                                fontFeatureSettings = TABULAR_NUMS,
+                            ),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(cs.primaryContainer)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                                        )
+                                    },
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            PlusGlyphIcon(tint = cs.primary, size = 13.dp, strokeWidthDp = 2.4.dp)
+                            Text(
+                                text = stringResource(R.string.event_album_add_photo_btn),
+                                style = TextStyle(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.primary,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    if (viewerItems.isEmpty()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(22.dp))
                                 .background(cs.surfaceContainerLow)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                                        )
+                                    },
+                                )
                                 .padding(horizontal = 20.dp, vertical = 32.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -278,13 +384,14 @@ fun EventDetailScreen(
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            existingMedia.chunked(3).forEach { rowItems ->
+                            viewerItems.chunked(3).forEachIndexed { rowIdx, rowItems ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    rowItems.forEach { (att, file) ->
-                                        val isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name)
+                                    rowItems.forEachIndexed { colIdx, item ->
+                                        val flatIdx = rowIdx * 3 + colIdx
+                                        val file = item.file
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
@@ -293,17 +400,16 @@ fun EventDetailScreen(
                                                 .clickable(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null,
-                                                    onClick = {
-                                                        val flatIdx = existingMedia.indexOfFirst { it.first.id == att.id }
-                                                        if (flatIdx >= 0) viewerStartIndex = flatIdx
-                                                    },
+                                                    onClick = { viewerStartIndex = flatIdx },
                                                 ),
                                         ) {
-                                            LocalMediaThumbnail(
-                                                file = file,
-                                                isVideo = isVideo,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
+                                            if (file != null) {
+                                                LocalMediaThumbnail(
+                                                    file = file,
+                                                    isVideo = item.isVideo,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            }
                                         }
                                     }
                                     repeat(3 - rowItems.size) {
@@ -360,15 +466,15 @@ fun EventDetailScreen(
                         }
                     }
                 } else {
-                    // 账目视图：若有真实照片先展示最多 3 张真实缩略图预览，无则直接展示事件账目
-                    if (existingMedia.isNotEmpty()) {
-                        val preview = existingMedia.take(3)
+                    // 账目视图：若有真实照片先展示最多 3 张真实缩略图预览（事件独立生活照优先置前），无则直接展示事件账目
+                    if (viewerItems.isNotEmpty()) {
+                        val preview = viewerItems.take(3)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            preview.forEach { (att, file) ->
-                                val isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name)
+                            preview.forEachIndexed { idx, item ->
+                                val file = item.file
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -377,17 +483,16 @@ fun EventDetailScreen(
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
-                                            onClick = {
-                                                val flatIdx = existingMedia.indexOfFirst { it.first.id == att.id }
-                                                if (flatIdx >= 0) viewerStartIndex = flatIdx
-                                            },
+                                            onClick = { viewerStartIndex = idx },
                                         ),
                                 ) {
-                                    LocalMediaThumbnail(
-                                        file = file,
-                                        isVideo = isVideo,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                                    if (file != null) {
+                                        LocalMediaThumbnail(
+                                            file = file,
+                                            isVideo = item.isVideo,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
                                 }
                             }
                             repeat(3 - preview.size) {

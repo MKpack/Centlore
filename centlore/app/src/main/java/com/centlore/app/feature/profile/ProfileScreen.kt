@@ -32,12 +32,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -496,12 +501,29 @@ fun ProfileScreen(
                     )
                 }
             } else {
+                val accountsScrollState = rememberScrollState()
+                // 隔离内部账户列表滚动：吸收所有垂直余量与惯性，避免在「我的账户」区域上下滑时牵动外层整页滚动
+                val isolateAccountsScroll = remember {
+                    object : NestedScrollConnection {
+                        override fun onPostScroll(
+                            consumed: Offset,
+                            available: Offset,
+                            source: NestedScrollSource,
+                        ): Offset = Offset(0f, available.y)
+
+                        override suspend fun onPostFling(
+                            consumed: Velocity,
+                            available: Velocity,
+                        ): Velocity = Velocity(0f, available.y)
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 236.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .verticalScroll(rememberScrollState()),
+                        .nestedScroll(isolateAccountsScroll)
+                        .verticalScroll(accountsScrollState),
                 ) {
                     ReorderableAccountColumn(
                         accounts = snapshot.accounts,
