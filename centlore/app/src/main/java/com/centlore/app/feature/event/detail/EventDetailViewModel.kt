@@ -15,6 +15,23 @@ import kotlinx.coroutines.flow.stateIn
 import java.util.Locale
 import kotlin.math.roundToInt
 
+data class EventSpectrumSegment(
+    val name: String,
+    val percent: Int,
+    val fraction: Float,
+    val colorSlot: Int,
+)
+
+data class EventHighlightStamp(
+    val txId: String,
+    val label: String,
+    val amountCents: Long,
+    val glyph: GlyphKind,
+    val tone: FlowerSemanticTone,
+    val stickerKind: String,
+    val stickerValue: String,
+)
+
 data class EventDetailUiState(
     val eventId: String = "ev_default",
     val title: String = "我的日常",
@@ -22,9 +39,8 @@ data class EventDetailUiState(
     val glyph: GlyphKind = GlyphKind.DAILY_JOURNAL,
     val tone: FlowerSemanticTone = FlowerSemanticTone.WHITE_TRANSLUCENT,
     val spendCents: Long = 0L,
-    val dailyAverageCents: Long = 0L,
-    val topCategoryName: String = "",
-    val topCategoryPercent: Int = 0,
+    val spectrumSegments: List<EventSpectrumSegment> = emptyList(),
+    val highlightStamp: EventHighlightStamp? = null,
     val budgetCents: Long = 500_000L,
     val dailyAverageText: String = "¥ 0.00",
     val elapsedDays: Int = 1,
@@ -51,15 +67,8 @@ class EventDetailViewModel(
 
         val items = ev.eventTransactions
         val expenseTxs = items.filter { it.kind == TransactionKind.EXPENSE && it.amountCents > 0L }
-        val activeDays = if (ev.isDefault) {
-            ev.elapsedDays.coerceAtLeast(1)
-        } else {
-            expenseTxs.map { it.dateGroupLabel }.distinct().size.coerceAtLeast(1)
-        }
-        val dailyAvgCents = if (ev.spendCents > 0L) ev.spendCents / activeDays else 0L
-        val avgText = String.format(Locale.US, "¥ %.2f", dailyAvgCents / 100.0)
 
-        // 计算事件内真实最大开销去向（优先按拆账明细归类，无明细按主分类分组）
+        // 消费色带光谱：按真实消费去向（优先购物拆账明细，无明细按主分类分组）生成多段色彩占比条
         val groupSums = LinkedHashMap<String, Long>()
         expenseTxs.forEach { tx ->
             val validItems = tx.items.filter { it.subtotalCents > 0L && it.statsGroup.isNotBlank() }
@@ -79,12 +88,45 @@ class EventDetailViewModel(
                 }
             }
         }
-        val topEntry = groupSums.entries.maxByOrNull { it.value }
-        val topCatName = topEntry?.key.orEmpty()
-        val topCatPct = if (topEntry != null && ev.spendCents > 0L) {
-            ((topEntry.value * 100.0) / ev.spendCents).roundToInt().coerceIn(1, 100)
+        val sortedGroups = groupSums.entries.sortedByDescending { it.value }
+        val totalSpend = ev.spendCents.coerceAtLeast(1L)
+        val spectrumSegments = if (sortedGroups.isEmpty() || ev.spendCents <= 0L) {
+            emptyList()
         } else {
-            0
+            val topThree = sortedGroups.take(3)
+            val restSum = sortedGroups.drop(3).sumOf { it.value }
+            val merged = buildList {
+                topThree.forEachIndexed { idx, entry ->
+                    add(Triple(entry.key, entry.value, idx))
+                }
+                if (restSum > 0L) {
+                    add(Triple("其他", restSum, 3))
+                }
+            }
+            merged.map { (name, cents, slot) ->
+                val frac = (cents.toFloat() / totalSpend.toFloat()).coerceIn(0.06f, 1f)
+                val pct = ((cents * 100.0) / totalSpend).roundToInt().coerceIn(1, 100)
+                EventSpectrumSegment(
+                    name = name,
+                    percent = pct,
+                    fraction = frac,
+                    colorSlot = slot,
+                )
+            }
+        }
+
+        // 本篇高光印记：找出本事件单笔最大消费（附真实品牌/分类贴纸，点击直达账单详情）
+        val topTx = expenseTxs.maxByOrNull { it.amountCents }
+        val highlightStamp = topTx?.let { tx ->
+            EventHighlightStamp(
+                txId = tx.id,
+                label = tx.categoryName.ifBlank { tx.title },
+                amountCents = tx.amountCents,
+                glyph = tx.glyph,
+                tone = tx.tone,
+                stickerKind = tx.stickerKind,
+                stickerValue = tx.stickerValue,
+            )
         }
 
         val days = ev.durationDays.coerceAtLeast(1)
@@ -96,11 +138,10 @@ class EventDetailViewModel(
             glyph = ev.glyph,
             tone = FlowerSemanticTone.WHITE_TRANSLUCENT,
             spendCents = ev.spendCents,
-            dailyAverageCents = dailyAvgCents,
-            topCategoryName = topCatName,
-            topCategoryPercent = topCatPct,
+            spectrumSegments = spectrumSegments,
+            highlightStamp = highlightStamp,
             budgetCents = ev.budgetCents,
-            dailyAverageText = avgText,
+            dailyAverageText = String.format(Locale.US, "¥ %.1f", (ev.spendCents / 100.0) / days),
             elapsedDays = ev.elapsedDays,
             totalDays = days,
             dateProgress = ev.dateProgress,

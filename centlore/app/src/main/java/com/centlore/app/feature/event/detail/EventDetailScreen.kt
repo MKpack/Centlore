@@ -44,12 +44,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.data.formatPhotoEpochDateLabel
+import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
@@ -72,6 +74,7 @@ import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.feature.statistics.components.resolveStatsSlotColor
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -262,33 +265,164 @@ fun EventDetailScreen(
                         )
                     },
                     lowerContent = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            EventStatStubPill(
-                                label = stringResource(R.string.event_detail_daily_avg_label),
-                                value = "¥ ${formatCentsGrouped(uiState.dailyAverageCents)}",
-                                backgroundColor = stubBg,
-                                modifier = Modifier.weight(1f),
-                            )
-                            val topLabelValue = if (uiState.topCategoryName.isNotBlank() && uiState.topCategoryPercent > 0) {
-                                "${uiState.topCategoryName} · ${uiState.topCategoryPercent}%"
-                            } else {
-                                stringResource(R.string.event_detail_top_category_empty)
-                            }
-                            EventStatStubPill(
-                                label = stringResource(R.string.event_detail_top_category_label),
-                                value = topLabelValue,
-                                backgroundColor = stubBg,
+                        if (uiState.spectrumSegments.isEmpty()) {
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { selectedSubTab = 2 },
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(stubBg)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.event_detail_spectrum_empty_hint),
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = cs.onPrimaryContainer.copy(alpha = 0.68f),
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
-                            )
+                                )
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                // 1) 消费色带光谱：多色按占比拼成一条生活色带，点击切至统计分栏
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(stubBg)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { selectedSubTab = 2 },
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        uiState.spectrumSegments.forEach { seg ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(seg.fraction.coerceAtLeast(0.06f))
+                                                    .height(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(resolveStatsSlotColor(seg.colorSlot)),
+                                            )
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        uiState.spectrumSegments.take(3).forEach { seg ->
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(7.dp)
+                                                        .clip(CircleShape)
+                                                        .background(resolveStatsSlotColor(seg.colorSlot)),
+                                                )
+                                                Text(
+                                                    text = "${seg.name} ${seg.percent}%",
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = TextStyle(
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = cs.onPrimaryContainer.copy(alpha = 0.82f),
+                                                        fontFeatureSettings = TABULAR_NUMS,
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 2) 本篇高光印章：展示单笔最大支出及其彩色品牌/分类贴纸，轻点直达该笔账单
+                                uiState.highlightStamp?.let { stamp ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(stubBg)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = { onTransactionClick(stamp.txId) },
+                                            )
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                    ) {
+                                        CategoryStickerBadge(
+                                            glyph = stamp.glyph,
+                                            tone = stamp.tone,
+                                            stickerKind = stamp.stickerKind,
+                                            stickerValue = stamp.stickerValue,
+                                            size = 30.dp,
+                                            iconSize = 14.dp,
+                                        )
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(cs.primary.copy(alpha = 0.16f))
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.event_detail_highlight_badge),
+                                                    style = TextStyle(
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = cs.primary,
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                    ),
+                                                )
+                                            }
+                                            Text(
+                                                text = stamp.label,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = TextStyle(
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.onPrimaryContainer,
+                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                ),
+                                            )
+                                        }
+                                        Text(
+                                            text = "¥ ${formatCentsGrouped(stamp.amountCents)} ›",
+                                            style = TextStyle(
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = cs.primary,
+                                                fontFeatureSettings = TABULAR_NUMS,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     },
                 )

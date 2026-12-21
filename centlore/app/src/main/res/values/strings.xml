@@ -611,8 +611,7 @@
     <string name="media_delete_bill_redirect_desc">该照片关联了一笔记账记录，请前往对应账单详情页进行删除管理。</string>
     <string name="media_delete_bill_redirect_cta">前往账单</string>
 
-    <!-- Event Detail Financial Insights -->
-    <string name="event_detail_daily_avg_label">日均支出</string>
-    <string name="event_detail_top_category_label">最大去向</string>
-    <string name="event_detail_top_category_empty">暂无记录</string>
+    <!-- Event Detail Creative Ticket Stub -->
+    <string name="event_detail_spectrum_empty_hint">记下第一笔，点亮这份生活色带</string>
+    <string name="event_detail_highlight_badge">本篇之最</string>
 </resources>

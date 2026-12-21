@@ -15,3 +15,9 @@ captures/
 *.apk
 *.aab
 *.dex
+
+# Release Signing Credentials & Local Distribution Artifacts
+*.jks
+*.keystore
+keystore.properties
+releases/
