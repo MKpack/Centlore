@@ -332,10 +332,16 @@ object LedgerRepository {
     ) {
         val cleanTitle = title.trim().take(12)
         if (cleanTitle.isEmpty() || amountCents <= 0L) return
+        val displayCatLabel = resolveTemplateParentCategoryLabel(
+            allCategories = _categories.value,
+            categoryName = categoryName,
+            stickerKind = stickerKind,
+            stickerValue = stickerValue,
+        )
         val newItem = QuickTemplateItem(
             id = "tpl_${System.currentTimeMillis()}",
             title = cleanTitle,
-            subtitle = if (accountName.isNotBlank()) "$categoryName · $accountName" else categoryName,
+            subtitle = if (accountName.isNotBlank()) "$displayCatLabel · $accountName" else displayCatLabel,
             categoryName = categoryName,
             accountName = accountName,
             amountCents = amountCents,
@@ -1123,6 +1129,18 @@ object LedgerRepository {
             .size
             .coerceAtLeast(if (profile.onboardingCompleted) 1 else 0)
 
+        val resolvedQuickTemplates = parseQuickTemplates(profile.quickTemplatesSerialized).map { tpl ->
+            val parentLabel = resolveTemplateParentCategoryLabel(
+                allCategories = allCategories,
+                categoryName = tpl.categoryName,
+                stickerKind = tpl.stickerKind,
+                stickerValue = tpl.stickerValue,
+            )
+            tpl.copy(
+                subtitle = if (tpl.accountName.isNotBlank()) "$parentLabel · ${tpl.accountName}" else parentLabel,
+            )
+        }
+
         return LedgerSnapshot(
             userProfile = UserProfile(
                 nickname = profile.nickname,
@@ -1135,7 +1153,7 @@ object LedgerRepository {
             accounts = uiAccounts,
             events = uiEvents,
             transactions = uiTransactions,
-            quickTemplates = parseQuickTemplates(profile.quickTemplatesSerialized),
+            quickTemplates = resolvedQuickTemplates,
             memoryStories = emptyList(),
         )
     }
@@ -1158,6 +1176,27 @@ object LedgerRepository {
         }
         return if (isNeg && absCents > 0L) "-$body" else body
     }
+}
+
+private fun resolveTemplateParentCategoryLabel(
+    allCategories: List<CategoryRecord>,
+    categoryName: String,
+    stickerKind: String,
+    stickerValue: String,
+): String {
+    val matched = if (stickerKind != "GLYPH" && stickerValue.isNotBlank()) {
+        allCategories.firstOrNull { !it.isArchived && it.stickerValue == stickerValue }
+            ?: allCategories.firstOrNull { it.stickerValue == stickerValue }
+    } else {
+        null
+    } ?: allCategories.firstOrNull { !it.isArchived && it.name == categoryName }
+        ?: allCategories.firstOrNull { it.name == categoryName }
+
+    val parent = matched?.parentId
+        ?.takeIf { it.isNotBlank() }
+        ?.let { pid -> allCategories.firstOrNull { it.id == pid } }
+
+    return parent?.name ?: matched?.name ?: categoryName
 }
 
 private const val QUICK_TEMPLATES_EMPTY_SENTINEL = "__EMPTY__"

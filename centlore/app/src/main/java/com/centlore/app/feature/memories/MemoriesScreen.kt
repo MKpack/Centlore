@@ -535,82 +535,35 @@ private fun CleanRealEventsView(
                 upperContent = {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            FlowerDiscIcon(
-                                glyph = defaultEvent.glyph,
-                                tone = FlowerSemanticTone.WHITE_TRANSLUCENT,
-                                size = 46.dp,
-                                iconSize = 20.dp,
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = defaultEvent.name,
-                                    style = TextStyle(
-                                        fontSize = 21.sp,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = (-0.5).sp,
-                                        color = cs.onPrimaryContainer,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Text(
-                                    text = defaultEvent.eventTypeLabel,
-                                    style = TextStyle(
-                                        fontSize = 11.5.sp,
-                                        color = cs.onPrimaryContainer.copy(alpha = 0.72f),
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(pillBg)
-                                .padding(horizontal = 11.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.memories_album_count_format, realMedia.size),
-                                style = TextStyle(
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.primary,
-                                    fontFeatureSettings = TABULAR_NUMS,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
+                        FlowerDiscIcon(
+                            glyph = defaultEvent.glyph,
+                            tone = FlowerSemanticTone.WHITE_TRANSLUCENT,
+                            size = 46.dp,
+                            iconSize = 20.dp,
+                        )
+                        Text(
+                            text = defaultEvent.name,
+                            style = TextStyle(
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-0.5).sp,
+                                color = cs.onPrimaryContainer,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
                     }
 
                     Spacer(Modifier.height(14.dp))
 
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SplitAmountText(
-                            cents = defaultEvent.spendCents,
-                            currencySize = 18.sp,
-                            wholeSize = 34.sp,
-                            decimalSize = 17.sp,
-                        )
-                        Text(
-                            text = stringResource(R.string.memories_total_tx_format, defaultEvent.displayTxCount),
-                            modifier = Modifier.padding(bottom = 4.dp),
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                color = cs.onPrimaryContainer.copy(alpha = 0.72f),
-                                fontFeatureSettings = TABULAR_NUMS,
-                            ),
-                        )
-                    }
+                    SplitAmountText(
+                        cents = defaultEvent.spendCents,
+                        currencySize = 18.sp,
+                        wholeSize = 34.sp,
+                        decimalSize = 17.sp,
+                    )
                 },
                 lowerContent = {
                     if (realMedia.isNotEmpty()) {
@@ -769,48 +722,27 @@ private fun CleanRealEventsView(
                                     size = 44.dp,
                                     iconSize = 19.dp,
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = ev.name,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(
-                                            fontSize = 15.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = cs.onSurface,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
-                                    Text(
-                                        text = ev.dateLocationSubtitle,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(fontSize = 11.5.sp, color = cs.onSurfaceVariant),
-                                    )
-                                }
-                            }
-                            Column(
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
                                 Text(
-                                    text = "¥ ${formatCentsGrouped(ev.spendCents)}",
+                                    text = ev.name,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = TextStyle(
                                         fontSize = 15.5.sp,
-                                        fontWeight = FontWeight.Black,
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = cs.onSurface,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                    ),
-                                )
-                                Text(
-                                    text = "${ev.displayTxCount} 笔 · ${evMedia.size} 张",
-                                    style = TextStyle(
-                                        fontSize = 11.sp,
-                                        color = cs.onSurfaceVariant,
-                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
                                 )
                             }
+                            Text(
+                                text = "¥ ${formatCentsGrouped(ev.spendCents)}",
+                                style = TextStyle(
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = cs.onSurface,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                ),
+                            )
                         }
 
                         if (evMedia.isNotEmpty()) {

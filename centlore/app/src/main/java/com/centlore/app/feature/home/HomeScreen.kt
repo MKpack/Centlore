@@ -302,6 +302,8 @@ fun HomeScreen(
                 // 05c_首页_事件视角
                 HomeEventScopeContent(
                     event = activeEvent,
+                    isAmountMasked = uiState.isAmountMasked,
+                    onToggleMask = onToggleMask,
                     stubBg = stubBg,
                     pillBg = pillBg,
                     onExitEventScope = onExitEventScope,
@@ -310,8 +312,14 @@ fun HomeScreen(
                     onTransactionClick = onTransactionClick,
                 )
             } else {
-                // 05_首页 / 05b_首页_深色（无预算纯票根总览 + 隐私小眼睛）
+                // 05_首页 / 05b_首页_深色（无预算纯票根总览 + 隐私小眼睛；轻点卡片进入该事件详情）
                 TicketNotchCard(
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onEventClick("ev_default", 1) },
+                    ),
                     cornerRadius = 30.dp,
                     notchRadius = 12.dp,
                     upperContent = {
@@ -484,6 +492,7 @@ fun HomeScreen(
                             TransactionRowItem(
                                 transaction = tx,
                                 shape = contiguousGroupItemShape(idx, uiState.recentTransactions.size),
+                                isAmountMasked = uiState.isAmountMasked,
                                 onClick = { onTransactionClick(tx.id) },
                             )
                         }
@@ -524,6 +533,7 @@ fun HomeScreen(
 
                 HomeRecentEventsGrid(
                     events = uiState.recentEvents,
+                    isAmountMasked = uiState.isAmountMasked,
                     onEventClick = { id -> onEventClick(id, 1) },
                 )
 
@@ -573,6 +583,8 @@ fun HomeScreen(
 @Composable
 private fun HomeEventScopeContent(
     event: LifeEvent,
+    isAmountMasked: Boolean,
+    onToggleMask: () -> Unit,
     stubBg: Color,
     pillBg: Color,
     @Suppress("UNUSED_PARAMETER") onExitEventScope: () -> Unit,
@@ -584,6 +596,12 @@ private fun HomeEventScopeContent(
     val dailyAvgCents = event.spendCents / event.durationDays.coerceAtLeast(1)
 
     TicketNotchCard(
+        modifier = Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            role = Role.Button,
+            onClick = onOpenEventRecords,
+        ),
         cornerRadius = 30.dp,
         notchRadius = 12.dp,
         upperContent = {
@@ -592,14 +610,30 @@ private fun HomeEventScopeContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = stringResource(R.string.home_event_net_spend),
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onToggleMask,
                     ),
-                )
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_event_net_spend),
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                        ),
+                    )
+                    EyeVisibilityIcon(
+                        masked = isAmountMasked,
+                        tint = cs.onPrimaryContainer.copy(alpha = 0.65f),
+                        size = 15.dp,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
@@ -618,12 +652,33 @@ private fun HomeEventScopeContent(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            SplitAmountText(
-                cents = event.spendCents,
-                currencySize = 20.sp,
-                wholeSize = 40.sp,
-                decimalSize = 20.sp,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (isAmountMasked) {
+                    Text(
+                        text = "¥ ****",
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Black,
+                            color = cs.onPrimaryContainer,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                } else {
+                    SplitAmountText(
+                        cents = event.spendCents,
+                        currencySize = 20.sp,
+                        wholeSize = 40.sp,
+                        decimalSize = 20.sp,
+                    )
+                }
+            }
             Spacer(Modifier.height(10.dp))
             CentloreWavyProgress(
                 targetProgress = event.dateProgress,
@@ -642,7 +697,7 @@ private fun HomeEventScopeContent(
                 )
                 HomeStubPill(
                     label = stringResource(R.string.home_event_daily_avg),
-                    valueText = "¥ ${formatCentsGrouped(dailyAvgCents)}",
+                    valueText = if (isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(dailyAvgCents)}",
                     backgroundColor = stubBg,
                     modifier = Modifier.weight(1f),
                 )
@@ -684,6 +739,7 @@ private fun HomeEventScopeContent(
                 transaction = tx,
                 shape = contiguousGroupItemShape(idx, evTxs.size),
                 showEventBadge = false,
+                isAmountMasked = isAmountMasked,
                 onClick = { onTransactionClick(tx.id) },
             )
         }

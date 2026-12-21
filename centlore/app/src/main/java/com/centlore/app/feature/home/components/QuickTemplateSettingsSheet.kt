@@ -180,7 +180,9 @@ fun QuickTemplateSettingsSheet(
                                     style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
                                 )
                                 Text(
-                                    text = "${tpl.categoryName} · ${tpl.accountName.ifBlank { stringResource(R.string.home_quick_tpl_default_acc) }}",
+                                    text = tpl.subtitle.ifBlank {
+                                        "${tpl.categoryName} · ${tpl.accountName.ifBlank { stringResource(R.string.home_quick_tpl_default_acc) }}"
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),

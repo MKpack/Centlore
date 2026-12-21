@@ -35,6 +35,7 @@ import com.centlore.app.feature.home.HomeEventCardModel
 fun HomeRecentEventsGrid(
     events: List<HomeEventCardModel>,
     onEventClick: (String) -> Unit,
+    isAmountMasked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -79,7 +80,7 @@ fun HomeRecentEventsGrid(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "¥ ${formatCentsCompact(ev.spendCents)}",
+                    text = if (isAmountMasked) "¥ ****" else "¥ ${formatCentsCompact(ev.spendCents)}",
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,

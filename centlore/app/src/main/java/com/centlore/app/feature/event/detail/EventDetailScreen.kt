@@ -224,7 +224,7 @@ fun EventDetailScreen(
                     Spacer(Modifier.size(40.dp))
                 }
 
-                // 无预算物理票根卡（持续时长 / 相册真实张数）
+                // 精简物理票根卡（去掉冗余归档文案与持续时长/相册张数，下方改放「日均支出」与「最大去向」双消费洞察）
                 TicketNotchCard(
                     cornerRadius = 30.dp,
                     notchRadius = 11.dp,
@@ -236,30 +236,20 @@ fun EventDetailScreen(
                             FlowerDiscIcon(
                                 glyph = uiState.glyph,
                                 tone = FlowerSemanticTone.WHITE_TRANSLUCENT,
-                                size = 50.dp,
+                                size = 48.dp,
                                 iconSize = 22.dp,
                                 modifier = Modifier.centloreSharedEventBadge(uiState.eventId),
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = uiState.title,
-                                    style = TextStyle(
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = (-0.5).sp,
-                                        color = cs.onPrimaryContainer,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Text(
-                                    text = uiState.dateLocationSubtitle,
-                                    style = TextStyle(
-                                        fontSize = 12.sp,
-                                        color = cs.onPrimaryContainer.copy(alpha = 0.72f),
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
+                            Text(
+                                text = uiState.title,
+                                style = TextStyle(
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-0.5).sp,
+                                    color = cs.onPrimaryContainer,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
                         }
 
                         Spacer(Modifier.height(14.dp))
@@ -277,16 +267,27 @@ fun EventDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             EventStatStubPill(
-                                label = stringResource(R.string.event_detail_duration),
-                                value = stringResource(R.string.common_duration_days_format, uiState.elapsedDays, uiState.totalDays),
+                                label = stringResource(R.string.event_detail_daily_avg_label),
+                                value = "¥ ${formatCentsGrouped(uiState.dailyAverageCents)}",
                                 backgroundColor = stubBg,
                                 modifier = Modifier.weight(1f),
                             )
+                            val topLabelValue = if (uiState.topCategoryName.isNotBlank() && uiState.topCategoryPercent > 0) {
+                                "${uiState.topCategoryName} · ${uiState.topCategoryPercent}%"
+                            } else {
+                                stringResource(R.string.event_detail_top_category_empty)
+                            }
                             EventStatStubPill(
-                                label = stringResource(R.string.event_detail_photos),
-                                value = stringResource(R.string.common_photo_count_format, viewerItems.size),
+                                label = stringResource(R.string.event_detail_top_category_label),
+                                value = topLabelValue,
                                 backgroundColor = stubBg,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { selectedSubTab = 2 },
+                                    ),
                             )
                         }
                     },

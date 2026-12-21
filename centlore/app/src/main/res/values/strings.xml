@@ -610,4 +610,9 @@
     <string name="media_delete_bill_redirect_title">需在对应账单中删除</string>
     <string name="media_delete_bill_redirect_desc">该照片关联了一笔记账记录，请前往对应账单详情页进行删除管理。</string>
     <string name="media_delete_bill_redirect_cta">前往账单</string>
+
+    <!-- Event Detail Financial Insights -->
+    <string name="event_detail_daily_avg_label">日均支出</string>
+    <string name="event_detail_top_category_label">最大去向</string>
+    <string name="event_detail_top_category_empty">暂无记录</string>
 </resources>

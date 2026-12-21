@@ -40,6 +40,7 @@ fun TransactionRowItem(
     transaction: Transaction,
     shape: Shape,
     showEventBadge: Boolean = true,
+    isAmountMasked: Boolean = false,
     onClick: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
@@ -153,11 +154,11 @@ fun TransactionRowItem(
             TransactionKind.TRANSFER -> "¥ "
         }
         Text(
-            text = "$prefix${formatCentsGrouped(transaction.amountCents)}",
+            text = if (isAmountMasked) "¥ ****" else "$prefix${formatCentsGrouped(transaction.amountCents)}",
             style = TextStyle(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (isIncome) cs.primary else cs.onSurface,
+                color = if (!isAmountMasked && isIncome) cs.primary else cs.onSurface,
                 fontFeatureSettings = TABULAR_NUMS,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),

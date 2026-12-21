@@ -76,6 +76,7 @@ fun CentloreWavyProgress(
             .height(14.dp),
         color = activeColor,
         trackColor = trackColor,
+        stopSize = 0.dp,
         amplitude = { animatedAmplitude },
         wavelength = 16.dp,
         waveSpeed = 8.dp,
