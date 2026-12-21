@@ -30,7 +30,7 @@
     <string name="nav_home">首页</string>
     <string name="nav_ledger">账目</string>
     <string name="nav_statistics">统计</string>
-    <string name="nav_memories">回忆</string>
+    <string name="nav_memories">相册</string>
     <string name="nav_add_record">记一笔</string>
     <string name="nav_profile_accounts">我</string>
 
@@ -298,7 +298,7 @@
     <!-- ========================================================= -->
     <!-- 08 Memories, Event Detail, Event List & D03 Select Event  -->
     <!-- ========================================================= -->
-    <string name="memories_title">回忆</string>
+    <string name="memories_title">相册</string>
     <string name="memories_mode_by_event">按事件</string>
     <string name="memories_mode_timeline">按时间线</string>
     <string name="memories_new_event">新建事件</string>
@@ -478,6 +478,9 @@
     <string name="profile_settings_hide_assets_title">打开账户页默认隐藏资产</string>
     <string name="profile_settings_hide_assets_sub_on">当前默认隐藏：点击头像进入后自动遮罩金额，点小眼睛或单项可临时查看</string>
     <string name="profile_settings_hide_assets_sub_off">当前默认显示：点击头像进入后直接展示总资产与各账户余额</string>
+    <string name="profile_settings_hide_monthly_expense_title">启动时默认隐藏本月支出</string>
+    <string name="profile_settings_hide_monthly_expense_sub_on">冷启动进入首页时自动遮罩本月支出、收入与结余</string>
+    <string name="profile_settings_hide_monthly_expense_sub_off">冷启动进入首页时直接显示本月收支金额</string>
     <string name="profile_settings_section_general">记账与外观</string>
     <string name="profile_settings_categories_sub">管理一级大类与二级品牌/单品贴纸</string>
     <string name="profile_settings_theme_sub">切换浅深色模式与 HCT 主题调色板</string>
@@ -515,7 +518,7 @@
     <string name="home_recent_empty_title">还没有记账记录</string>
     <string name="home_recent_empty_sub">点击右下角 +，记下你的第一笔生活收支</string>
     <string name="stats_empty_period">该周期暂无收支记录</string>
-    <string name="memories_timeline_empty_title">暂无时间线回忆</string>
+    <string name="memories_timeline_empty_title">暂无时间线照片</string>
     <string name="memories_timeline_empty_sub">记账时附上生活照片或视频，这里会自动沉淀为你的时光画册</string>
 
     <!-- Shopping Itemization -->
@@ -551,7 +554,7 @@
     <string name="guide_item_shopping_title">购物拆账 · 渠道与消费本质分离</string>
     <string name="guide_item_shopping_desc">选「购物」完成记账后自动跳转「补充购物清单」页，可按厨房物品、生活用品、零食等真实种类拆账并设置数量（支持下拉收起及在账单详情进入独立购物清单页编辑、删除与排序）；余数自动归入日常购物，满减优惠自动按占比分摊。</string>
     <string name="guide_item_events_title">生活事件与时光相册进度线</string>
-    <string name="guide_item_events_desc">点首页标题可切换「日常开销」或新建旅行、装修等独立事件；记账附图自动汇入相册与「回忆」时间进度线，点任意图片支持全屏高清缩放与轻点清屏。</string>
+    <string name="guide_item_events_desc">点首页标题可切换「日常开销」或新建旅行、装修等独立事件；记账附图与事件直接添加的照片自动汇入「相册」，点任意图片支持全屏高清缩放与轻点清屏。</string>
     <string name="guide_item_calendar_title">单色热力日历 &amp; 滑动切月</string>
     <string name="guide_item_calendar_desc">账目页日历支持左右滑月，用统一主题色深浅呈现每日消费热度并标注「今」日；统计页支持左右滑切月与「支出 / 收入」「按分类 / 按事件」切换。</string>
     <string name="guide_item_privacy_title">本地加密 &amp; 资产隐私保护</string>

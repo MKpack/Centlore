@@ -16,8 +16,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -57,7 +59,15 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val selectedScopeEventId = MutableStateFlow<String?>(null)
-    private val isAmountMasked = MutableStateFlow(false)
+    private val isAmountMasked = MutableStateFlow(repository.hideMonthlyExpenseByDefault.value)
+
+    init {
+        viewModelScope.launch {
+            repository.hideMonthlyExpenseByDefault.drop(1).collect { defaultHidden ->
+                isAmountMasked.value = defaultHidden
+            }
+        }
+    }
 
     private fun buildHomeState(
         snap: com.centlore.app.core.data.LedgerSnapshot,
@@ -118,7 +128,7 @@ class HomeViewModel(
             snap = repository.snapshot.value,
             cats = repository.categories.value,
             scopeEventId = null,
-            masked = false,
+            masked = repository.hideMonthlyExpenseByDefault.value,
         ),
     )
 

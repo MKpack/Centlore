@@ -64,6 +64,7 @@ fun ProfileSettingsRoute(
     onOpenThemeSettings: () -> Unit,
 ) {
     val hideAssetsByDefault by LedgerRepository.hideAssetsByDefault.collectAsState()
+    val hideMonthlyExpenseByDefault by LedgerRepository.hideMonthlyExpenseByDefault.collectAsState()
     val snapshot by LedgerRepository.snapshot.collectAsState()
     val categories by LedgerRepository.categories.collectAsState()
     var showQuickTemplateSheet by remember { mutableStateOf(false) }
@@ -71,8 +72,10 @@ fun ProfileSettingsRoute(
 
     ProfileSettingsScreen(
         hideAssetsByDefault = hideAssetsByDefault,
+        hideMonthlyExpenseByDefault = hideMonthlyExpenseByDefault,
         quickTemplateCount = snapshot.quickTemplates.size,
         onToggleHideAssetsByDefault = LedgerRepository::setHideAssetsByDefault,
+        onToggleHideMonthlyExpenseByDefault = LedgerRepository::setHideMonthlyExpenseByDefault,
         onBack = onBack,
         onOpenQuickTemplates = { showQuickTemplateSheet = true },
         onOpenCategoryManagement = onOpenCategoryManagement,
@@ -101,8 +104,10 @@ fun ProfileSettingsRoute(
 @Composable
 fun ProfileSettingsScreen(
     hideAssetsByDefault: Boolean,
+    hideMonthlyExpenseByDefault: Boolean = false,
     quickTemplateCount: Int = 0,
     onToggleHideAssetsByDefault: (Boolean) -> Unit,
+    onToggleHideMonthlyExpenseByDefault: (Boolean) -> Unit = {},
     onBack: () -> Unit,
     onOpenQuickTemplates: () -> Unit = {},
     onOpenCategoryManagement: () -> Unit,
@@ -154,60 +159,118 @@ fun ProfileSettingsScreen(
                 ),
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(cs.surfaceContainerLow)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Switch,
-                        onClick = { onToggleHideAssetsByDefault(!hideAssetsByDefault) },
-                    )
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                EyeVisibilityIcon(
-                    masked = hideAssetsByDefault,
-                    tint = cs.primary,
-                    size = 22.dp,
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(contiguousGroupItemShape(0, 2))
+                        .background(cs.surfaceContainerLow)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Switch,
+                            onClick = { onToggleHideAssetsByDefault(!hideAssetsByDefault) },
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.profile_settings_hide_assets_title),
-                        style = TextStyle(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onSurface,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
+                    EyeVisibilityIcon(
+                        masked = hideAssetsByDefault,
+                        tint = cs.primary,
+                        size = 22.dp,
                     )
-                    Text(
-                        text = if (hideAssetsByDefault) {
-                            stringResource(R.string.profile_settings_hide_assets_sub_on)
-                        } else {
-                            stringResource(R.string.profile_settings_hide_assets_sub_off)
-                        },
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            color = cs.onSurfaceVariant,
-                            lineHeight = 17.sp,
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.profile_settings_hide_assets_title),
+                            style = TextStyle(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        Text(
+                            text = if (hideAssetsByDefault) {
+                                stringResource(R.string.profile_settings_hide_assets_sub_on)
+                            } else {
+                                stringResource(R.string.profile_settings_hide_assets_sub_off)
+                            },
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                color = cs.onSurfaceVariant,
+                                lineHeight = 17.sp,
+                            ),
+                        )
+                    }
+                    Switch(
+                        checked = hideAssetsByDefault,
+                        onCheckedChange = onToggleHideAssetsByDefault,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = cs.onPrimary,
+                            checkedTrackColor = cs.primary,
                         ),
                     )
                 }
-                Switch(
-                    checked = hideAssetsByDefault,
-                    onCheckedChange = onToggleHideAssetsByDefault,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = cs.onPrimary,
-                        checkedTrackColor = cs.primary,
-                    ),
-                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(contiguousGroupItemShape(1, 2))
+                        .background(cs.surfaceContainerLow)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Switch,
+                            onClick = { onToggleHideMonthlyExpenseByDefault(!hideMonthlyExpenseByDefault) },
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    EyeVisibilityIcon(
+                        masked = hideMonthlyExpenseByDefault,
+                        tint = cs.primary,
+                        size = 22.dp,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.profile_settings_hide_monthly_expense_title),
+                            style = TextStyle(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        Text(
+                            text = if (hideMonthlyExpenseByDefault) {
+                                stringResource(R.string.profile_settings_hide_monthly_expense_sub_on)
+                            } else {
+                                stringResource(R.string.profile_settings_hide_monthly_expense_sub_off)
+                            },
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                color = cs.onSurfaceVariant,
+                                lineHeight = 17.sp,
+                            ),
+                        )
+                    }
+                    Switch(
+                        checked = hideMonthlyExpenseByDefault,
+                        onCheckedChange = onToggleHideMonthlyExpenseByDefault,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = cs.onPrimary,
+                            checkedTrackColor = cs.primary,
+                        ),
+                    )
+                }
             }
 
             Spacer(Modifier.height(20.dp))

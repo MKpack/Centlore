@@ -270,12 +270,6 @@ fun EventDetailScreen(
                             wholeSize = 40.sp,
                             decimalSize = 20.sp,
                         )
-
-                        Spacer(Modifier.height(10.dp))
-
-                        CentloreWavyProgress(
-                            targetProgress = uiState.dateProgress,
-                        )
                     },
                     lowerContent = {
                         Row(

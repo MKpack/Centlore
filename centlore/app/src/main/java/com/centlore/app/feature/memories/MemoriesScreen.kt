@@ -611,59 +611,42 @@ private fun CleanRealEventsView(
                             ),
                         )
                     }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    CentloreWavyProgress(targetProgress = defaultEvent.dateProgress)
                 },
                 lowerContent = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        if (realMedia.isNotEmpty()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                realMedia.take(3).forEach { (file, isVideo) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(11.dp)),
-                                    ) {
-                                        LocalMediaThumbnail(
-                                            file = file,
-                                            isVideo = isVideo,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    }
+                    if (realMedia.isNotEmpty()) {
+                        // 不再展示「进入相册与目录」，直接横向排满 5 张等宽圆角图片铺满横条
+                        val slots = 5
+                        val shown = realMedia.take(slots)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            shown.forEach { (file, isVideo) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(13.dp)),
+                                ) {
+                                    LocalMediaThumbnail(
+                                        file = file,
+                                        isVideo = isVideo,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
                                 }
                             }
-                        } else {
-                            Text(
-                                text = stringResource(R.string.memories_event_card_no_photos_yet),
-                                style = TextStyle(
-                                    fontSize = 12.sp,
-                                    color = cs.onPrimaryContainer.copy(alpha = 0.68f),
-                                ),
-                            )
+                            repeat((slots - shown.size).coerceAtLeast(0)) {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(pillBg)
-                                .padding(horizontal = 13.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.memories_open_event_cta),
-                                style = TextStyle(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.primary,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.memories_event_card_no_photos_yet),
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                color = cs.onPrimaryContainer.copy(alpha = 0.68f),
+                            ),
+                        )
                     }
                 },
             )
@@ -831,12 +814,18 @@ private fun CleanRealEventsView(
                         }
 
                         if (evMedia.isNotEmpty()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                evMedia.take(4).forEach { (file, isVideo) ->
+                            val slots = 5
+                            val shown = evMedia.take(slots)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                shown.forEach { (file, isVideo) ->
                                     Box(
                                         modifier = Modifier
-                                            .size(54.dp)
-                                            .clip(RoundedCornerShape(14.dp)),
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(13.dp)),
                                     ) {
                                         LocalMediaThumbnail(
                                             file = file,
@@ -844,6 +833,9 @@ private fun CleanRealEventsView(
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }
+                                }
+                                repeat((slots - shown.size).coerceAtLeast(0)) {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }

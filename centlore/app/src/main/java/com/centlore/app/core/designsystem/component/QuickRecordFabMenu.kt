@@ -69,25 +69,7 @@ fun QuickRecordFabMenuOverlay(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 顶部说明提示胶囊
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(cs.surface.copy(alpha = 0.92f))
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.quick_menu_hint_top),
-                    style = TextStyle(
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = cs.onSurfaceVariant,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-            }
-
-            // 3 个高频快捷模板胶囊
+            // 高频快捷模板胶囊（去掉全部提示语句，保持干净利落）
             templates.forEach { tpl ->
                 val interaction = remember { MutableInteractionSource() }
                 Row(
@@ -226,30 +208,12 @@ fun QuickRecordFabMenuOverlay(
 
             Spacer(Modifier.height(2.dp))
 
-            // 底部提示 + Cookie8Sided 形变关闭钮 ×
+            // 底部 Cookie8Sided 形变关闭钮 ×（去掉提示文案）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.quick_menu_hint_bottom),
-                        style = TextStyle(
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.92f),
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-
                 val closeInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier

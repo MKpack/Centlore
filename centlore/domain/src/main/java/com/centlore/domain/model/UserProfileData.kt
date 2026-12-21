@@ -10,5 +10,6 @@ data class UserProfileData(
     val pendingLiabilityCents: Long = 0L,
     val onboardingCompleted: Boolean = false,
     val hideAssetsByDefault: Boolean = true,
+    val hideMonthlyExpenseByDefault: Boolean = false,
     val quickTemplatesSerialized: String = "",
 )

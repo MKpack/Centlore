@@ -141,21 +141,15 @@ fun QuickTemplateSettingsSheet(
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.home_quick_tpl_sheet_title),
-                    style = TextStyle(
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Black,
-                        color = cs.onSurface,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-                Text(
-                    text = stringResource(R.string.home_quick_tpl_sheet_sub),
-                    style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
-                )
-            }
+            Text(
+                text = stringResource(R.string.home_quick_tpl_sheet_title),
+                style = TextStyle(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    color = cs.onSurface,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
 
             // 已有快捷模板（带品牌贴纸）
             if (templates.isNotEmpty()) {

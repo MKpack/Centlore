@@ -401,8 +401,8 @@ class StatisticsViewModel(
                 val unitList = grouped[name].orEmpty()
                 val cents = unitList.sumOf { it.effectiveCents }
                 val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
-                val bar = if (cents > 0L) {
-                    ((cents.toFloat() / maxAmount.toFloat()) * 0.86f).coerceIn(0.10f, 0.92f)
+                val bar = if (cents > 0L && total > 0L) {
+                    (cents.toFloat() / total.toFloat()).coerceIn(0.06f, 1.0f)
                 } else {
                     0.04f
                 }
@@ -482,7 +482,11 @@ class StatisticsViewModel(
             val ev = evMap[evId]
             val cents = list.sumOf { it.amountCents }
             val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
-            val bar = ((cents.toFloat() / maxAmount.toFloat()) * 0.86f).coerceIn(0.12f, 0.92f)
+            val bar = if (cents > 0L && total > 0L) {
+                (cents.toFloat() / total.toFloat()).coerceIn(0.06f, 1.0f)
+            } else {
+                0.04f
+            }
             CategoryRankSliceUi(
                 name = ev?.name ?: "我的日常",
                 amountCents = cents,

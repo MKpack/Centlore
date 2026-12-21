@@ -178,6 +178,9 @@ object LedgerRepository {
     private val _hideAssetsByDefault = MutableStateFlow(true)
     val hideAssetsByDefault: StateFlow<Boolean> = _hideAssetsByDefault.asStateFlow()
 
+    private val _hideMonthlyExpenseByDefault = MutableStateFlow(false)
+    val hideMonthlyExpenseByDefault: StateFlow<Boolean> = _hideMonthlyExpenseByDefault.asStateFlow()
+
     // null 表示启动时 DataStore 尚未完成首次读取；读取完成后变为 true/false，防止冷启动闪现欢迎页
     private val _onboardingCompleted = MutableStateFlow<Boolean?>(null)
     val onboardingCompleted: StateFlow<Boolean?> = _onboardingCompleted.asStateFlow()
@@ -310,6 +313,13 @@ object LedgerRepository {
         }
     }
 
+    fun setHideMonthlyExpenseByDefault(hidden: Boolean) {
+        _hideMonthlyExpenseByDefault.value = hidden
+        container?.let { c ->
+            ioScope.launch { c.userPreferencesRepository.setHideMonthlyExpenseByDefault(hidden) }
+        }
+    }
+
     fun addQuickTemplate(
         title: String,
         amountCents: Long,
@@ -392,6 +402,7 @@ object LedgerRepository {
                 )
                 _currencyCode.value = profile.currencyCode
                 _hideAssetsByDefault.value = profile.hideAssetsByDefault
+                _hideMonthlyExpenseByDefault.value = profile.hideMonthlyExpenseByDefault
                 _onboardingCompleted.value = profile.onboardingCompleted
                 dataStoreHydrated = true
                 refreshStartupReady()
@@ -880,35 +891,61 @@ object LedgerRepository {
 
         val resolvedCategoryName = if (kind == TransactionKind.TRANSFER) "转账" else categoryName
         val title = note.trim().ifEmpty { resolvedCategoryName }
-        val resolvedCategoryId = when {
+        // 统一按 categoryId → 二级贴纸标识 → 分类名精准匹配分类表，彻底修复快捷模板二级子类（如公交/地铁/瑞幸等）误落入「日常购物」的 Bug
+        val allCats = _categories.value
+        val matchedCategory = when {
+            kind == TransactionKind.TRANSFER -> null
+            categoryId.isNotBlank() -> allCats.firstOrNull { it.id == categoryId }
+            else -> null
+        } ?: if (kind != TransactionKind.TRANSFER && stickerKind != "GLYPH" && stickerValue.isNotBlank()) {
+            allCats.firstOrNull { !it.isArchived && it.stickerValue == stickerValue }
+                ?: allCats.firstOrNull { it.stickerValue == stickerValue }
+        } else {
+            null
+        } ?: if (kind != TransactionKind.TRANSFER) {
+            allCats.firstOrNull { !it.isArchived && it.name == categoryName }
+                ?: allCats.firstOrNull { it.name == categoryName }
+        } else {
+            null
+        }
+        val matchedParentCategory = matchedCategory?.parentId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { pid -> allCats.firstOrNull { it.id == pid } }
+
+        val resolvedCategoryId = matchedCategory?.id ?: when {
             categoryId.isNotBlank() -> categoryId
-            else -> _categories.value.firstOrNull { !it.isArchived && it.name == categoryName }?.id ?: when {
-                kind == TransactionKind.INCOME -> "cat_salary"
-                categoryName == "餐饮" -> "cat_dining"
-                categoryName in setOf("交通", "通勤") -> "cat_transit"
-                categoryName == "购物" -> "cat_shopping"
-                categoryName == "娱乐" -> "cat_leisure"
-                categoryName in setOf("厨房物品", "厨余物品") -> "cat_kitchen"
-                categoryName in setOf("生活用品", "居家") -> "cat_daily_goods"
-                categoryName == "生活缴费" -> "cat_utilities"
-                categoryName == "医疗" -> "cat_medical"
-                categoryName == "人情" -> "cat_social"
-                categoryName == "运动" -> "cat_fitness"
-                categoryName == "数码" -> "cat_digital"
-                else -> "cat_dining"
-            }
+            kind == TransactionKind.INCOME -> "cat_salary"
+            categoryName == "餐饮" -> "cat_dining"
+            categoryName in setOf("交通", "通勤") -> "cat_transit"
+            categoryName == "购物" -> "cat_shopping"
+            categoryName == "娱乐" -> "cat_leisure"
+            categoryName in setOf("厨房物品", "厨余物品") -> "cat_kitchen"
+            categoryName in setOf("生活用品", "居家") -> "cat_daily_goods"
+            categoryName == "生活缴费" -> "cat_utilities"
+            categoryName == "医疗" -> "cat_medical"
+            categoryName == "人情" -> "cat_social"
+            categoryName == "运动" -> "cat_fitness"
+            categoryName == "数码" -> "cat_digital"
+            else -> "cat_dining"
         }
         val resolvedStatsGroup = statsGroup.ifBlank {
-            when (kind) {
-                TransactionKind.INCOME -> "工资收入"
-                TransactionKind.TRANSFER -> "账户转账"
-                TransactionKind.EXPENSE -> when (categoryName) {
-                    "餐饮", "饮品" -> "餐饮美食"
-                    "交通", "通勤", "旅行" -> "交通出行"
-                    "居家", "医疗", "运动" -> "居住生活"
-                    else -> "日常购物"
+            matchedCategory?.statsGroup?.takeIf { it.isNotBlank() }
+                ?: matchedParentCategory?.statsGroup?.takeIf { it.isNotBlank() }
+                ?: when (kind) {
+                    TransactionKind.INCOME -> "工资收入"
+                    TransactionKind.TRANSFER -> "账户转账"
+                    TransactionKind.EXPENSE -> when (categoryName) {
+                        "餐饮", "饮品", "零食" -> "餐饮美食"
+                        "交通", "通勤", "旅行" -> "交通出行"
+                        "厨房物品", "厨余物品" -> "厨房物品"
+                        "生活用品", "居家" -> "生活用品"
+                        "生活缴费" -> "生活缴费"
+                        "娱乐" -> "休闲玩乐"
+                        "医疗", "运动" -> "运动健康"
+                        "人情" -> "人情往来"
+                        else -> "日常购物"
+                    }
                 }
-            }
         }
         val txId = "tx_new_${System.currentTimeMillis()}"
         val boundItems = items.mapIndexed { idx, item ->
@@ -1000,7 +1037,7 @@ object LedgerRepository {
                 kind = if (tx.kind == DomainTransactionKind.INCOME) TransactionKind.INCOME else TransactionKind.EXPENSE,
                 categoryName = tx.categoryName,
                 parentCategoryName = parentCatName,
-                statsGroup = tx.statsGroup,
+                statsGroup = catRec?.statsGroup?.takeIf { it.isNotBlank() } ?: tx.statsGroup,
                 glyph = runCatching { GlyphKind.valueOf(tx.glyphKey) }.getOrDefault(GlyphKind.COFFEE),
                 tone = runCatching { FlowerSemanticTone.valueOf(tx.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
                 accountName = tx.accountName,
@@ -1178,9 +1215,9 @@ private fun parseQuickTemplates(raw: String): List<QuickTemplateItem> {
 }
 
 private fun defaultQuickTemplates(): List<QuickTemplateItem> = listOf(
-    QuickTemplateItem("tpl_subway", "地铁通勤", "快捷模板", "交通", "微信支付", 400L, GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
-    QuickTemplateItem("tpl_coffee", "早咖", "快捷模板", "饮品", "微信支付", 1_500L, GlyphKind.DRINK_CUP, FlowerSemanticTone.SALAD_WECHAT),
-    QuickTemplateItem("tpl_lunch", "午饭", "快捷模板", "餐饮", "支付宝", 1_800L, GlyphKind.DINING_BOWL, FlowerSemanticTone.DINING),
+    QuickTemplateItem("tpl_subway", "地铁通勤", "交通 · 微信支付", "交通", "微信支付", 400L, GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
+    QuickTemplateItem("tpl_coffee", "早咖", "饮品 · 微信支付", "饮品", "微信支付", 1_500L, GlyphKind.DRINK_CUP, FlowerSemanticTone.SALAD_WECHAT),
+    QuickTemplateItem("tpl_lunch", "午饭", "餐饮 · 支付宝", "餐饮", "支付宝", 1_800L, GlyphKind.DINING_BOWL, FlowerSemanticTone.DINING),
 )
 
 private fun seedDefaultEvents(): List<LifeEvent> {
