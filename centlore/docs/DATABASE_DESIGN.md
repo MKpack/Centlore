@@ -240,3 +240,16 @@ erDiagram
 - **备份导出与导入性能**：
   - 推荐使用 **口令加密 JSON/Gzip 快照（`.clbak`）+ 打包 `attachments/` 图片目录**，跨设备换机与表版本演进完全兼容；
   - 批量导入时包裹在单个 `database.withTransaction` 内分块（500~1000 条/批）执行批量 `insertAll`，2 万条记录耗时约 `200ms ~ 500ms`。
+
+---
+
+## 5. Schema v7 演进设计：全量结构化入库 + 通称/门店/商品三层模型（规划中）
+
+> 对应产品定义详见根目录 [centlore_v1.0_产品文档.md](../../centlore_v1.0_产品文档.md) 附录 D。
+
+### 5.1 核心架构变更
+1. **移除 DataStore `|` 拼接集合字段**：将当前存于 `centlore_user_prefs` 的 `quickTemplatesSerialized`、`customEventIconsSerialized` 迁出为独立 Room 表（`quick_templates`、`custom_event_icons`），DataStore 仅保留单值偏好。
+2. **`categories`（表 3）新增 `nodeType` 字段**：区分 `CATEGORY`（一级大类）、`GENERIC`（二级通称，如粉面/盖饭）、`MERCHANT`（二级门店/连锁品牌，如肯德基/瑞幸）。
+3. **新增 `merchant_products`（表 7）**：以 `merchantCategoryId` 外键关联门店节点（`ON DELETE CASCADE`），存储该门店下的具体商品/餐品、参考单价、图标贴纸、`usageCount`（点单频次）与 `lastUsedAtEpochMs`。
+4. **`transaction_items`（表 5）新增 `productId` 可空外键**：关联 `merchant_products(id)`（`ON DELETE SET NULL`），让「购物拆账清单」与「门店具体点单（在 KFC 吃了什么）」统一落库，同时仍以 `transactions.amountCents` 为唯一实付统计口径。
+
