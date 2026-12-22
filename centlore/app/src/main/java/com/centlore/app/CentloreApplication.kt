@@ -3,14 +3,17 @@ package com.centlore.app
 import android.app.Application
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.data.di.CentloreDataContainer
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
+@HiltAndroidApp
 class CentloreApplication : Application() {
+
+    @Inject
     lateinit var container: CentloreDataContainer
-        private set
 
     override fun onCreate() {
         super.onCreate()
-        container = CentloreDataContainer(this)
         instance = this
         LedgerRepository.bindPersistence(container)
         LedgerRepository.ensureStandaloneEventPhotosLoaded(this)

@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -20,16 +21,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
-import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CentloreSplashOverlay
-import com.centlore.app.core.designsystem.theme.AppearanceMode
 import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.navigation.CentloreDestinations
 import com.centlore.app.navigation.CentloreNavHost
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 // 继承 FragmentActivity 以原生支持 AndroidX BiometricPrompt 生物识别解锁
+@AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+
+    private val mainViewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -37,33 +42,35 @@ class MainActivity : FragmentActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        when (intent?.getStringExtra("appearance_mode")?.lowercase()) {
-            "dark" -> LedgerRepository.setAppearanceMode(AppearanceMode.DARK)
-            "light" -> LedgerRepository.setAppearanceMode(AppearanceMode.LIGHT)
-            "system" -> LedgerRepository.setAppearanceMode(AppearanceMode.SYSTEM)
-        }
+        mainViewModel.applyIntentAppearanceMode(intent?.getStringExtra("appearance_mode"))
 
-        val rawRoute = intent?.getStringExtra("start_route")
-        val onboardingStep = when (rawRoute) {
-            "onboarding/profile" -> 0
-            "onboarding/accounts" -> 1
-            "onboarding/event-name" -> 2
-            else -> intent?.getIntExtra("onboarding_step", 0) ?: 0
-        }
-        val explicitRoute = when (rawRoute) {
-            "onboarding/profile",
-            "onboarding/accounts",
-            "onboarding/event-name",
-            -> CentloreDestinations.ONBOARDING_FLOW
-            else -> rawRoute
+        // 调试用
+        val onboardingStep: Int
+        val explicitRoute: String?
+        if (BuildConfig.DEBUG) {
+            val rawRoute = intent?.getStringExtra("start_route")
+            onboardingStep = when (rawRoute) {
+                "onboarding/profile" -> 0
+                "onboarding/accounts" -> 1
+                "onboarding/event-name" -> 2
+                else -> intent?.getIntExtra("onboarding_step", 0) ?: 0
+            }
+            explicitRoute = when (rawRoute) {
+                "onboarding/profile",
+                "onboarding/accounts",
+                "onboarding/event-name",
+                    -> CentloreDestinations.ONBOARDING_FLOW
+                else -> rawRoute
+            }
+        } else {
+            explicitRoute = null
+            onboardingStep = 0
         }
 
         setContent {
-            val themeSettings by LedgerRepository.themeSettings.collectAsState()
-            val startupReady by LedgerRepository.startupReady.collectAsState()
-            val onboardingCompleted by LedgerRepository.onboardingCompleted.collectAsState()
+            val uiState by mainViewModel.uiState.collectAsState()
 
-            CentloreTheme(settings = themeSettings) {
+            CentloreTheme(settings = uiState.themeSettings) {
                 if (explicitRoute != null) {
                     CentloreNavHost(
                         startDestination = explicitRoute,
@@ -73,16 +80,16 @@ class MainActivity : FragmentActivity() {
                     // 冷启动开屏最小展示节拍，让 SQLCipher + DataStore 加载与品牌入场动画无缝衔接，避免白屏闪切
                     var minSplashBeatDone by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
-                        delay(560L)
+                        delay(0.56.seconds)
                         minSplashBeatDone = true
                     }
 
-                    val dataHydrated = startupReady && onboardingCompleted != null
+                    val dataHydrated = uiState.dataHydrated
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (dataHydrated) {
                             // 锁定本次会话起始路由，防止首登完成写回 true 时 NavHost 重置起始目的地
                             val resolvedStart = remember {
-                                if (onboardingCompleted == true) {
+                                if (uiState.onboardingCompleted == true) {
                                     CentloreDestinations.HOME
                                 } else {
                                     CentloreDestinations.WELCOME

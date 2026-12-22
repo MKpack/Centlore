@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -184,25 +185,6 @@ object LedgerRepository {
 
     private val _customEventIcons = MutableStateFlow<List<CustomEventIconItem>>(emptyList())
     val customEventIcons: StateFlow<List<CustomEventIconItem>> = _customEventIcons.asStateFlow()
-
-    // null 表示启动时 DataStore 尚未完成首次读取；读取完成后变为 true/false，防止冷启动闪现欢迎页
-    private val _onboardingCompleted = MutableStateFlow<Boolean?>(null)
-    val onboardingCompleted: StateFlow<Boolean?> = _onboardingCompleted.asStateFlow()
-
-    private val _startupReady = MutableStateFlow(false)
-    val startupReady: StateFlow<Boolean> = _startupReady.asStateFlow()
-
-    @Volatile
-    private var dataStoreHydrated = false
-
-    @Volatile
-    private var roomSnapshotHydrated = false
-
-    private fun refreshStartupReady() {
-        if (dataStoreHydrated && roomSnapshotHydrated && !_startupReady.value) {
-            _startupReady.value = true
-        }
-    }
 
     fun setCurrencyCode(code: String) {
         _currencyCode.value = code
@@ -379,17 +361,24 @@ object LedgerRepository {
     }
 
     fun completeOnboarding(defaultEventName: String? = null) {
-        val trimmedEvent = defaultEventName?.trim()?.take(16)
-        if (!trimmedEvent.isNullOrEmpty()) {
-            _snapshot.update { it.copy(defaultEventName = trimmedEvent) }
-        }
-        _onboardingCompleted.value = true
+        val trimmedEvent = defaultEventName?.trim()?.take(16).orEmpty().ifEmpty { "我的日常" }
+        _snapshot.update { it.copy(defaultEventName = trimmedEvent) }
         container?.let { c ->
             ioScope.launch {
-                if (!trimmedEvent.isNullOrEmpty()) {
-                    c.userPreferencesRepository.updateDefaultEventName(trimmedEvent)
-                    c.ledgerRepository.updateDefaultEventName(trimmedEvent)
-                }
+                c.userPreferencesRepository.updateDefaultEventName(trimmedEvent)
+                // 在用户首次完成引导时创建其命名的默认常驻事件，而不在未登录启动阶段提前预置
+                c.ledgerRepository.upsertEvent(
+                    LifeEventRecord(
+                        id = "ev_default",
+                        name = trimmedEvent,
+                        isDefault = true,
+                        dateLocationSubtitle = "常驻生活事件 · 每日日常归档",
+                        glyphKey = GlyphKind.DAILY_JOURNAL.name,
+                        toneKey = FlowerSemanticTone.PRIMARY_CONTAINER.name,
+                        budgetCents = 500_000L,
+                        durationDays = 30,
+                    ),
+                )
                 c.userPreferencesRepository.setOnboardingCompleted(true)
             }
         }
@@ -418,15 +407,19 @@ object LedgerRepository {
                 _hideAssetsByDefault.value = profile.hideAssetsByDefault
                 _hideMonthlyExpenseByDefault.value = profile.hideMonthlyExpenseByDefault
                 _customEventIcons.value = parseCustomEventIcons(profile.customEventIconsSerialized)
-                _onboardingCompleted.value = profile.onboardingCompleted
-                dataStoreHydrated = true
-                refreshStartupReady()
             }
         }
 
-        // 先完成数据库预置/迁移校验，再开始订阅 Room 快照，确保冷启动首帧即含完整真实数据、绝不闪现空态
+        // 先判断登录态：仅在未完成首登（onboardingCompleted == false）时执行一次预置初始化，
+        // 已登录用户则跳过预置写入，绝不覆盖或重新补插用户删改过的预置内容
         ioScope.launch {
-            dataContainer.ledgerRepository.seedInitialDataIfEmpty()
+            val alreadyLoggedIn = dataContainer.userPreferencesRepository
+                .observeUserProfile()
+                .first()
+                .onboardingCompleted
+            if (!alreadyLoggedIn) {
+                dataContainer.ledgerRepository.seedInitialDataIfEmpty()
+            }
 
             // 实时订阅表 3 分类列表（预置 + 自定义）
             launch {
@@ -462,10 +455,6 @@ object LedgerRepository {
                 mapToUiSnapshot(room.accounts, room.events, room.transactions, room.allItems, allCats, profile, drafts)
             }.collect { uiSnapshot ->
                 _snapshot.value = uiSnapshot
-                if (!roomSnapshotHydrated) {
-                    roomSnapshotHydrated = true
-                    refreshStartupReady()
-                }
             }
         }
     }
@@ -1309,7 +1298,6 @@ object LedgerRepository {
                 recordedDays = realRecordedDays,
             ),
             defaultEventName = profile.defaultEventName,
-            monthlyBudgetCents = profile.monthlyBudgetCents,
             pendingLiabilityCents = profile.pendingLiabilityCents,
             accounts = uiAccounts,
             events = uiEvents,

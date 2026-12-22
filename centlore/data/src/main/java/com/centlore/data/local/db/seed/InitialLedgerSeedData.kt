@@ -1,31 +1,10 @@
 package com.centlore.data.local.db.seed
 
-import com.centlore.data.local.db.entity.AccountEntity
 import com.centlore.data.local.db.entity.CategoryEntity
-import com.centlore.data.local.db.entity.LifeEventEntity
-import com.centlore.data.local.db.entity.TransactionEntity
-import com.centlore.data.local.db.entity.TransactionItemEntity
 import com.centlore.domain.model.DomainTransactionKind
 
 internal object InitialLedgerSeedData {
-    // 表 1：初始账户（首次启动完全为空，由用户按需自行添加）
-    fun accounts(now: Long = System.currentTimeMillis()): List<AccountEntity> = emptyList()
-
-    // 表 2：仅保留用户默认常驻事件（零演示假事件）
-    fun events(now: Long = System.currentTimeMillis()): List<LifeEventEntity> = listOf(
-        LifeEventEntity("ev_default", "我的日常", true, "常驻生活事件 · 每日日常归档", "DAILY_JOURNAL", "PRIMARY_CONTAINER", 500_000L, 30, now),
-    )
-
-    // 历史版本写入的演示假事件与演示假账单 ID，用于老库自动清理（绝不影响用户真实创建的账单与事件）
-    val DEMO_EVENT_IDS: List<String> = listOf("ev_grad_trip", "ev_fitness", "ev_pc", "ev_nanjing")
-    val DEMO_TRANSACTION_IDS: List<String> = listOf(
-        "tx_1", "tx_2", "tx_3", "tx_4", "tx_5", "tx_6", "tx_7", "tx_8", "tx_9", "tx_10",
-        "ev_trip_1", "ev_trip_2", "ev_trip_3", "ev_trip_4",
-        "ev_fit_2", "ev_pc_1", "ev_pc_2",
-        "ev_nj_1", "ev_nj_2", "ev_nj_3", "ev_nj_4",
-    )
-
-    // 表 3：预置分类表（聚焦真实高频日常生活：吃、喝、零嘴、出行、购物、服饰、玩乐、运动、居家、数码、医疗、人情；旅行归入独立生活事件）
+    // 表 3：预置分类表（仅在首次未登录初始化时执行一次写入，后续由用户自由增删改，绝不再覆盖）
     fun categories(now: Long = System.currentTimeMillis()): List<CategoryEntity> = listOf(
         // 支出一级大类（12 项明确日常生活场景）
         CategoryEntity("cat_dining", "餐饮", DomainTransactionKind.EXPENSE.name, "餐饮美食", "DINING_BOWL", "DINING", true, 0, false, now),
@@ -154,10 +133,4 @@ internal object InitialLedgerSeedData {
         CategoryEntity("cat_sub_telecom", "话费宽带", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "TRANSIT", true, 1003, false, now + 1003, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_telecom"),
         CategoryEntity("cat_sub_subscription", "会员订阅", DomainTransactionKind.EXPENSE.name, "生活缴费", "UTILITIES_BOLT", "SALAD_WECHAT", true, 1004, false, now + 1004, parentId = "cat_utilities", stickerKind = "BRAND_STICKER", stickerValue = "sticker_subscription"),
     )
-
-    // 表 4：正式启用零假流水
-    fun transactions(base: Long = System.currentTimeMillis()): List<TransactionEntity> = emptyList()
-
-    // 表 5：正式启用零假明细
-    fun transactionItems(): List<TransactionItemEntity> = emptyList()
 }

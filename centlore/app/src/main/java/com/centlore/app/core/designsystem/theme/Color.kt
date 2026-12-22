@@ -302,8 +302,9 @@ data class CentloreThemeSettings(
     val preset: CentlorePalettePreset = CentlorePalettePreset.NORDIC_TEAL,
     val useCustomSeed: Boolean = false,
     val customHue: Float = 186f, // 约对应 #0E6E67 青瓷色相
-    val useDynamicColor: Boolean = false,
+    val useDynamicColor: Boolean = false,   // 系统壁纸动态取色
 ) {
+    // 种子色 (HCT)
     val seedColor: Color
         get() = if (useCustomSeed) {
             seedColorFromHue(customHue)

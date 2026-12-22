@@ -186,45 +186,10 @@ internal class RoomLedgerDataRepository(
 
     override suspend fun seedInitialDataIfEmpty() {
         database.withTransaction {
-            // 仅保证默认常驻事件「我的日常」存在，不再注入演示假账户、假事件与假流水
-            if (eventDao.count() == 0) {
-                eventDao.upsertAll(InitialLedgerSeedData.events())
-            }
-            // 清理历史版本遗留的演示假账单（外键自动级联清理演示明细）与演示假事件，保留用户真实账户与真实记账记录
-            txDao.deleteByIds(InitialLedgerSeedData.DEMO_TRANSACTION_IDS)
-            eventDao.deleteByIds(InitialLedgerSeedData.DEMO_EVENT_IDS)
-
-            val existingCategoryIds = categoryDao.getAllIds().toSet()
-            val seedCategories = InitialLedgerSeedData.categories()
-            val missingCategories = seedCategories.filterNot { it.id in existingCategoryIds }
-            if (missingCategories.isNotEmpty()) {
-                categoryDao.upsertAll(missingCategories)
-            }
-            // 原地无损升级既有预置一级大类与改名细项（不触发 SQLite REPLACE 外键级联）
-            val renamedSubIds = setOf("cat_sub_noodle", "cat_sub_cola")
-            seedCategories
-                .filter { (it.parentId == null || it.id in renamedSubIds) && it.id in existingCategoryIds }
-                .forEach { preset ->
-                    categoryDao.syncPresetLevel1Meta(
-                        id = preset.id,
-                        name = preset.name,
-                        statsGroup = preset.statsGroup,
-                        glyphKey = preset.glyphKey,
-                        toneKey = preset.toneKey,
-                        sortOrder = preset.sortOrder,
-                    )
-                }
-            // 同步所有预置二级贴纸的排序权重，确保「具体内容在前，品牌在后」
-            seedCategories
-                .filter { it.parentId != null && it.id in existingCategoryIds }
-                .forEach { preset ->
-                    categoryDao.syncPresetSortOrder(id = preset.id, sortOrder = preset.sortOrder)
-                }
-            // 归档移除非日常必需或已细分为厨房物品/生活用品/生活缴费的旧预置项
-            listOf("cat_other", "cat_travel", "cat_hobby", "cat_sub_burger", "cat_home").forEach { deprecatedId ->
-                if (deprecatedId in existingCategoryIds) {
-                    categoryDao.setArchived(deprecatedId, archived = true)
-                }
+            // 仅在尚未登录的首次初始化阶段执行一次预置分类写入；
+            // 不预先插入默认日常事件（由用户在首登引导完成时自行创建），不执行老用户演示数据删除或任何覆盖操作
+            if (categoryDao.getAllIds().isEmpty()) {
+                categoryDao.upsertAll(InitialLedgerSeedData.categories())
             }
         }
     }
