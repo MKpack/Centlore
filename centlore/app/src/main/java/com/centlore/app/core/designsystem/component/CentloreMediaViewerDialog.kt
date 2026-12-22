@@ -62,6 +62,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -457,9 +458,36 @@ private fun ZoomablePhotoPage(
         offset = Offset.Zero
     }
 
-    val bitmap by produceState<Bitmap?>(initialValue = null, item.file?.absolutePath, item.uri) {
-        value = withContext(Dispatchers.IO) {
-            decodeHighResBitmap(context, item.file, item.uri, maxLongSidePx = 2400)
+    val fullCacheKey = remember(item.file?.absolutePath, item.uri) {
+        when {
+            item.file != null -> "full_file:${item.file.absolutePath}:${item.file.lastModified()}"
+            item.uri != null -> "full_uri:${item.uri}"
+            else -> null
+        }
+    }
+    val thumbFallbackKey = remember(item.file?.absolutePath, item.uri) {
+        when {
+            item.file != null -> "thumb_file:${item.file.absolutePath}:${item.file.lastModified()}:false"
+            item.uri != null -> "thumb_uri:${item.uri}:false"
+            else -> null
+        }
+    }
+    val initialImageBitmap = remember(fullCacheKey, thumbFallbackKey) {
+        fullCacheKey?.let { CentloreBitmapCache.get(it) }
+            ?: thumbFallbackKey?.let { CentloreBitmapCache.get(it) }
+    }
+    val imageBitmap by produceState<ImageBitmap?>(initialValue = initialImageBitmap, fullCacheKey) {
+        if (fullCacheKey == null) return@produceState
+        CentloreBitmapCache.get(fullCacheKey)?.let { hit ->
+            value = hit
+            return@produceState
+        }
+        val decoded = withContext(Dispatchers.IO) {
+            decodeHighResBitmap(context, item.file, item.uri, maxLongSidePx = 2400)?.asImageBitmap()
+        }
+        if (decoded != null) {
+            CentloreBitmapCache.put(fullCacheKey, decoded)
+            value = decoded
         }
     }
 
@@ -516,9 +544,9 @@ private fun ZoomablePhotoPage(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            bitmap != null -> {
+            imageBitmap != null -> {
                 Image(
-                    bitmap = bitmap!!.asImageBitmap(),
+                    bitmap = imageBitmap!!,
                     contentDescription = item.title,
                     contentScale = ContentScale.Fit,
                     filterQuality = FilterQuality.High,

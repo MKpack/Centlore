@@ -214,6 +214,10 @@ object LedgerRepository {
     private val _standaloneEventPhotos = MutableStateFlow<Map<String, List<StandaloneEventPhoto>>>(emptyMap())
     val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> = _standaloneEventPhotos.asStateFlow()
 
+    // 全局热流缓存全部账单附件，页面往返返回时首帧即可同步拿到附件清单，彻底避免 collectAsState(initial = emptyList()) 闪烁
+    private val _allTransactionAttachments = MutableStateFlow<List<TransactionAttachmentRecord>>(emptyList())
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = _allTransactionAttachments.asStateFlow()
+
     @Volatile
     private var standalonePhotosLoaded: Boolean = false
 
@@ -430,6 +434,13 @@ object LedgerRepository {
                     if (list.isNotEmpty()) {
                         _categories.value = list
                     }
+                }
+            }
+
+            // 实时订阅表 6 全部账单影像附件至全局热流，避免返回主页/相册/事件详情时附件先变空再重绘
+            launch {
+                dataContainer.ledgerRepository.observeAllTransactionAttachments().collect { list ->
+                    _allTransactionAttachments.value = list
                 }
             }
 

@@ -173,20 +173,19 @@ fun EventDetailScreen(
         }
     }
 
-    val attachmentsFlow = remember(uiState.transactions) {
-        val flows = uiState.transactions.take(60).map { LedgerRepository.observeTransactionAttachments(it.id) }
-        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
-    }
-    val rawAttachments: List<TransactionAttachmentRecord> by attachmentsFlow.collectAsState(initial = emptyList())
-    val existingBillMedia = remember(rawAttachments) {
-        rawAttachments
+    val txById = remember(uiState.transactions) { uiState.transactions.associateBy { it.id } }
+    val allBillAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
+    val existingBillMedia = remember(allBillAttachments, txById) {
+        allBillAttachments
+            .asSequence()
+            .filter { it.transactionId in txById }
             .sortedByDescending { it.createdAtEpochMs }
             .mapNotNull { att ->
                 val file = File(context.filesDir, att.relativePath)
                 if (file.exists()) att to file else null
             }
+            .toList()
     }
-    val txById = remember(uiState.transactions) { uiState.transactions.associateBy { it.id } }
 
     // 合并预览序列：独立生活照严格置于账单备注照片之前，并强绑定事件/分类图标与删除路由
     val viewerItems = remember(standalonePhotos, existingBillMedia, txById, uiState.title, uiState.glyph, uiState.eventId) {

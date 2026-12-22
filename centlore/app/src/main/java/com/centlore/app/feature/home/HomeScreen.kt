@@ -798,12 +798,11 @@ private fun HomeEventScopeContent(
     val standaloneForEvent = remember(standaloneMap, event.id) {
         standaloneMap[event.id].orEmpty().sortedByDescending { it.createdAtEpochMs }
     }
-    val eventAttachmentsFlow = remember(event.eventTransactions) {
-        val flows = event.eventTransactions.take(24).map { LedgerRepository.observeTransactionAttachments(it.id) }
-        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
-    }
-    val rawEventAttachments: List<TransactionAttachmentRecord> by eventAttachmentsFlow.collectAsState(initial = emptyList())
+    val allAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
     val txById = remember(event.eventTransactions) { event.eventTransactions.associateBy { it.id } }
+    val rawEventAttachments = remember(allAttachments, txById) {
+        allAttachments.filter { it.transactionId in txById }
+    }
     val existingEventMedia = remember(rawEventAttachments) {
         rawEventAttachments
             .sortedByDescending { it.createdAtEpochMs }
@@ -1022,13 +1021,10 @@ private fun HomeRecentAlbumSection(
         standaloneMap.values.flatten().sortedByDescending { it.createdAtEpochMs }
     }
 
-    val attachmentsFlow = remember(transactions) {
-        val flows = transactions.take(50).map { tx ->
-            LedgerRepository.observeTransactionAttachments(tx.id)
-        }
-        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
+    val allAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
+    val rawAttachments = remember(allAttachments, txById) {
+        allAttachments.filter { it.transactionId in txById }
     }
-    val rawAttachments: List<TransactionAttachmentRecord> by attachmentsFlow.collectAsState(initial = emptyList())
     val recentBillMedia = remember(rawAttachments) {
         rawAttachments
             .sortedByDescending { it.createdAtEpochMs }

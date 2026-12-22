@@ -69,22 +69,32 @@ fun CentloreUserAvatar(
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val resolvedContentDesc = contentDescriptionText ?: stringResource(R.string.nav_profile_accounts)
-    val customBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = avatarUri) {
-        value = if (avatarUri.isNullOrBlank()) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val parsed = Uri.parse(avatarUri)
-                    if (parsed.scheme == "file" && !parsed.path.isNullOrBlank()) {
-                        BitmapFactory.decodeFile(parsed.path)?.asImageBitmap()
-                    } else {
-                        context.contentResolver.openInputStream(parsed)?.use { stream ->
-                            BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                        }
+    val avatarCacheKey = remember(avatarUri) { avatarUri?.takeIf { it.isNotBlank() }?.let { "avatar:$it" } }
+    val cachedAvatar = remember(avatarCacheKey) { avatarCacheKey?.let { CentloreBitmapCache.get(it) } }
+    val customBitmap by produceState<ImageBitmap?>(initialValue = cachedAvatar, key1 = avatarCacheKey) {
+        if (avatarCacheKey == null || avatarUri.isNullOrBlank()) {
+            value = null
+            return@produceState
+        }
+        CentloreBitmapCache.get(avatarCacheKey)?.let { hit ->
+            value = hit
+            return@produceState
+        }
+        val decoded = withContext(Dispatchers.IO) {
+            runCatching {
+                val parsed = Uri.parse(avatarUri)
+                if (parsed.scheme == "file" && !parsed.path.isNullOrBlank()) {
+                    BitmapFactory.decodeFile(parsed.path)?.asImageBitmap()
+                } else {
+                    context.contentResolver.openInputStream(parsed)?.use { stream ->
+                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
                     }
-                }.getOrNull()
-            }
+                }
+            }.getOrNull()
+        }
+        if (decoded != null) {
+            CentloreBitmapCache.put(avatarCacheKey, decoded)
+            value = decoded
         }
     }
 

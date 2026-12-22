@@ -11,30 +11,30 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +52,7 @@ import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CalendarMiniIcon
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
+import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
@@ -59,9 +61,10 @@ import com.centlore.app.core.model.BuiltInEventIconPresets
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
-import java.time.Instant
+import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZoneOffset
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 data class EventDraftResult(
     val name: String,
@@ -76,8 +79,8 @@ data class EventDraftResult(
 // 简洁的「新建事件 / 编辑事件」弹窗：
 // - 标题直白（新建事件 / 编辑事件），无冗余副标题、无例子占位、无灵感推荐
 // - 内置 12 枚精选事件图标 + 用户在设置中自定义添加的图标
-// - 支持选择「长期事件（默认）」或「设定日期区间」（选定日期区间后将在账目日历与列表预占用）
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+// - 单个「事件日期」入口：默认长期事件；点开精致范围日历后，第一下点击选开始时间、第二下点击选结束时间
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EventEditorDialog(
     editingEvent: LifeEvent? = null,
@@ -102,17 +105,13 @@ fun EventEditorDialog(
         mutableStateOf(editingEvent?.iconValue.orEmpty())
     }
 
-    var useDateRange by remember(editingEvent) {
-        mutableStateOf(!isDefaultEvent && editingEvent?.hasDateRange == true)
-    }
     var startDate by remember(editingEvent) {
-        mutableStateOf(editingEvent?.startLocalDate ?: LocalDate.now())
+        mutableStateOf(if (isDefaultEvent) null else editingEvent?.startLocalDate)
     }
     var endDate by remember(editingEvent) {
-        mutableStateOf(editingEvent?.endLocalDate ?: LocalDate.now().plusDays(2))
+        mutableStateOf(if (isDefaultEvent) null else editingEvent?.endLocalDate)
     }
-    var pickingStartDate by remember { mutableStateOf(false) }
-    var pickingEndDate by remember { mutableStateOf(false) }
+    var showRangePicker by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -270,61 +269,139 @@ fun EventEditorDialog(
                 }
             }
 
-            // 起止日期选择（默认长期事件，非默认事件可自由开关与调整日期区间）
+            // 单一事件日期选项：默认长期事件；点开后一次点击选开始、二次点击选结束
             if (!isDefaultEvent) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Text(
+                        text = stringResource(R.string.event_dialog_date_section),
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant,
+                        ),
+                    )
+                    val sDate = startDate
+                    val eDate = endDate
+                    val hasRange = sDate != null && eDate != null
+                    val totalDays = if (hasRange) {
+                        (ChronoUnit.DAYS.between(sDate, eDate).toInt() + 1).coerceAtLeast(1)
+                    } else {
+                        0
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (hasRange) cs.primaryContainer.copy(alpha = 0.55f) else cs.surfaceContainerLow)
+                            .border(
+                                width = 1.dp,
+                                color = if (hasRange) cs.primary.copy(alpha = 0.35f) else cs.outlineVariant.copy(alpha = 0.4f),
+                                shape = RoundedCornerShape(18.dp),
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { showRangePicker = true },
+                            )
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = stringResource(R.string.event_dialog_date_section),
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = cs.onSurfaceVariant,
-                            ),
-                        )
                         Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(cs.surfaceContainerLow)
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
                         ) {
-                            DateModePill(
-                                label = stringResource(R.string.event_dialog_date_long_term),
-                                selected = !useDateRange,
-                                onClick = { useDateRange = false },
-                            )
-                            DateModePill(
-                                label = stringResource(R.string.event_dialog_date_range),
-                                selected = useDateRange,
-                                onClick = { useDateRange = true },
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(if (hasRange) cs.primary else cs.surface),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CalendarMiniIcon(
+                                    tint = if (hasRange) cs.onPrimary else cs.primary,
+                                    size = 15.dp,
+                                )
+                            }
+                            if (hasRange) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "${formatCompactYmd(sDate)} — ${formatCompactYmd(eDate)}",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = cs.onPrimaryContainer,
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.event_date_picker_days_count_format, totalDays),
+                                        style = TextStyle(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = cs.primary,
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.event_dialog_date_long_term),
+                                    style = TextStyle(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onSurface,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
                         }
-                    }
 
-                    if (useDateRange) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            DatePickerFieldChip(
-                                label = stringResource(R.string.event_dialog_start_date),
-                                date = startDate,
-                                onClick = { pickingStartDate = true },
-                                modifier = Modifier.weight(1f),
-                            )
-                            DatePickerFieldChip(
-                                label = stringResource(R.string.event_dialog_end_date),
-                                date = endDate,
-                                onClick = { pickingEndDate = true },
-                                modifier = Modifier.weight(1f),
+                        if (hasRange) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(cs.surface.copy(alpha = 0.78f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = {
+                                            startDate = null
+                                            endDate = null
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "×",
+                                    style = TextStyle(
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onSurfaceVariant,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(R.string.event_date_picker_open_hint),
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.primary,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
                             )
                         }
                     }
@@ -368,9 +445,11 @@ fun EventEditorDialog(
                     heightDp = 48,
                     modifier = Modifier.weight(1.35f),
                     onClick = {
-                        val (sIso, eIso) = if (!isDefaultEvent && useDateRange) {
-                            val (s, e) = if (endDate.isBefore(startDate)) endDate to startDate else startDate to endDate
-                            s.toString() to e.toString()
+                        val s = startDate
+                        val e = endDate
+                        val (sIso, eIso) = if (!isDefaultEvent && s != null && e != null) {
+                            val (orderedStart, orderedEnd) = if (e.isBefore(s)) e to s else s to e
+                            orderedStart.toString() to orderedEnd.toString()
                         } else {
                             null to null
                         }
@@ -391,136 +470,537 @@ fun EventEditorDialog(
         }
     }
 
-    if (pickingStartDate) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = startDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+    if (showRangePicker) {
+        CentloreDateRangePickerDialog(
+            initialStart = startDate,
+            initialEnd = endDate,
+            onClearToLongTerm = {
+                startDate = null
+                endDate = null
+                showRangePicker = false
+            },
+            onConfirmRange = { pickedStart, pickedEnd ->
+                startDate = pickedStart
+                endDate = pickedEnd
+                showRangePicker = false
+            },
+            onDismiss = { showRangePicker = false },
         )
-        DatePickerDialog(
-            onDismissRequest = { pickingStartDate = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        state.selectedDateMillis?.let { millis ->
-                            val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                            startDate = picked
-                            if (endDate.isBefore(picked)) endDate = picked
-                        }
-                        pickingStartDate = false
-                    },
-                ) { Text(stringResource(R.string.common_confirm), fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pickingStartDate = false }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        ) {
-            DatePicker(state = state)
-        }
-    }
-
-    if (pickingEndDate) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = endDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { pickingEndDate = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        state.selectedDateMillis?.let { millis ->
-                            val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                            endDate = picked
-                            if (picked.isBefore(startDate)) startDate = picked
-                        }
-                        pickingEndDate = false
-                    },
-                ) { Text(stringResource(R.string.common_confirm), fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pickingEndDate = false }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        ) {
-            DatePicker(state = state)
-        }
     }
 }
 
+// 定制 M3 Expressive 事件日期区间日历：
+// - 第一下点击选开始日期，第二下点击选结束日期（若早于开始日期自动互换；再次点击重新开启新区间）
+// - 支持左右滑动切月与连贯柔色区间带，固定 6 行等高网格
 @Composable
-private fun DateModePill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun CentloreDateRangePickerDialog(
+    initialStart: LocalDate?,
+    initialEnd: LocalDate?,
+    onClearToLongTerm: () -> Unit,
+    onConfirmRange: (LocalDate, LocalDate) -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(if (selected) cs.primaryContainer else Color.Transparent)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+    val coroutineScope = rememberCoroutineScope()
+    val today = remember { LocalDate.now() }
+    val todayYm = remember { YearMonth.now() }
+
+    val minYm = remember(todayYm) { todayYm.minusMonths(24) }
+    val maxYm = remember(todayYm) { todayYm.plusMonths(36) }
+    val pageCount = remember(minYm, maxYm) {
+        ChronoUnit.MONTHS.between(minYm, maxYm).toInt() + 1
+    }
+    val anchorYm = remember(initialStart, todayYm) {
+        initialStart?.let { YearMonth.of(it.year, it.monthValue) } ?: todayYm
+    }
+    val initialPage = remember(minYm, anchorYm, pageCount) {
+        ChronoUnit.MONTHS.between(minYm, anchorYm).toInt().coerceIn(0, pageCount - 1)
+    }
+    val todayPage = remember(minYm, todayYm, pageCount) {
+        ChronoUnit.MONTHS.between(minYm, todayYm).toInt().coerceIn(0, pageCount - 1)
+    }
+
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pageCount })
+    val displayedYm = minYm.plusMonths(pagerState.currentPage.toLong())
+    val canGoPrev = pagerState.currentPage > 0
+    val canGoNext = pagerState.currentPage < pageCount - 1
+
+    var tempStart by remember { mutableStateOf(initialStart) }
+    var tempEnd by remember { mutableStateOf(initialEnd) }
+
+    val weekdayRes = listOf(
+        R.string.ledger_calendar_weekday_mon,
+        R.string.ledger_calendar_weekday_tue,
+        R.string.ledger_calendar_weekday_wed,
+        R.string.ledger_calendar_weekday_thu,
+        R.string.ledger_calendar_weekday_fri,
+        R.string.ledger_calendar_weekday_sat,
+        R.string.ledger_calendar_weekday_sun,
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                fontSize = 11.5.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) cs.primary else cs.onSurfaceVariant,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-            ),
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(cs.surface)
+                .border(1.dp, cs.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(30.dp))
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+        ) {
+            // 顶部标题与步骤状态徽章
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.event_date_picker_title),
+                    style = TextStyle(
+                        fontSize = 18.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                val stepHint = when {
+                    tempStart == null -> stringResource(R.string.event_date_picker_step_start)
+                    tempEnd == null -> stringResource(R.string.event_date_picker_step_end)
+                    else -> {
+                        val days = (ChronoUnit.DAYS.between(tempStart, tempEnd).toInt() + 1).coerceAtLeast(1)
+                        stringResource(R.string.event_date_picker_days_count_format, days)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (tempStart != null && tempEnd != null) cs.primaryContainer else cs.surfaceContainerLow)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stepHint,
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (tempStart != null && tempEnd != null) cs.primary else cs.onSurfaceVariant,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // 实时起止日期双胶囊指示器
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RangeSummaryCapsule(
+                    label = stringResource(R.string.event_dialog_start_date),
+                    date = tempStart,
+                    isActiveStep = tempStart == null || tempEnd != null,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "→",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.65f),
+                    ),
+                )
+                RangeSummaryCapsule(
+                    label = stringResource(R.string.event_dialog_end_date),
+                    date = tempEnd,
+                    isActiveStep = tempStart != null && tempEnd == null,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // 月份翻页栏 + 回到今天
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(cs.surfaceContainerLow)
+                            .alpha(if (canGoPrev) 1f else 0.35f)
+                            .then(
+                                if (canGoPrev) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ChevronLeftIcon(tint = cs.onSurface, size = 15.dp)
+                    }
+
+                    Text(
+                        text = stringResource(
+                            R.string.ledger_calendar_year_month_format,
+                            displayedYm.year,
+                            displayedYm.monthValue,
+                        ),
+                        style = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cs.onSurface,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(cs.surfaceContainerLow)
+                            .alpha(if (canGoNext) 1f else 0.35f)
+                            .then(
+                                if (canGoNext) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "›",
+                            style = TextStyle(
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+
+                if (displayedYm != todayYm) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surfaceContainerLow)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(todayPage)
+                                    }
+                                },
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.event_date_picker_jump_today),
+                            style = TextStyle(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // 星期栏
+            Row(modifier = Modifier.fillMaxWidth()) {
+                weekdayRes.forEach { resId ->
+                    Text(
+                        text = stringResource(resId),
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // 左右滑动切月的等高 6 行范围日历（带连贯柔色区间带）
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth(),
+                pageSpacing = 12.dp,
+            ) { page ->
+                val pageYm = minYm.plusMonths(page.toLong())
+                val firstDayOffset = (pageYm.atDay(1).dayOfWeek.value - 1).coerceIn(0, 6)
+                val totalDays = pageYm.lengthOfMonth()
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (row in 0 until 6) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            for (col in 0 until 7) {
+                                val cellIdx = row * 7 + col
+                                val dayNum = cellIdx - firstDayOffset + 1
+                                if (dayNum !in 1..totalDays) {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp),
+                                    )
+                                } else {
+                                    val cellDate = pageYm.atDay(dayNum)
+                                    val isToday = cellDate == today
+                                    val isStart = tempStart != null && cellDate == tempStart
+                                    val isEnd = tempEnd != null && cellDate == tempEnd
+                                    val isSingleDayRange = isStart && isEnd
+                                    val hasMultiDayRange = tempStart != null && tempEnd != null && tempStart != tempEnd
+                                    val isInBetween = hasMultiDayRange &&
+                                        cellDate.isAfter(tempStart) &&
+                                        cellDate.isBefore(tempEnd)
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClick = {
+                                                    val curStart = tempStart
+                                                    val curEnd = tempEnd
+                                                    if (curStart == null || curEnd != null) {
+                                                        // 第一下点击（或重选）：设为开始日期
+                                                        tempStart = cellDate
+                                                        tempEnd = null
+                                                    } else {
+                                                        // 第二下点击：设为结束日期（早于开始日期自动互换）
+                                                        if (cellDate.isBefore(curStart)) {
+                                                            tempStart = cellDate
+                                                            tempEnd = curStart
+                                                        } else {
+                                                            tempEnd = cellDate
+                                                        }
+                                                    }
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        // 连贯区间底带（开始日右半带 + 中间整带 + 结束日左半带）
+                                        if (hasMultiDayRange && (isStart || isEnd || isInBetween)) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(34.dp),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
+                                                        .background(
+                                                            if (isEnd || isInBetween) {
+                                                                cs.primaryContainer.copy(alpha = 0.82f)
+                                                            } else {
+                                                                Color.Transparent
+                                                            },
+                                                        ),
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
+                                                        .background(
+                                                            if (isStart || isInBetween) {
+                                                                cs.primaryContainer.copy(alpha = 0.82f)
+                                                            } else {
+                                                                Color.Transparent
+                                                            },
+                                                        ),
+                                                )
+                                            }
+                                        }
+
+                                        // 端点实心圆形胶囊 / 今日描边环
+                                        val isEndpoint = isStart || isEnd
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    when {
+                                                        isEndpoint -> cs.primary
+                                                        else -> Color.Transparent
+                                                    },
+                                                )
+                                                .then(
+                                                    if (isToday && !isEndpoint) {
+                                                        Modifier.border(1.5.dp, cs.primary, CircleShape)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = dayNum.toString(),
+                                                style = TextStyle(
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = when {
+                                                        isEndpoint || isToday -> FontWeight.Black
+                                                        isInBetween || isSingleDayRange -> FontWeight.Bold
+                                                        else -> FontWeight.Medium
+                                                    },
+                                                    color = when {
+                                                        isEndpoint -> cs.onPrimary
+                                                        isInBetween -> cs.onPrimaryContainer
+                                                        isToday -> cs.primary
+                                                        else -> cs.onSurface
+                                                    },
+                                                    fontFeatureSettings = TABULAR_NUMS,
+                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // 底部按钮：设为长期 / 确定区间
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .height(46.dp)
+                        .clip(CircleShape)
+                        .background(cs.surfaceContainerLow)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onClearToLongTerm,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.event_date_picker_set_long_term),
+                        style = TextStyle(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurfaceVariant,
+                        ),
+                    )
+                }
+                ExpressivePrimaryPillButton(
+                    text = stringResource(R.string.common_confirm),
+                    enabled = tempStart != null,
+                    heightDp = 46,
+                    modifier = Modifier.weight(1.25f),
+                    onClick = {
+                        val s = tempStart ?: return@ExpressivePrimaryPillButton
+                        val e = tempEnd ?: s
+                        val (orderedS, orderedE) = if (e.isBefore(s)) e to s else s to e
+                        onConfirmRange(orderedS, orderedE)
+                    },
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun DatePickerFieldChip(
+private fun RangeSummaryCapsule(
     label: String,
-    date: LocalDate,
-    onClick: () -> Unit,
+    date: LocalDate?,
+    isActiveStep: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(cs.surfaceContainerLow)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
+            .background(if (isActiveStep) cs.primaryContainer.copy(alpha = 0.45f) else cs.surfaceContainerLow)
+            .border(
+                width = if (isActiveStep) 1.5.dp else 1.dp,
+                color = if (isActiveStep) cs.primary else cs.outlineVariant.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(16.dp),
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
             text = label,
             style = TextStyle(
                 fontSize = 10.5.sp,
-                color = cs.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isActiveStep) cs.primary else cs.onSurfaceVariant,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            CalendarMiniIcon(tint = cs.primary, size = 12.dp)
-            Text(
-                text = "${date.year}.${date.monthValue}.${date.dayOfMonth}",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onSurface,
-                    fontFeatureSettings = TABULAR_NUMS,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
-        }
+        Text(
+            text = date?.let(::formatCompactYmd) ?: stringResource(R.string.event_date_picker_unpicked),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(
+                fontSize = 13.5.sp,
+                fontWeight = if (date != null) FontWeight.ExtraBold else FontWeight.Medium,
+                color = if (date != null) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.65f),
+                fontFeatureSettings = TABULAR_NUMS,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
     }
 }
+
+private fun formatCompactYmd(date: LocalDate): String =
+    "${date.year}.${date.monthValue}.${date.dayOfMonth}"

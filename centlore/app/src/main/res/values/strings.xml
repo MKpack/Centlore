@@ -620,12 +620,20 @@
     <string name="event_dialog_edit_title">编辑事件</string>
     <string name="event_dialog_name_placeholder">请输入事件名称</string>
     <string name="event_dialog_icon_section">选择图标</string>
-    <string name="event_dialog_date_section">时间范围</string>
+    <string name="event_dialog_date_section">事件日期</string>
     <string name="event_dialog_date_long_term">长期事件</string>
     <string name="event_dialog_date_range">日期区间</string>
     <string name="event_dialog_start_date">开始日期</string>
     <string name="event_dialog_end_date">结束日期</string>
     <string name="event_dialog_create_btn">创建</string>
+    <string name="event_date_picker_title">选择事件日期</string>
+    <string name="event_date_picker_open_hint">选择日期 ›</string>
+    <string name="event_date_picker_step_start">先选开始日期</string>
+    <string name="event_date_picker_step_end">再选结束日期</string>
+    <string name="event_date_picker_days_count_format">共 %1$d 天</string>
+    <string name="event_date_picker_unpicked">待选择</string>
+    <string name="event_date_picker_jump_today">今天</string>
+    <string name="event_date_picker_set_long_term">设为长期</string>
 
     <string name="event_icons_mgmt_title">事件图标管理</string>
     <string name="event_icons_settings_sub_format">内置 12 款 · 已自定义 %1$d 款</string>

@@ -1,6 +1,9 @@
 package com.centlore.app.feature.memories
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,8 +48,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,7 +80,6 @@ import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.component.SplitAmountText
-import com.centlore.app.core.designsystem.component.TicketNotchCard
 import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.theme.centlorePressScale
@@ -89,8 +97,6 @@ import com.centlore.app.feature.memories.components.TimelineDateMilestone
 import com.centlore.app.feature.memories.components.TimelinePhotoTile
 import com.centlore.app.feature.memories.components.buildPreviewSampleTimelineMilestones
 import com.centlore.domain.model.TransactionAttachmentRecord
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
 import java.io.File
 import java.time.DayOfWeek
 
@@ -165,14 +171,8 @@ fun MemoriesScreen(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
 
-    // 实时聚合所有真实账单的本地图片/视频附件（按 transactionId 映射，供事件卡与时间线共用）
-    val allAttachmentsFlow = remember(uiState.transactions) {
-        val flows = uiState.transactions.take(100).map { tx ->
-            LedgerRepository.observeTransactionAttachments(tx.id)
-        }
-        if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { arrays -> arrays.flatMap { it } }
-    }
-    val rawAttachments: List<TransactionAttachmentRecord> by allAttachmentsFlow.collectAsState(initial = emptyList())
+    // 直连全局热附件流，返回相册页首帧即有完整照片清单，彻底消除闪烁
+    val rawAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
     val existingAttachmentsByTx = remember(rawAttachments) {
         rawAttachments
             .mapNotNull { att ->
@@ -311,62 +311,108 @@ fun MemoriesScreen(
     }
 }
 
-// 按事件：NFC 折叠卡包模式
-// - 初始全部卡片收起叠放（NFC 卡包堆叠）
-// - 轻点任意一张卡片：该卡片置顶展开为焦点主卡，其余卡片整齐折叠收放至下方卡叠
-// - 再次轻点置顶的焦点主卡：进入该事件详情页；点击下方任意折叠卡可即时切换置顶
-private data class NfcCardColors(
-    val container: Color,
+// 按事件：Apple Wallet 风格物理 NFC 折叠卡包
+// - 单一常驻卡叠容器（零 AnimatedContent 卸载重建，点击零闪烁、缩略图零重载）
+// - 标准 NFC / 银行卡黄金纵横比（226dp 高度，与原「日常开销」主卡体量一致），含金属丝绸光泽、顶部高光棱线与极简非接触 NFC 波纹
+// - 初始全部收起呈 3D 纵深叠放；轻点任一卡片弹簧平滑抽拉置顶，其余卡片流畅滑落叠放至下方；再次轻点置顶卡片直达详情（无冗余「再点进入」按钮）
+private data class AppleNfcCardFinish(
+    val gradientStart: Color,
+    val gradientEnd: Color,
+    val radialGlow: Color,
     val content: Color,
     val secondaryContent: Color,
+    val topRimHighlight: Color,
     val border: Color,
-    val badgeBg: Color,
+    val divider: Color,
+    val badgeToneOverride: FlowerSemanticTone?,
 )
 
 @Composable
-private fun resolveNfcCardColors(event: LifeEvent, paletteIndex: Int): NfcCardColors {
+private fun resolveAppleNfcFinish(event: LifeEvent, paletteIndex: Int): AppleNfcCardFinish {
     val cs = MaterialTheme.colorScheme
     val isDark = LocalCentloreSemanticPalettes.current.isDark
+
     if (event.isDefault) {
-        return NfcCardColors(
-            container = cs.primaryContainer,
+        // 默认事件：跟随用户当前主题色的丝绸 NFC 主卡
+        val base = cs.primaryContainer
+        val deeper = if (isDark) lerp(base, Color.Black, 0.24f) else lerp(base, cs.primary, 0.16f)
+        return AppleNfcCardFinish(
+            gradientStart = base,
+            gradientEnd = deeper,
+            radialGlow = if (isDark) cs.primary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.42f),
             content = cs.onPrimaryContainer,
-            secondaryContent = cs.onPrimaryContainer.copy(alpha = 0.72f),
-            border = cs.primary.copy(alpha = if (isDark) 0.35f else 0.22f),
-            badgeBg = if (isDark) cs.surface.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.65f),
+            secondaryContent = cs.onPrimaryContainer.copy(alpha = 0.68f),
+            topRimHighlight = Color.White.copy(alpha = if (isDark) 0.18f else 0.52f),
+            border = cs.primary.copy(alpha = if (isDark) 0.34f else 0.20f),
+            divider = cs.onPrimaryContainer.copy(alpha = 0.14f),
+            badgeToneOverride = FlowerSemanticTone.WHITE_TRANSLUCENT,
         )
     }
-    val customPalettes = listOf(
-        NfcCardColors(
-            container = cs.secondaryContainer,
-            content = cs.onSecondaryContainer,
-            secondaryContent = cs.onSecondaryContainer.copy(alpha = 0.72f),
-            border = cs.secondary.copy(alpha = if (isDark) 0.32f else 0.22f),
-            badgeBg = if (isDark) cs.surface.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.62f),
+
+    // 专属事件：Apple Wallet 级克制高级质感卡面（深黑曜石 / 暖青瓷 / 琥珀金陶 / 雾海深蓝 / 丝绒梅果）
+    val finishes = listOf(
+        // 1) 钛黑曜石（Apple Card / 交通卡经典深色卡面）
+        AppleNfcCardFinish(
+            gradientStart = Color(0xFF2B2F36),
+            gradientEnd = Color(0xFF171A1F),
+            radialGlow = Color(0xFF8AA4C8).copy(alpha = 0.18f),
+            content = Color(0xFFF6F7F9),
+            secondaryContent = Color(0xFFF6F7F9).copy(alpha = 0.64f),
+            topRimHighlight = Color.White.copy(alpha = 0.22f),
+            border = Color.White.copy(alpha = 0.12f),
+            divider = Color.White.copy(alpha = 0.12f),
+            badgeToneOverride = FlowerSemanticTone.WHITE_TRANSLUCENT,
         ),
-        NfcCardColors(
-            container = cs.tertiaryContainer,
-            content = cs.onTertiaryContainer,
-            secondaryContent = cs.onTertiaryContainer.copy(alpha = 0.72f),
-            border = cs.tertiary.copy(alpha = if (isDark) 0.32f else 0.22f),
-            badgeBg = if (isDark) cs.surface.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.62f),
+        // 2) 深海钴蓝（Apple Transit Pass 质感）
+        AppleNfcCardFinish(
+            gradientStart = Color(0xFF234B7A),
+            gradientEnd = Color(0xFF153052),
+            radialGlow = Color(0xFF7CB8FF).copy(alpha = 0.22f),
+            content = Color(0xFFF3F8FF),
+            secondaryContent = Color(0xFFF3F8FF).copy(alpha = 0.68f),
+            topRimHighlight = Color.White.copy(alpha = 0.24f),
+            border = Color.White.copy(alpha = 0.14f),
+            divider = Color.White.copy(alpha = 0.14f),
+            badgeToneOverride = FlowerSemanticTone.WHITE_TRANSLUCENT,
         ),
-        NfcCardColors(
-            container = cs.surfaceContainerHigh,
-            content = cs.onSurface,
-            secondaryContent = cs.onSurfaceVariant,
-            border = cs.outlineVariant.copy(alpha = 0.75f),
-            badgeBg = cs.surface.copy(alpha = 0.68f),
+        // 3) 暖阳陶金（Apple Pay 金属暖沙卡面）
+        AppleNfcCardFinish(
+            gradientStart = Color(0xFF8C5338),
+            gradientEnd = Color(0xFF613623),
+            radialGlow = Color(0xFFFFCA99).copy(alpha = 0.22f),
+            content = Color(0xFFFFF6F0),
+            secondaryContent = Color(0xFFFFF6F0).copy(alpha = 0.70f),
+            topRimHighlight = Color.White.copy(alpha = 0.24f),
+            border = Color.White.copy(alpha = 0.14f),
+            divider = Color.White.copy(alpha = 0.14f),
+            badgeToneOverride = FlowerSemanticTone.WHITE_TRANSLUCENT,
         ),
-        NfcCardColors(
-            container = cs.surfaceContainerHighest,
-            content = cs.onSurface,
-            secondaryContent = cs.onSurfaceVariant,
-            border = cs.outlineVariant.copy(alpha = 0.85f),
-            badgeBg = cs.surface.copy(alpha = 0.68f),
+        // 4) 苔藓墨绿（松林质感通行卡）
+        AppleNfcCardFinish(
+            gradientStart = Color(0xFF265A4A),
+            gradientEnd = Color(0xFF173B30),
+            radialGlow = Color(0xFF7FE0BE).copy(alpha = 0.20f),
+            content = Color(0xFFF1FCF7),
+            secondaryContent = Color(0xFFF1FCF7).copy(alpha = 0.68f),
+            topRimHighlight = Color.White.copy(alpha = 0.22f),
+            border = Color.White.copy(alpha = 0.14f),
+            divider = Color.White.copy(alpha = 0.14f),
+            badgeToneOverride = FlowerSemanticTone.WHITE_TRANSLUCENT,
+        ),
+        // 5) 丝绒无花果（温润浆果卡面）
+        AppleNfcCardFinish(
+            gradientStart = Color(0xFF633B59),
+            gradientEnd = Color(0xFF42243B),
+            radialGlow = Color(0xFFE7A9D8).copy(alpha = 0.20f),
+            content = Color(0xFFFFF4FC),
+            secondaryContent = Color(0xFFFFF4FC).copy(alpha = 0.68f),
+            topRimHighlight = Color.White.copy(alpha = 0.22f),
+            border = Color.White.copy(alpha = 0.14f),
+            divider = Color.White.copy(alpha = 0.14f),
+            badgeToneOverride = FlowerSemanticTone.WHITE_TRANSLUCENT,
         ),
     )
-    return customPalettes[paletteIndex % customPalettes.size]
+    return finishes[(paletteIndex - 1).coerceAtLeast(0) % finishes.size]
 }
 
 @Composable
@@ -386,23 +432,32 @@ private fun CleanRealEventsView(
     }
     val customEvents = remember(events) { events.filter { !it.isDefault } }
 
-    // 初始为 null：所有事件卡片全部收起呈 NFC 卡包叠放态
+    // 初始为 null：所有卡片整齐折叠成 Apple Wallet NFC 卡包
     var focusedEventId by remember { mutableStateOf<String?>(null) }
-    val activeFocusedEvent = remember(focusedEventId, orderedEvents) {
-        focusedEventId?.let { id -> orderedEvents.firstOrNull { it.id == id } }
+    val validFocusedId = remember(focusedEventId, orderedEvents) {
+        focusedEventId?.takeIf { id -> orderedEvents.any { it.id == id } }
+    }
+    val otherEvents = remember(validFocusedId, orderedEvents) {
+        if (validFocusedId == null) emptyList() else orderedEvents.filter { it.id != validFocusedId }
     }
 
-    fun collectEventMedia(ev: LifeEvent): List<Pair<File, Boolean>> {
-        val standaloneThumbs = standaloneByEvent[ev.id]
-            .orEmpty()
-            .sortedByDescending { it.createdAtEpochMs }
-            .map { it.file to it.isVideo }
-        val billThumbs = ev.eventTransactions
-            .flatMap { attachmentsByTx[it.id].orEmpty() }
-            .sortedByDescending { it.first.createdAtEpochMs }
-            .map { (att, file) -> file to (att.caption == "VIDEO" || isVideoFilePath(file.name)) }
-        return standaloneThumbs + billThumbs
+    // 标准实体 NFC 卡高度（与原「日常开销」主票根卡体量齐平，226dp）
+    val cardHeight = 226.dp
+    val collapsedStep = 64.dp
+    val bottomDockStartY = cardHeight + 40.dp
+    val foldedStep = 46.dp
+
+    val targetDeckHeight = when {
+        orderedEvents.isEmpty() -> 0.dp
+        validFocusedId == null -> collapsedStep * (orderedEvents.size - 1) + cardHeight
+        otherEvents.isEmpty() -> cardHeight + 12.dp
+        else -> bottomDockStartY + foldedStep * (otherEvents.size - 1) + 124.dp
     }
+    val animatedDeckHeight by animateDpAsState(
+        targetValue = targetDeckHeight,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
+        label = "nfc_deck_height",
+    )
 
     Column(
         modifier = Modifier
@@ -411,57 +466,208 @@ private fun CleanRealEventsView(
             .padding(bottom = 118.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        AnimatedContent(
-            targetState = activeFocusedEvent?.id,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
-            },
-            label = "nfc_wallet_focus_transition",
-        ) { targetFocusedId ->
-            val focusedEv = targetFocusedId?.let { id -> orderedEvents.firstOrNull { it.id == id } }
-            if (focusedEv == null) {
-                // 态 1：全部卡片收起，NFC 卡包层叠展示；轻点任一张置顶展开
-                val cardHeight = 166.dp
-                val stackStep = 66.dp
-                val totalHeight = if (orderedEvents.isEmpty()) 0.dp else (stackStep * (orderedEvents.size - 1)) + cardHeight
-                Box(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(animatedDeckHeight),
+        ) {
+            // 抽拉置顶时在主卡与下方折叠卡叠之间提供轻巧的「收起卡片」微胶囊（零侵入主卡本身）
+            if (validFocusedId != null) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(totalHeight),
+                        .offset(y = cardHeight + 8.dp)
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    orderedEvents.forEachIndexed { idx, ev ->
-                        val palette = resolveNfcCardColors(ev, idx)
-                        val isFrontmost = idx == orderedEvents.lastIndex
-                        val media = remember(ev.id, standaloneByEvent, attachmentsByTx) { collectEventMedia(ev) }
-                        val interaction = remember(ev.id) { MutableInteractionSource() }
-                        val cardShape = RoundedCornerShape(28.dp)
+                    Text(
+                        text = if (otherEvents.isNotEmpty()) {
+                            stringResource(R.string.memories_nfc_other_cards_format, otherEvents.size)
+                        } else {
+                            ""
+                        },
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surfaceContainerLow)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { focusedEventId = null },
+                            )
+                            .padding(horizontal = 11.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.memories_nfc_collapse_all),
+                            style = TextStyle(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            // 全部 NFC 卡片在同一容器内持久化挂载，通过弹簧动画平滑切换位置/缩放/层级，绝不闪屏
+            orderedEvents.forEachIndexed { origIdx, ev ->
+                key(ev.id) {
+                    val isFocused = validFocusedId == ev.id
+                    val isAnyFocused = validFocusedId != null
+                    val otherIdx = if (isAnyFocused && !isFocused) {
+                        otherEvents.indexOfFirst { it.id == ev.id }.coerceAtLeast(0)
+                    } else {
+                        -1
+                    }
+                    val isFrontmostCollapsed = !isAnyFocused && origIdx == orderedEvents.lastIndex
+                    val showFullBody = isFocused || isFrontmostCollapsed
+
+                    val targetY = when {
+                        !isAnyFocused -> collapsedStep * origIdx
+                        isFocused -> 0.dp
+                        else -> bottomDockStartY + foldedStep * otherIdx
+                    }
+                    val targetHeight = if (isAnyFocused && !isFocused) 124.dp else cardHeight
+                    val targetScale = when {
+                        isFocused -> 1f
+                        !isAnyFocused -> (1f - (orderedEvents.lastIndex - origIdx) * 0.014f).coerceAtLeast(0.93f)
+                        else -> (0.97f - (otherEvents.lastIndex - otherIdx) * 0.012f).coerceAtLeast(0.92f)
+                    }
+                    val targetElevation = when {
+                        isFocused -> 14.dp
+                        !isAnyFocused -> (3 + origIdx.coerceAtMost(5)).dp
+                        else -> (2 + otherIdx.coerceAtMost(4)).dp
+                    }
+                    val zOrder = when {
+                        isFocused -> 100f
+                        !isAnyFocused -> origIdx.toFloat()
+                        else -> (otherIdx + 1).toFloat()
+                    }
+
+                    val animY by animateDpAsState(
+                        targetValue = targetY,
+                        animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                        label = "nfc_y_${ev.id}",
+                    )
+                    val animHeight by animateDpAsState(
+                        targetValue = targetHeight,
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                        label = "nfc_h_${ev.id}",
+                    )
+                    val animScale by animateFloatAsState(
+                        targetValue = targetScale,
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                        label = "nfc_scale_${ev.id}",
+                    )
+                    val animElevation by animateDpAsState(
+                        targetValue = targetElevation,
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
+                        label = "nfc_elev_${ev.id}",
+                    )
+                    val bodyAlpha by animateFloatAsState(
+                        targetValue = if (showFullBody) 1f else 0f,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "nfc_body_alpha_${ev.id}",
+                    )
+
+                    val finish = resolveAppleNfcFinish(ev, origIdx)
+                    val media = remember(ev.id, standaloneByEvent, attachmentsByTx, ev.eventTransactions) {
+                        val standaloneThumbs = standaloneByEvent[ev.id]
+                            .orEmpty()
+                            .sortedByDescending { it.createdAtEpochMs }
+                            .map { it.file to it.isVideo }
+                        val billThumbs = ev.eventTransactions
+                            .flatMap { attachmentsByTx[it.id].orEmpty() }
+                            .sortedByDescending { it.first.createdAtEpochMs }
+                            .map { (att, file) -> file to (att.caption == "VIDEO" || isVideoFilePath(file.name)) }
+                        standaloneThumbs + billThumbs
+                    }
+
+                    val cardInteraction = remember(ev.id) { MutableInteractionSource() }
+                    val cardShape = RoundedCornerShape(26.dp)
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(animHeight)
+                            .offset(y = animY)
+                            .zIndex(zOrder)
+                            .graphicsLayer {
+                                scaleX = animScale
+                                scaleY = animScale
+                            }
+                            .centlorePressScale(cardInteraction, pressedScale = 0.986f)
+                            .shadow(
+                                elevation = animElevation,
+                                shape = cardShape,
+                                ambientColor = Color.Black.copy(alpha = 0.22f),
+                                spotColor = Color.Black.copy(alpha = 0.22f),
+                            )
+                            .clip(cardShape)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(finish.gradientStart, finish.gradientEnd),
+                                ),
+                            )
+                            .border(1.dp, finish.border, cardShape)
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = {
+                                    if (isFocused) {
+                                        onEventClick(ev.id)
+                                    } else {
+                                        focusedEventId = ev.id
+                                    }
+                                },
+                            ),
+                    ) {
+                        // Apple Wallet 实体卡片光泽与顶部高光棱线
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            // 右上柔光晕（模拟实体卡面斜向反光）
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(finish.radialGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.86f, size.height * 0.14f),
+                                    radius = size.width * 0.62f,
+                                ),
+                                radius = size.width * 0.62f,
+                                center = Offset(size.width * 0.86f, size.height * 0.14f),
+                            )
+                            // 顶部 1.2dp 镜面高光棱线（让每张叠放卡边缘都拥有真实卡片厚度）
+                            drawLine(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        finish.topRimHighlight,
+                                        finish.topRimHighlight,
+                                        Color.Transparent,
+                                    ),
+                                ),
+                                start = Offset(size.width * 0.06f, 1.dp.toPx()),
+                                end = Offset(size.width * 0.94f, 1.dp.toPx()),
+                                strokeWidth = 1.2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                            )
+                        }
 
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(cardHeight)
-                                .offset(y = stackStep * idx)
-                                .zIndex(idx.toFloat())
-                                .centlorePressScale(interaction, pressedScale = 0.988f)
-                                .shadow(
-                                    elevation = (3 + idx.coerceAtMost(4)).dp,
-                                    shape = cardShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                                    spotColor = Color.Black.copy(alpha = 0.14f),
-                                )
-                                .clip(cardShape)
-                                .background(palette.container)
-                                .border(1.dp, palette.border, cardShape)
-                                .clickable(
-                                    interactionSource = interaction,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { focusedEventId = ev.id },
-                                )
+                                .fillMaxSize()
                                 .padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            // 卡片顶部露出条（每张折叠卡均清晰可见：图标 + 名称 + 日期区间标签 + 金额）
+                            // 卡片顶栏露出区（折叠或置顶均清晰呈现：图标 + 名称/日期 + 紧凑金额 + NFC 非接触波纹）
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -474,15 +680,15 @@ private fun CleanRealEventsView(
                                 ) {
                                     CategoryStickerBadge(
                                         glyph = ev.glyph,
-                                        tone = if (ev.iconKind == "GLYPH" && ev.isDefault) {
-                                            FlowerSemanticTone.WHITE_TRANSLUCENT
+                                        tone = if (ev.iconKind == "GLYPH") {
+                                            finish.badgeToneOverride ?: ev.tone
                                         } else {
                                             ev.tone
                                         },
                                         stickerKind = ev.iconKind,
                                         stickerValue = ev.iconValue,
-                                        size = 40.dp,
-                                        iconSize = 18.dp,
+                                        size = 38.dp,
+                                        iconSize = 17.dp,
                                     )
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
@@ -490,10 +696,10 @@ private fun CleanRealEventsView(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             style = TextStyle(
-                                                fontSize = 16.5.sp,
+                                                fontSize = 17.sp,
                                                 fontWeight = FontWeight.Black,
                                                 letterSpacing = (-0.3).sp,
-                                                color = palette.content,
+                                                color = finish.content,
                                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             ),
                                         )
@@ -505,7 +711,7 @@ private fun CleanRealEventsView(
                                                 style = TextStyle(
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = palette.secondaryContent,
+                                                    color = finish.secondaryContent,
                                                     fontFeatureSettings = TABULAR_NUMS,
                                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                                 ),
@@ -513,295 +719,63 @@ private fun CleanRealEventsView(
                                         }
                                     }
                                 }
-                                Text(
-                                    text = "¥ ${formatCentsGrouped(ev.spendCents)}",
-                                    style = TextStyle(
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = palette.content,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
 
-                            if (isFrontmost) {
-                                if (media.isNotEmpty()) {
-                                    EventCardFivePhotoStrip(media = media)
-                                } else {
-                                    Text(
-                                        text = stringResource(R.string.memories_nfc_collapsed_hint),
-                                        style = TextStyle(
-                                            fontSize = 12.sp,
-                                            color = palette.secondaryContent,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // 态 2：选中卡片置顶展开为焦点主卡（再次点击进入事件详情），其余卡片折叠放至下方
-                val focusedIdx = orderedEvents.indexOfFirst { it.id == focusedEv.id }.coerceAtLeast(0)
-                val focusedPalette = resolveNfcCardColors(focusedEv, focusedIdx)
-                val focusedMedia = remember(focusedEv.id, standaloneByEvent, attachmentsByTx) {
-                    collectEventMedia(focusedEv)
-                }
-                val otherEvents = orderedEvents.filter { it.id != focusedEv.id }
-                val heroInteraction = remember(focusedEv.id) { MutableInteractionSource() }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    // 置顶焦点主卡（二次点击直接进入 EventDetailScreen）
-                    TicketNotchCard(
-                        modifier = Modifier
-                            .centlorePressScale(heroInteraction, pressedScale = 0.985f)
-                            .clickable(
-                                interactionSource = heroInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = { onEventClick(focusedEv.id) },
-                            ),
-                        cornerRadius = 30.dp,
-                        notchRadius = 11.dp,
-                        containerColor = focusedPalette.container,
-                        perforationColor = focusedPalette.content.copy(alpha = 0.16f),
-                        upperContent = {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    CategoryStickerBadge(
-                                        glyph = focusedEv.glyph,
-                                        tone = if (focusedEv.iconKind == "GLYPH" && focusedEv.isDefault) {
-                                            FlowerSemanticTone.WHITE_TRANSLUCENT
-                                        } else {
-                                            focusedEv.tone
-                                        },
-                                        stickerKind = focusedEv.iconKind,
-                                        stickerValue = focusedEv.iconValue,
-                                        size = 46.dp,
-                                        iconSize = 20.dp,
-                                    )
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    if (!showFullBody) {
                                         Text(
-                                            text = focusedEv.name,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            text = "¥ ${formatCentsGrouped(ev.spendCents)}",
                                             style = TextStyle(
-                                                fontSize = 21.sp,
-                                                fontWeight = FontWeight.Black,
-                                                letterSpacing = (-0.5).sp,
-                                                color = focusedPalette.content,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = finish.content,
+                                                fontFeatureSettings = TABULAR_NUMS,
                                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             ),
                                         )
-                                        if (focusedEv.hasDateRange) {
-                                            Text(
-                                                text = focusedEv.dateLocationSubtitle,
-                                                style = TextStyle(
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = focusedPalette.secondaryContent,
-                                                    fontFeatureSettings = TABULAR_NUMS,
-                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                ),
-                                            )
-                                        }
                                     }
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(focusedPalette.badgeBg)
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.memories_nfc_tap_to_enter),
-                                        style = TextStyle(
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = focusedPalette.content,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
+                                    NfcContactlessWavesIcon(
+                                        tint = finish.content.copy(alpha = 0.44f),
                                     )
                                 }
                             }
 
                             Spacer(Modifier.height(14.dp))
 
-                            SplitAmountText(
-                                cents = focusedEv.spendCents,
-                                currencySize = 18.sp,
-                                wholeSize = 34.sp,
-                                decimalSize = 17.sp,
-                                currencyColor = focusedPalette.content.copy(alpha = 0.78f),
-                                wholeColor = focusedPalette.content,
-                                decimalColor = focusedPalette.secondaryContent,
-                            )
-                        },
-                        lowerContent = {
-                            if (focusedMedia.isNotEmpty()) {
-                                EventCardFivePhotoStrip(media = focusedMedia)
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.memories_event_card_no_photos_yet),
-                                    style = TextStyle(
-                                        fontSize = 12.sp,
-                                        color = focusedPalette.secondaryContent,
-                                    ),
+                            // 卡片主体固定锚定于顶栏下方，动画期间零挤压跳动；图片直连 LruCache 零闪烁
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer { alpha = bodyAlpha },
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                SplitAmountText(
+                                    cents = ev.spendCents,
+                                    currencySize = 17.sp,
+                                    wholeSize = 32.sp,
+                                    decimalSize = 16.sp,
+                                    currencyColor = finish.content.copy(alpha = 0.78f),
+                                    wholeColor = finish.content,
+                                    decimalColor = finish.secondaryContent,
                                 )
-                            }
-                        },
-                    )
 
-                    // 其余卡片折叠区 + 一键全部收起控制
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (otherEvents.isNotEmpty()) {
-                                stringResource(R.string.memories_nfc_other_cards_format, otherEvents.size)
-                            } else {
-                                stringResource(R.string.select_event_count_format, orderedEvents.size)
-                            },
-                            style = TextStyle(
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = cs.onSurfaceVariant,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(cs.surfaceContainerLow)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { focusedEventId = null },
-                                )
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.memories_nfc_collapse_all),
-                                style = TextStyle(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.primary,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                    }
-
-                    if (otherEvents.isNotEmpty()) {
-                        val foldedHeight = 104.dp
-                        val foldedStep = 56.dp
-                        val deckHeight = (foldedStep * (otherEvents.size - 1)) + foldedHeight
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(deckHeight),
-                        ) {
-                            otherEvents.forEachIndexed { idx, ev ->
-                                val origIdx = orderedEvents.indexOfFirst { it.id == ev.id }.coerceAtLeast(0)
-                                val palette = resolveNfcCardColors(ev, origIdx)
-                                val cardInteraction = remember(ev.id) { MutableInteractionSource() }
-                                val cardShape = RoundedCornerShape(24.dp)
-
-                                Row(
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(foldedHeight)
-                                        .offset(y = foldedStep * idx)
-                                        .zIndex(idx.toFloat())
-                                        .centlorePressScale(cardInteraction, pressedScale = 0.985f)
-                                        .shadow(
-                                            elevation = (2 + idx.coerceAtMost(3)).dp,
-                                            shape = cardShape,
-                                            ambientColor = Color.Black.copy(alpha = 0.12f),
-                                            spotColor = Color.Black.copy(alpha = 0.12f),
-                                        )
-                                        .clip(cardShape)
-                                        .background(palette.container)
-                                        .border(1.dp, palette.border, cardShape)
-                                        .clickable(
-                                            interactionSource = cardInteraction,
-                                            indication = null,
-                                            role = Role.Button,
-                                            onClick = { focusedEventId = ev.id },
-                                        )
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        CategoryStickerBadge(
-                                            glyph = ev.glyph,
-                                            tone = if (ev.iconKind == "GLYPH" && ev.isDefault) {
-                                                FlowerSemanticTone.WHITE_TRANSLUCENT
-                                            } else {
-                                                ev.tone
-                                            },
-                                            stickerKind = ev.iconKind,
-                                            stickerValue = ev.iconValue,
-                                            size = 34.dp,
-                                            iconSize = 16.dp,
-                                        )
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                text = ev.name,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                style = TextStyle(
-                                                    fontSize = 15.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = palette.content,
-                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                ),
-                                            )
-                                            if (ev.hasDateRange) {
-                                                Text(
-                                                    text = ev.dateLocationSubtitle,
-                                                    maxLines = 1,
-                                                    style = TextStyle(
-                                                        fontSize = 10.5.sp,
-                                                        color = palette.secondaryContent,
-                                                        fontFeatureSettings = TABULAR_NUMS,
-                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                    ),
-                                                )
-                                            }
-                                        }
-                                    }
+                                        .height(1.dp)
+                                        .background(finish.divider),
+                                )
+
+                                if (media.isNotEmpty()) {
+                                    EventCardFivePhotoStrip(media = media)
+                                } else {
                                     Text(
-                                        text = "¥ ${formatCentsGrouped(ev.spendCents)}",
+                                        text = stringResource(R.string.memories_event_card_no_photos_yet),
                                         style = TextStyle(
-                                            fontSize = 14.5.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = palette.content,
-                                            fontFeatureSettings = TABULAR_NUMS,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            fontSize = 12.sp,
+                                            color = finish.secondaryContent,
                                         ),
                                     )
                                 }
@@ -849,6 +823,31 @@ private fun CleanRealEventsView(
                     ),
                 )
             }
+        }
+    }
+}
+
+// Apple Wallet 风格极简 NFC 非接触波纹标识（3 道同心弧线）
+@Composable
+private fun NfcContactlessWavesIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(18.dp)) {
+        val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+        val cx = size.width * 0.22f
+        val cy = size.height * 0.50f
+        listOf(0.24f, 0.48f, 0.72f).forEach { factor ->
+            val r = size.width * factor
+            drawArc(
+                color = tint,
+                startAngle = -42f,
+                sweepAngle = 84f,
+                useCenter = false,
+                topLeft = Offset(cx - r, cy - r),
+                size = Size(r * 2f, r * 2f),
+                style = stroke,
+            )
         }
     }
 }

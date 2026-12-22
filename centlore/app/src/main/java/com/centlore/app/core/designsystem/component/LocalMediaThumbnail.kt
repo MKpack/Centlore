@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +39,29 @@ import java.io.File
 
 private val VIDEO_EXTENSIONS = setOf("mp4", "mov", "mkv", "webm", "3gp", "avi", "m4v")
 
+// 进程级缩略图 / 头像内存 LruCache：页面往返重建时首帧同步命中，彻底消除返回时的图片闪烁与重解码
+internal object CentloreBitmapCache {
+    private val maxKb: Int = run {
+        val heapKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
+        (heapKb / 6).coerceIn(16 * 1024, 64 * 1024)
+    }
+
+    private val cache = object : LruCache<String, ImageBitmap>(maxKb) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            // ARGB_8888 每像素 4 字节，按 KB 计
+            return ((value.width.toLong() * value.height.toLong() * 4L) / 1024L).toInt().coerceAtLeast(1)
+        }
+    }
+
+    fun get(key: String): ImageBitmap? = synchronized(cache) { cache.get(key) }
+
+    fun put(key: String, bitmap: ImageBitmap) {
+        synchronized(cache) {
+            cache.put(key, bitmap)
+        }
+    }
+}
+
 fun isVideoFilePath(path: String): Boolean {
     val ext = path.substringAfterLast('.', "").lowercase()
     return ext in VIDEO_EXTENSIONS
@@ -53,8 +78,25 @@ fun LocalMediaThumbnail(
     val cs = MaterialTheme.colorScheme
     val effectiveIsVideo = isVideo || (file != null && isVideoFilePath(file.name))
 
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, uri, file?.absolutePath, effectiveIsVideo) {
-        value = withContext(Dispatchers.IO) {
+    val cacheKey = remember(uri, file?.absolutePath, effectiveIsVideo) {
+        when {
+            file != null -> "thumb_file:${file.absolutePath}:${file.lastModified()}:$effectiveIsVideo"
+            uri != null -> "thumb_uri:$uri:$effectiveIsVideo"
+            else -> null
+        }
+    }
+    val cachedBitmap = remember(cacheKey) { cacheKey?.let { CentloreBitmapCache.get(it) } }
+
+    val bitmap by produceState<ImageBitmap?>(initialValue = cachedBitmap, cacheKey) {
+        if (cacheKey == null) {
+            value = null
+            return@produceState
+        }
+        CentloreBitmapCache.get(cacheKey)?.let { hit ->
+            value = hit
+            return@produceState
+        }
+        val decoded = withContext(Dispatchers.IO) {
             runCatching {
                 val bmp = when {
                     uri != null && effectiveIsVideo -> decodeVideoFrameFromUri(context, uri)
@@ -65,6 +107,10 @@ fun LocalMediaThumbnail(
                 }
                 bmp?.asImageBitmap()
             }.getOrNull()
+        }
+        if (decoded != null) {
+            CentloreBitmapCache.put(cacheKey, decoded)
+            value = decoded
         }
     }
 

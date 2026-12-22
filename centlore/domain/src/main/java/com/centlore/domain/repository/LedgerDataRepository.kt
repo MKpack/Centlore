@@ -34,6 +34,7 @@ interface LedgerDataRepository {
     fun observeTransactionDetail(transactionId: String): Flow<TransactionDetailAggregate?>
     fun observeAllTransactionItems(): Flow<List<TransactionItemRecord>> = flowOf(emptyList())
     fun observeTransactionItems(transactionId: String): Flow<List<TransactionItemRecord>>
+    fun observeAllTransactionAttachments(): Flow<List<TransactionAttachmentRecord>> = flowOf(emptyList())
     fun observeTransactionAttachments(transactionId: String): Flow<List<TransactionAttachmentRecord>>
 
     suspend fun recordTransactionWithBalanceUpdate(

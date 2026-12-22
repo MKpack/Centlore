@@ -76,16 +76,12 @@ fun CategoryDrilldownSheet(
     val context = LocalContext.current
     val accentColor = resolveStatsSlotColor(slice.colorSlot)
 
-    // 聚合该大类下所有账单的关联影像（表 6 transaction_attachments）
-    val attachmentsFlow = remember(slice.transactions) {
-        val flows = slice.transactions.take(20).map { LedgerRepository.observeTransactionAttachments(it.id) }
-        if (flows.isEmpty()) {
-            flowOf(emptyList())
-        } else {
-            combine(flows) { arrays -> arrays.flatMap { it } }
-        }
+    // 聚合该大类下所有账单的关联影像（直接命中全局热流，首帧零闪烁）
+    val sliceTxIds = remember(slice.transactions) { slice.transactions.map { it.id }.toSet() }
+    val globalAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
+    val allAttachments = remember(globalAttachments, sliceTxIds) {
+        globalAttachments.filter { it.transactionId in sliceTxIds }
     }
-    val allAttachments: List<TransactionAttachmentRecord> by attachmentsFlow.collectAsState(initial = emptyList())
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
