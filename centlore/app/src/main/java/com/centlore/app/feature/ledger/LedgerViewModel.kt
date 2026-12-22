@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,8 @@ data class LedgerUiState(
     val monthlyIncomeCents: Long = 0L,
     val monthlyTxCount: Int = 0,
     val dailyActivityByMonth: Map<YearMonth, Map<Int, Long>> = emptyMap(),
+    val occupiedEventsByDate: Map<LocalDate, List<LifeEvent>> = emptyMap(),
+    val activeOccupiedEvents: List<LifeEvent> = emptyList(),
     val dayGroups: List<LedgerDayGroupUi> = emptyList(),
 )
 
@@ -91,16 +94,56 @@ class LedgerViewModel(
             tx to date
         }
 
-        // 有记录时最旧只能到最旧记录所在月；无记录时只能到当前月
-        val oldestYm = parsedList
+        // 仅当事件设置了起止日期区间（非长期事件）时，在账目日历与列表生成日程预占用
+        val datedEvents = snap.resolvedEvents.filter { !it.isDefault && it.hasDateRange }
+        val occupiedEventsByDate = LinkedHashMap<LocalDate, MutableList<LifeEvent>>()
+        datedEvents.forEach { ev ->
+            val start = ev.startLocalDate ?: return@forEach
+            val end = ev.endLocalDate ?: return@forEach
+            var cursor = start
+            var guard = 0
+            while (!cursor.isAfter(end) && guard < 366) {
+                occupiedEventsByDate.getOrPut(cursor) { mutableListOf() }.add(ev)
+                cursor = cursor.plusDays(1)
+                guard++
+            }
+        }
+
+        // 有记录时最旧只能到最旧记录或最早日程事件所在月；无记录且无更早日程时止于当前月
+        val oldestTxYm = parsedList
             .minOfOrNull { (_, d) -> YearMonth.of(d.year, d.monthValue) }
-            ?.let { if (it.isAfter(currentYm)) currentYm else it }
-            ?: currentYm
+        val oldestEventYm = datedEvents
+            .mapNotNull { it.startLocalDate }
+            .minOfOrNull { YearMonth.of(it.year, it.monthValue) }
+        val oldestYm = listOfNotNull(oldestTxYm, oldestEventYm, currentYm).min()
+
+        // 若有设定在未来月份的日期区间事件，允许浏览并点击对应预占用月份
+        val latestEventYm = datedEvents
+            .mapNotNull { it.endLocalDate }
+            .maxOfOrNull { YearMonth.of(it.year, it.monthValue) }
+        val maxSelectableYm = if (latestEventYm != null && latestEventYm.isAfter(currentYm)) {
+            latestEventYm
+        } else {
+            currentYm
+        }
 
         val effectiveYm = when {
             rawYm.isBefore(oldestYm) -> oldestYm
-            rawYm.isAfter(currentYm) -> currentYm
+            rawYm.isAfter(maxSelectableYm) -> maxSelectableYm
             else -> rawYm
+        }
+
+        val activeOccupiedEvents = if (pickedDay != null) {
+            val safeDay = pickedDay.coerceIn(1, effectiveYm.lengthOfMonth())
+            occupiedEventsByDate[effectiveYm.atDay(safeDay)].orEmpty()
+        } else {
+            val monthStart = effectiveYm.atDay(1)
+            val monthEnd = effectiveYm.atEndOfMonth()
+            datedEvents.filter { ev ->
+                val s = ev.startLocalDate
+                val e = ev.endLocalDate
+                s != null && e != null && !s.isAfter(monthEnd) && !e.isBefore(monthStart)
+            }
         }
 
         // 汇总全部有记录月份的「支出+收入+转账」统一每日热力值，支持日历左右滑动即时渲染
@@ -160,13 +203,15 @@ class LedgerViewModel(
             activeMonth = effectiveYm.monthValue,
             selectedDay = pickedDay,
             minYearMonth = oldestYm,
-            maxSelectableYearMonth = currentYm,
+            maxSelectableYearMonth = maxSelectableYm,
             selectedFilter = currentFilter,
             searchQuery = query,
             monthlyExpenseCents = summaryExpense,
             monthlyIncomeCents = summaryIncome,
             monthlyTxCount = scopedForSummary.size,
             dailyActivityByMonth = activityByMonth,
+            occupiedEventsByDate = occupiedEventsByDate,
+            activeOccupiedEvents = activeOccupiedEvents,
             dayGroups = dayGroups,
         )
     }

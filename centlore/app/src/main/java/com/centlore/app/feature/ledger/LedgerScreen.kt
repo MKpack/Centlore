@@ -1,6 +1,7 @@
 package com.centlore.app.feature.ledger
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,12 +37,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CalendarMiniIcon
+import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
@@ -53,6 +57,7 @@ import com.centlore.app.core.designsystem.component.TransactionRowItem
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.feature.ledger.components.LedgerDatePickerBottomSheet
 import kotlin.math.abs
@@ -65,7 +70,8 @@ import kotlin.math.abs
 fun LedgerRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onEventClick: (String) -> Unit,
+    onAddTransactionForEvent: (String) -> Unit = { onAddTransactionClick() },
+    onEventClick: (String) -> Unit,
     onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
@@ -82,6 +88,8 @@ fun LedgerRoute(
         onSelectFilter = viewModel::onSelectFilter,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
         onTransactionClick = { tx -> onTransactionClick(tx.id) },
+        onEventClick = onEventClick,
+        onAddTransactionForEvent = onAddTransactionForEvent,
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
         onAvatarClick = onAvatarClick,
@@ -97,6 +105,7 @@ fun LedgerRoute(
             minYearMonth = uiState.minYearMonth,
             maxSelectableYearMonth = uiState.maxSelectableYearMonth,
             dailyActivityByMonth = uiState.dailyActivityByMonth,
+            occupiedEventsByDate = uiState.occupiedEventsByDate,
             onSelectDate = viewModel::onSelectYearMonthAndDay,
             onDismiss = { showCalendarSheet = false },
         )
@@ -111,6 +120,8 @@ fun LedgerScreen(
     onSelectFilter: (Int) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onTransactionClick: (Transaction) -> Unit,
+    onEventClick: (String) -> Unit = {},
+    onAddTransactionForEvent: (String) -> Unit = {},
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onAvatarClick: () -> Unit,
@@ -263,7 +274,27 @@ fun LedgerScreen(
                     Spacer(Modifier.height(18.dp))
                 }
 
-                if (uiState.dayGroups.isEmpty()) {
+                // 仅当存在日期区间事件覆盖所选月份/日期时，展示日程预占用卡片（长期事件无此占用）
+                if (uiState.activeOccupiedEvents.isNotEmpty()) {
+                    item(key = "occupied_events_banner") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            uiState.activeOccupiedEvents.forEach { ev ->
+                                EventPreOccupyCard(
+                                    event = ev,
+                                    onOpenEvent = { onEventClick(ev.id) },
+                                    onQuickRecord = { onAddTransactionForEvent(ev.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (uiState.dayGroups.isEmpty() && uiState.activeOccupiedEvents.isEmpty()) {
                     item(key = "empty_date") {
                         Box(
                             modifier = Modifier
@@ -339,6 +370,112 @@ fun LedgerScreen(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun EventPreOccupyCard(
+    event: LifeEvent,
+    onOpenEvent: () -> Unit,
+    onQuickRecord: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(cs.tertiaryContainer.copy(alpha = 0.52f))
+            .border(1.dp, cs.tertiary.copy(alpha = 0.28f), shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onOpenEvent,
+            )
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CategoryStickerBadge(
+                glyph = event.glyph,
+                tone = event.tone,
+                stickerKind = event.iconKind,
+                stickerValue = event.iconValue,
+                size = 38.dp,
+                iconSize = 17.dp,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = event.name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cs.onTertiaryContainer,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.tertiary.copy(alpha = 0.16f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ledger_event_preoccupy_tag),
+                            style = TextStyle(
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.tertiary,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+                Text(
+                    text = event.dateLocationSubtitle,
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = cs.onTertiaryContainer.copy(alpha = 0.72f),
+                        fontFeatureSettings = TABULAR_NUMS,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(cs.tertiary)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onQuickRecord,
+                )
+                .padding(horizontal = 11.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.ledger_event_preoccupy_record_btn),
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onTertiary,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
         }
     }
 }

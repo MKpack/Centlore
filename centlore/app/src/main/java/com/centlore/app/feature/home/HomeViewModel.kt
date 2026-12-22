@@ -28,6 +28,8 @@ data class HomeEventCardModel(
     val name: String,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
+    val iconKind: String = "GLYPH",
+    val iconValue: String = "",
     val spendCents: Long,
 )
 
@@ -105,6 +107,8 @@ class HomeViewModel(
                         name = ev.name,
                         glyph = ev.glyph,
                         tone = ev.tone,
+                        iconKind = ev.iconKind,
+                        iconValue = ev.iconValue,
                         spendCents = ev.spendCents,
                     )
                 },
@@ -140,8 +144,24 @@ class HomeViewModel(
         isAmountMasked.update { !it }
     }
 
-    fun createEventAndSelect(name: String) {
-        val id = repository.createEvent(name)
+    fun createEventAndSelect(
+        name: String,
+        glyph: GlyphKind = GlyphKind.SPARKLE_STAR,
+        tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+        iconKind: String = "GLYPH",
+        iconValue: String = "",
+        startDateIso: String? = null,
+        endDateIso: String? = null,
+    ) {
+        val id = repository.createEvent(
+            name = name,
+            glyph = glyph,
+            tone = tone,
+            iconKind = iconKind,
+            iconValue = iconValue,
+            startDateIso = startDateIso,
+            endDateIso = endDateIso,
+        )
         selectedScopeEventId.value = id
     }
 

@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 旅行出发行李箱 -->
+    <path
+        android:pathData="M9.0,6.6 V5.0 C9.0,4.2 9.6,3.6 10.4,3.6 H13.6 C14.4,3.6 15.0,4.2 15.0,5.0 V6.6"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M6.4,6.6 H17.6 C18.8,6.6 19.8,7.6 19.8,8.8 V17.8 C19.8,19.0 18.8,20.0 17.6,20.0 H6.4 C5.2,20.0 4.2,19.0 4.2,17.8 V8.8 C4.2,7.6 5.2,6.6 6.4,6.6 Z"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FF000000"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.4,10.2 V16.4 M14.6,10.2 V16.4"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round" />
+</vector>

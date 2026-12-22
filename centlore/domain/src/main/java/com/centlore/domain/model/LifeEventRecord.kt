@@ -10,4 +10,8 @@ data class LifeEventRecord(
     val budgetCents: Long = 200_000L,
     val durationDays: Int = 30,
     val createdAtEpochMs: Long = System.currentTimeMillis(),
+    val startDateIso: String? = null,
+    val endDateIso: String? = null,
+    val iconKind: String = "GLYPH",
+    val iconValue: String = "",
 )

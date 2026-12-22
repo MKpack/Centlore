@@ -581,6 +581,7 @@ private fun MainTabsPagerShell(
                     MainTab.LEDGER.ordinal -> LedgerRoute(
                         onSelectTab = ::selectTab,
                         onAddTransactionClick = { onAddTransactionClick(null) },
+                        onAddTransactionForEvent = { evId -> onAddTransactionClick(evId) },
                         onEventClick = { id -> onEventClick(id, 1) },
                         onTransactionClick = onTransactionClick,
                         onAvatarClick = onAvatarClick,

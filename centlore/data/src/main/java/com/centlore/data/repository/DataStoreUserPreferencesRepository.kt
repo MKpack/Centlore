@@ -32,6 +32,7 @@ internal class DataStoreUserPreferencesRepository(
                 hideAssetsByDefault = prefs[KEY_HIDE_ASSETS_BY_DEFAULT] ?: true,
                 hideMonthlyExpenseByDefault = prefs[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] ?: false,
                 quickTemplatesSerialized = prefs[KEY_QUICK_TEMPLATES] ?: "",
+                customEventIconsSerialized = prefs[KEY_CUSTOM_EVENT_ICONS] ?: "",
             )
         }
 
@@ -80,6 +81,10 @@ internal class DataStoreUserPreferencesRepository(
         context.centloreUserDataStore.edit { it[KEY_QUICK_TEMPLATES] = serialized }
     }
 
+    override suspend fun updateCustomEventIconsSerialized(serialized: String) {
+        context.centloreUserDataStore.edit { it[KEY_CUSTOM_EVENT_ICONS] = serialized }
+    }
+
     override suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData) {
         context.centloreUserDataStore.edit { prefs ->
             val current = ThemeConfigData(
@@ -110,6 +115,7 @@ internal class DataStoreUserPreferencesRepository(
         private val KEY_HIDE_ASSETS_BY_DEFAULT = booleanPreferencesKey("hide_assets_by_default")
         private val KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT = booleanPreferencesKey("hide_monthly_expense_by_default")
         private val KEY_QUICK_TEMPLATES = stringPreferencesKey("quick_templates_v1")
+        private val KEY_CUSTOM_EVENT_ICONS = stringPreferencesKey("custom_event_icons_v1")
 
         private val KEY_APPEARANCE_MODE = stringPreferencesKey("theme_appearance_mode")
         private val KEY_THEME_PRESET = stringPreferencesKey("theme_preset")

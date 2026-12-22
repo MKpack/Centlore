@@ -15,6 +15,10 @@ internal data class LifeEventEntity(
     val budgetCents: Long,
     val durationDays: Int,
     val createdAtEpochMs: Long,
+    val startDateIso: String? = null,
+    val endDateIso: String? = null,
+    val iconKind: String = "GLYPH",
+    val iconValue: String = "",
 )
 
 internal fun LifeEventEntity.toDomain() = LifeEventRecord(
@@ -27,6 +31,10 @@ internal fun LifeEventEntity.toDomain() = LifeEventRecord(
     budgetCents = budgetCents,
     durationDays = durationDays,
     createdAtEpochMs = createdAtEpochMs,
+    startDateIso = startDateIso,
+    endDateIso = endDateIso,
+    iconKind = iconKind,
+    iconValue = iconValue,
 )
 
 internal fun LifeEventRecord.toEntity() = LifeEventEntity(
@@ -39,4 +47,8 @@ internal fun LifeEventRecord.toEntity() = LifeEventEntity(
     budgetCents = budgetCents,
     durationDays = durationDays,
     createdAtEpochMs = createdAtEpochMs,
+    startDateIso = startDateIso,
+    endDateIso = endDateIso,
+    iconKind = iconKind,
+    iconValue = iconValue,
 )

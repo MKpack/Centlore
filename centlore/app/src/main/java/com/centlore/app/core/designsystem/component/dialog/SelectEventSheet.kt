@@ -46,8 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
+import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
-import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
@@ -67,6 +67,7 @@ fun SelectEventBottomSheet(
     allowCreate: Boolean = true,
     onSelectEvent: (String?) -> Unit,
     onCreateEvent: ((String) -> Unit)? = null,
+    onRequestCreateDialog: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -147,6 +148,8 @@ fun SelectEventBottomSheet(
                 EventSheetRow(
                     glyph = ev.glyph,
                     tone = ev.tone,
+                    iconKind = ev.iconKind,
+                    iconValue = ev.iconValue,
                     title = ev.name,
                     subtitle = sub,
                     selected = isSelected,
@@ -154,8 +157,8 @@ fun SelectEventBottomSheet(
                 )
             }
 
-            if (allowCreate && onCreateEvent != null) {
-                if (creatingNew) {
+            if (allowCreate && (onCreateEvent != null || onRequestCreateDialog != null)) {
+                if (creatingNew && onCreateEvent != null && onRequestCreateDialog == null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -201,7 +204,13 @@ fun SelectEventBottomSheet(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Button,
-                                onClick = { creatingNew = true },
+                                onClick = {
+                                    if (onRequestCreateDialog != null) {
+                                        onRequestCreateDialog()
+                                    } else {
+                                        creatingNew = true
+                                    }
+                                },
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
@@ -228,6 +237,8 @@ fun SelectEventBottomSheet(
 private fun EventSheetRow(
     glyph: GlyphKind,
     tone: FlowerSemanticTone,
+    iconKind: String = "GLYPH",
+    iconValue: String = "",
     title: String,
     subtitle: String,
     selected: Boolean,
@@ -254,9 +265,11 @@ private fun EventSheetRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f),
         ) {
-            FlowerDiscIcon(
+            CategoryStickerBadge(
                 glyph = glyph,
                 tone = tone,
+                stickerKind = iconKind,
+                stickerValue = iconValue,
                 size = 42.dp,
                 iconSize = 18.dp,
             )

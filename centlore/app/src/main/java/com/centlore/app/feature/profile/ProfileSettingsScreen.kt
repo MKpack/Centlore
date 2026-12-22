@@ -67,21 +67,29 @@ fun ProfileSettingsRoute(
     val hideMonthlyExpenseByDefault by LedgerRepository.hideMonthlyExpenseByDefault.collectAsState()
     val snapshot by LedgerRepository.snapshot.collectAsState()
     val categories by LedgerRepository.categories.collectAsState()
+    val customEventIcons by LedgerRepository.customEventIcons.collectAsState()
     var showQuickTemplateSheet by remember { mutableStateOf(false) }
+    var showEventIconsSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
 
     ProfileSettingsScreen(
         hideAssetsByDefault = hideAssetsByDefault,
         hideMonthlyExpenseByDefault = hideMonthlyExpenseByDefault,
         quickTemplateCount = snapshot.quickTemplates.size,
+        customEventIconCount = customEventIcons.size,
         onToggleHideAssetsByDefault = LedgerRepository::setHideAssetsByDefault,
         onToggleHideMonthlyExpenseByDefault = LedgerRepository::setHideMonthlyExpenseByDefault,
         onBack = onBack,
         onOpenQuickTemplates = { showQuickTemplateSheet = true },
+        onOpenEventIcons = { showEventIconsSheet = true },
         onOpenCategoryManagement = onOpenCategoryManagement,
         onOpenThemeSettings = onOpenThemeSettings,
         onOpenAboutGuide = { showGuideSheet = true },
     )
+
+    if (showEventIconsSheet) {
+        EventIconManagementSheet(onDismiss = { showEventIconsSheet = false })
+    }
 
     if (showGuideSheet) {
         HomeGuideSheet(onDismiss = { showGuideSheet = false })
@@ -106,10 +114,12 @@ fun ProfileSettingsScreen(
     hideAssetsByDefault: Boolean,
     hideMonthlyExpenseByDefault: Boolean = false,
     quickTemplateCount: Int = 0,
+    customEventIconCount: Int = 0,
     onToggleHideAssetsByDefault: (Boolean) -> Unit,
     onToggleHideMonthlyExpenseByDefault: (Boolean) -> Unit = {},
     onBack: () -> Unit,
     onOpenQuickTemplates: () -> Unit = {},
+    onOpenEventIcons: () -> Unit = {},
     onOpenCategoryManagement: () -> Unit,
     onOpenThemeSettings: () -> Unit,
     onOpenAboutGuide: () -> Unit = {},
@@ -290,21 +300,28 @@ fun ProfileSettingsScreen(
                 SettingsLinkRow(
                     title = stringResource(R.string.home_quick_tpl_sheet_title),
                     subtitle = stringResource(R.string.profile_quick_tpl_sub_format, quickTemplateCount),
-                    shape = contiguousGroupItemShape(0, 3),
+                    shape = contiguousGroupItemShape(0, 4),
                     leading = { QuickBoltOutlineIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenQuickTemplates,
                 )
                 SettingsLinkRow(
+                    title = stringResource(R.string.event_icons_mgmt_title),
+                    subtitle = stringResource(R.string.event_icons_settings_sub_format, customEventIconCount),
+                    shape = contiguousGroupItemShape(1, 4),
+                    leading = { com.centlore.app.core.designsystem.component.CentloreGlyph(com.centlore.app.core.model.GlyphKind.SPARKLE_STAR, cs.primary, 20.dp) },
+                    onClick = onOpenEventIcons,
+                )
+                SettingsLinkRow(
                     title = stringResource(R.string.profile_action_categories),
                     subtitle = stringResource(R.string.profile_settings_categories_sub),
-                    shape = contiguousGroupItemShape(1, 3),
+                    shape = contiguousGroupItemShape(2, 4),
                     leading = { CategoriesGridIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenCategoryManagement,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.profile_action_theme),
                     subtitle = stringResource(R.string.profile_settings_theme_sub),
-                    shape = contiguousGroupItemShape(2, 3),
+                    shape = contiguousGroupItemShape(3, 4),
                     leading = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenThemeSettings,
                 )

@@ -24,8 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.centlore.app.core.designsystem.component.FlowerDiscIcon
-import com.centlore.app.core.designsystem.theme.centloreSharedEventBadge
+import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsCompact
 import com.centlore.app.feature.home.HomeEventCardModel
@@ -58,13 +57,14 @@ fun HomeRecentEventsGrid(
                     )
                     .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 13.dp),
             ) {
-                FlowerDiscIcon(
+                CategoryStickerBadge(
                     glyph = ev.glyph,
                     tone = ev.tone,
+                    stickerKind = ev.iconKind,
+                    stickerValue = ev.iconValue,
                     size = 48.dp,
                     iconSize = 20.dp,
                     onClick = { onEventClick(ev.id) },
-                    modifier = Modifier.centloreSharedEventBadge(ev.id),
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(

@@ -302,8 +302,8 @@
     <string name="memories_mode_by_event">按事件</string>
     <string name="memories_mode_timeline">按时间线</string>
     <string name="memories_new_event">新建事件</string>
-    <string name="memories_new_event_dialog_title">新建生活事件</string>
-    <string name="memories_new_event_hint">事件名称（如：京都秋游）</string>
+    <string name="memories_new_event_dialog_title">新建事件</string>
+    <string name="memories_new_event_hint">请输入事件名称</string>
     <string name="memories_total_tx_format">共 %1$d 笔账目</string>
     <string name="memories_expand_cta">展开回忆 →</string>
     <string name="memories_open_event_cta">进入相册与账目 ›</string>
@@ -346,7 +346,7 @@
     <string name="select_event_default_sub_format">默认事件 · 本月 ¥ %1$s</string>
     <string name="select_event_photos_sub_format">¥ %1$s · %2$d 张影像</string>
     <string name="select_event_ongoing_sub_format">¥ %1$s · 进行中</string>
-    <string name="select_event_new_placeholder">输入新事件名称（如：京都秋游）</string>
+    <string name="select_event_new_placeholder">请输入事件名称</string>
 
     <!-- ========================================================= -->
     <!-- 09 Add Record                                             -->
@@ -614,4 +614,32 @@
     <!-- Event Detail Creative Ticket Stub -->
     <string name="event_detail_spectrum_empty_hint">记下第一笔，点亮这份生活色带</string>
     <string name="event_detail_highlight_badge">本篇之最</string>
+
+    <!-- Event Editor, Custom Event Icons, NFC Deck & Date Pre-Occupation -->
+    <string name="event_dialog_create_title">新建事件</string>
+    <string name="event_dialog_edit_title">编辑事件</string>
+    <string name="event_dialog_name_placeholder">请输入事件名称</string>
+    <string name="event_dialog_icon_section">选择图标</string>
+    <string name="event_dialog_date_section">时间范围</string>
+    <string name="event_dialog_date_long_term">长期事件</string>
+    <string name="event_dialog_date_range">日期区间</string>
+    <string name="event_dialog_start_date">开始日期</string>
+    <string name="event_dialog_end_date">结束日期</string>
+    <string name="event_dialog_create_btn">创建</string>
+
+    <string name="event_icons_mgmt_title">事件图标管理</string>
+    <string name="event_icons_settings_sub_format">内置 12 款 · 已自定义 %1$d 款</string>
+    <string name="event_icons_custom_section_format">我的自定义图标（%1$d）</string>
+    <string name="event_icons_add_title">添加自定义事件图标</string>
+    <string name="event_icons_add_btn">添加到事件图标库</string>
+    <string name="event_icons_builtin_section">内置事件图标</string>
+
+    <string name="memories_nfc_collapsed_hint">轻点卡片置顶展开，再次轻点进入事件</string>
+    <string name="memories_nfc_tap_to_enter">再点进入 ›</string>
+    <string name="memories_nfc_collapse_all">收起卡片</string>
+    <string name="memories_nfc_other_cards_format">其他事件（%1$d）</string>
+
+    <string name="ledger_event_preoccupy_tag">日程预占用</string>
+    <string name="ledger_event_preoccupy_record_btn">+ 记一笔</string>
+    <string name="ledger_calendar_legend_preoccupy">事件预占用</string>
 </resources>

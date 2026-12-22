@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +60,23 @@ class MemoriesViewModel(
         mode.value = next
     }
 
-    fun createEvent(name: String) {
-        repository.createEvent(name)
+    fun createEvent(
+        name: String,
+        glyph: GlyphKind = GlyphKind.SPARKLE_STAR,
+        tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+        iconKind: String = "GLYPH",
+        iconValue: String = "",
+        startDateIso: String? = null,
+        endDateIso: String? = null,
+    ) {
+        repository.createEvent(
+            name = name,
+            glyph = glyph,
+            tone = tone,
+            iconKind = iconKind,
+            iconValue = iconValue,
+            startDateIso = startDateIso,
+            endDateIso = endDateIso,
+        )
     }
 }

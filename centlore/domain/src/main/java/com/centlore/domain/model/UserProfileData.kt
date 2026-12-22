@@ -12,4 +12,5 @@ data class UserProfileData(
     val hideAssetsByDefault: Boolean = true,
     val hideMonthlyExpenseByDefault: Boolean = false,
     val quickTemplatesSerialized: String = "",
+    val customEventIconsSerialized: String = "",
 )

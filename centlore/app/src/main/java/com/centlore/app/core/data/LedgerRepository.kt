@@ -7,6 +7,7 @@ import com.centlore.app.core.designsystem.theme.AppearanceMode
 import com.centlore.app.core.designsystem.theme.CentlorePalettePreset
 import com.centlore.app.core.designsystem.theme.CentloreThemeSettings
 import com.centlore.app.core.model.Account
+import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
@@ -180,6 +181,9 @@ object LedgerRepository {
 
     private val _hideMonthlyExpenseByDefault = MutableStateFlow(false)
     val hideMonthlyExpenseByDefault: StateFlow<Boolean> = _hideMonthlyExpenseByDefault.asStateFlow()
+
+    private val _customEventIcons = MutableStateFlow<List<CustomEventIconItem>>(emptyList())
+    val customEventIcons: StateFlow<List<CustomEventIconItem>> = _customEventIcons.asStateFlow()
 
     // null 表示启动时 DataStore 尚未完成首次读取；读取完成后变为 true/false，防止冷启动闪现欢迎页
     private val _onboardingCompleted = MutableStateFlow<Boolean?>(null)
@@ -409,6 +413,7 @@ object LedgerRepository {
                 _currencyCode.value = profile.currencyCode
                 _hideAssetsByDefault.value = profile.hideAssetsByDefault
                 _hideMonthlyExpenseByDefault.value = profile.hideMonthlyExpenseByDefault
+                _customEventIcons.value = parseCustomEventIcons(profile.customEventIconsSerialized)
                 _onboardingCompleted.value = profile.onboardingCompleted
                 dataStoreHydrated = true
                 refreshStartupReady()
@@ -673,11 +678,70 @@ object LedgerRepository {
         }
     }
 
-    fun createEvent(name: String): String {
-        val trimmed = name.trim()
+    fun addCustomEventIcon(
+        label: String,
+        iconKind: String,
+        iconValue: String,
+        tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+    ) {
+        val cleanVal = iconValue.trim()
+        if (cleanVal.isEmpty()) return
+        val newItem = CustomEventIconItem(
+            id = "evicon_${System.currentTimeMillis()}",
+            label = label.trim().take(8).ifEmpty { cleanVal.take(4) },
+            iconKind = iconKind,
+            iconValue = cleanVal,
+            tone = tone,
+        )
+        val updated = (_customEventIcons.value + newItem).take(24)
+        _customEventIcons.value = updated
+        persistCustomEventIcons(updated)
+    }
+
+    fun deleteCustomEventIcon(iconId: String) {
+        val updated = _customEventIcons.value.filterNot { it.id == iconId }
+        _customEventIcons.value = updated
+        persistCustomEventIcons(updated)
+    }
+
+    private fun persistCustomEventIcons(items: List<CustomEventIconItem>) {
+        val serialized = serializeCustomEventIcons(items)
+        container?.let { c ->
+            ioScope.launch {
+                c.userPreferencesRepository.updateCustomEventIconsSerialized(serialized)
+            }
+        }
+    }
+
+    fun createEvent(
+        name: String,
+        glyph: GlyphKind = GlyphKind.SPARKLE_STAR,
+        tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+        iconKind: String = "GLYPH",
+        iconValue: String = "",
+        startDateIso: String? = null,
+        endDateIso: String? = null,
+    ): String {
+        val trimmed = name.trim().take(16)
         if (trimmed.isEmpty()) return "ev_default"
         val newId = "ev_user_${System.currentTimeMillis()}"
-        val today = LocalDate.now()
+        val parsedStart = startDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val parsedEnd = endDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val (safeStart, safeEnd) = if (parsedStart != null && parsedEnd != null) {
+            if (parsedEnd.isBefore(parsedStart)) parsedEnd to parsedStart else parsedStart to parsedEnd
+        } else {
+            null to null
+        }
+        val durationDays = if (safeStart != null && safeEnd != null) {
+            (java.time.temporal.ChronoUnit.DAYS.between(safeStart, safeEnd).toInt() + 1).coerceAtLeast(1)
+        } else {
+            30
+        }
+        val subtitle = if (safeStart != null && safeEnd != null) {
+            "${safeStart.monthValue}.${safeStart.dayOfMonth} — ${safeEnd.monthValue}.${safeEnd.dayOfMonth}"
+        } else {
+            "长期事件"
+        }
         container?.let { c ->
             ioScope.launch {
                 c.ledgerRepository.upsertEvent(
@@ -685,16 +749,79 @@ object LedgerRepository {
                         id = newId,
                         name = trimmed,
                         isDefault = false,
-                        dateLocationSubtitle = "${today.monthValue}月${today.dayOfMonth}日 — 进行中 · 生活记录",
-                        glyphKey = GlyphKind.SPARKLE_STAR.name,
-                        toneKey = FlowerSemanticTone.PRIMARY_CONTAINER.name,
+                        dateLocationSubtitle = subtitle,
+                        glyphKey = glyph.name,
+                        toneKey = tone.name,
                         budgetCents = 200_000L,
-                        durationDays = 1,
+                        durationDays = durationDays,
+                        startDateIso = safeStart?.toString(),
+                        endDateIso = safeEnd?.toString(),
+                        iconKind = iconKind,
+                        iconValue = iconValue,
                     ),
                 )
             }
         }
         return newId
+    }
+
+    fun updateEvent(
+        eventId: String,
+        name: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        iconKind: String = "GLYPH",
+        iconValue: String = "",
+        startDateIso: String? = null,
+        endDateIso: String? = null,
+    ) {
+        val trimmed = name.trim().take(16)
+        if (trimmed.isEmpty()) return
+        val existing = _snapshot.value.events.firstOrNull { it.id == eventId } ?: return
+        val isDef = existing.isDefault
+        val parsedStart = if (isDef) null else startDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val parsedEnd = if (isDef) null else endDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val (safeStart, safeEnd) = if (parsedStart != null && parsedEnd != null) {
+            if (parsedEnd.isBefore(parsedStart)) parsedEnd to parsedStart else parsedStart to parsedEnd
+        } else {
+            null to null
+        }
+        val durationDays = if (safeStart != null && safeEnd != null) {
+            (java.time.temporal.ChronoUnit.DAYS.between(safeStart, safeEnd).toInt() + 1).coerceAtLeast(1)
+        } else {
+            existing.durationDays.coerceAtLeast(1)
+        }
+        val subtitle = when {
+            isDef -> existing.dateLocationSubtitle
+            safeStart != null && safeEnd != null -> "${safeStart.monthValue}.${safeStart.dayOfMonth} — ${safeEnd.monthValue}.${safeEnd.dayOfMonth}"
+            else -> "长期事件"
+        }
+        if (isDef) {
+            _snapshot.update { it.copy(defaultEventName = trimmed) }
+        }
+        container?.let { c ->
+            ioScope.launch {
+                if (isDef) {
+                    c.userPreferencesRepository.updateDefaultEventName(trimmed)
+                }
+                c.ledgerRepository.upsertEvent(
+                    LifeEventRecord(
+                        id = eventId,
+                        name = trimmed,
+                        isDefault = isDef,
+                        dateLocationSubtitle = subtitle,
+                        glyphKey = glyph.name,
+                        toneKey = tone.name,
+                        budgetCents = existing.budgetCents,
+                        durationDays = durationDays,
+                        startDateIso = safeStart?.toString(),
+                        endDateIso = safeEnd?.toString(),
+                        iconKind = iconKind,
+                        iconValue = iconValue,
+                    ),
+                )
+            }
+        }
     }
 
     fun addCustomCategory(
@@ -1091,23 +1218,42 @@ object LedgerRepository {
         val uiEvents = events.map { ev ->
             val evTxs = uiTransactions.filter { it.eventId == ev.id }
             val spend = evTxs.filter { it.kind == TransactionKind.EXPENSE }.sumOf { it.amountCents }
-            val (typeLbl, rangeShort, grad) = if (ev.isDefault) {
-                Triple("默认常驻", "本月常驻", 0xFFCBEBE6L to 0xFFE1F3EFL)
-            } else {
-                Triple("阶段性事件", "进行中", 0xFF3E6F6CL to 0xFF83A096L)
+            val startD = ev.startDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val endD = ev.endDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val hasRange = startD != null && endD != null
+            val rangeShort = when {
+                ev.isDefault -> "本月常驻"
+                hasRange -> "${startD!!.monthValue}.${startD.dayOfMonth} — ${endD!!.monthValue}.${endD.dayOfMonth}"
+                else -> "长期"
             }
-            val duration = if (ev.isDefault) currentMonthTotalDays else ev.durationDays.coerceAtLeast(1)
-            val elapsed = if (ev.isDefault) today.dayOfMonth else 1.coerceAtMost(duration)
+            val typeLbl = when {
+                ev.isDefault -> "默认常驻"
+                hasRange -> rangeShort
+                else -> "长期事件"
+            }
+            val grad = if (ev.isDefault) 0xFFCBEBE6L to 0xFFE1F3EFL else 0xFF3E6F6CL to 0xFF83A096L
+            val duration = when {
+                ev.isDefault -> currentMonthTotalDays
+                hasRange -> (java.time.temporal.ChronoUnit.DAYS.between(startD, endD).toInt() + 1).coerceAtLeast(1)
+                else -> ev.durationDays.coerceAtLeast(1)
+            }
+            val elapsed = when {
+                ev.isDefault -> today.dayOfMonth
+                hasRange -> when {
+                    today.isBefore(startD) -> 0
+                    today.isAfter(endD) -> duration
+                    else -> (java.time.temporal.ChronoUnit.DAYS.between(startD, today).toInt() + 1).coerceIn(1, duration)
+                }
+                else -> 1.coerceAtMost(duration)
+            }
             LifeEvent(
                 id = ev.id,
                 name = ev.name,
                 isDefault = ev.isDefault,
                 dateLocationSubtitle = ev.dateLocationSubtitle,
-                glyph = if (ev.isDefault) {
-                    GlyphKind.DAILY_JOURNAL
-                } else {
-                    runCatching { GlyphKind.valueOf(ev.glyphKey) }.getOrDefault(GlyphKind.DAILY_JOURNAL)
-                },
+                glyph = runCatching { GlyphKind.valueOf(ev.glyphKey) }.getOrDefault(
+                    if (ev.isDefault) GlyphKind.DAILY_JOURNAL else GlyphKind.SPARKLE_STAR,
+                ),
                 tone = runCatching { FlowerSemanticTone.valueOf(ev.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
                 budgetCents = ev.budgetCents,
                 durationDays = duration,
@@ -1119,6 +1265,10 @@ object LedgerRepository {
                 photoCount = 0,
                 coverGradientHex = grad,
                 elapsedDays = elapsed,
+                startDateIso = ev.startDateIso,
+                endDateIso = ev.endDateIso,
+                iconKind = ev.iconKind,
+                iconValue = ev.iconValue,
             )
         }
 
@@ -1200,6 +1350,36 @@ private fun resolveTemplateParentCategoryLabel(
 }
 
 private const val QUICK_TEMPLATES_EMPTY_SENTINEL = "__EMPTY__"
+
+private fun serializeCustomEventIcons(items: List<CustomEventIconItem>): String =
+    items.joinToString("\n") { item ->
+        listOf(
+            item.id,
+            item.label.replace("|", " ").replace("\n", " "),
+            item.iconKind.replace("|", ""),
+            item.iconValue.replace("|", ""),
+            item.tone.name,
+        ).joinToString("|")
+    }
+
+private fun parseCustomEventIcons(raw: String): List<CustomEventIconItem> {
+    if (raw.isBlank()) return emptyList()
+    return raw.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .mapNotNull { line ->
+            val parts = line.split("|")
+            if (parts.size < 4) return@mapNotNull null
+            val id = parts[0].ifBlank { return@mapNotNull null }
+            val label = parts[1].ifBlank { return@mapNotNull null }
+            val kind = parts[2].ifBlank { return@mapNotNull null }
+            val value = parts[3].ifBlank { return@mapNotNull null }
+            val tone = parts.getOrNull(4)?.let { runCatching { FlowerSemanticTone.valueOf(it) }.getOrNull() }
+                ?: FlowerSemanticTone.PRIMARY_CONTAINER
+            CustomEventIconItem(id = id, label = label, iconKind = kind, iconValue = value, tone = tone)
+        }
+        .toList()
+}
 
 private fun serializeQuickTemplates(items: List<QuickTemplateItem>): String {
     if (items.isEmpty()) return QUICK_TEMPLATES_EMPTY_SENTINEL

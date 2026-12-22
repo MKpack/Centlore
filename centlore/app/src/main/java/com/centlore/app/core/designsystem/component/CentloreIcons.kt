@@ -193,6 +193,10 @@ fun CentloreGlyph(
         GlyphKind.WALLET_OTHER -> R.drawable.ic_pay_wallet_other
         GlyphKind.DAILY_JOURNAL -> R.drawable.ic_event_daily
         GlyphKind.SPARKLE_STAR -> R.drawable.ic_sparkle_filled
+        GlyphKind.EVENT_TRIP -> R.drawable.ic_event_trip
+        GlyphKind.EVENT_PET -> R.drawable.ic_event_pet
+        GlyphKind.EVENT_STUDY -> R.drawable.ic_event_study
+        GlyphKind.EVENT_CAMERA -> R.drawable.ic_event_camera
         else -> null
     }
     if (vectorDrawableRes != null) {
@@ -467,6 +471,10 @@ fun CentloreGlyph(
             GlyphKind.KITCHEN_POT,
             GlyphKind.DAILY_BOTTLE,
             GlyphKind.UTILITIES_BOLT,
+            GlyphKind.EVENT_TRIP,
+            GlyphKind.EVENT_PET,
+            GlyphKind.EVENT_STUDY,
+            GlyphKind.EVENT_CAMERA,
             -> Unit
         }
     }

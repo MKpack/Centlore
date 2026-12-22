@@ -68,6 +68,10 @@ enum class GlyphKind {
     CASH_WALLET,
     DAILY_JOURNAL,
     SPARKLE_STAR,
+    EVENT_TRIP,
+    EVENT_PET,
+    EVENT_STUDY,
+    EVENT_CAMERA,
     ;
 
     val isOfficialBrandLogo: Boolean
@@ -118,6 +122,35 @@ data class Account(
         get() = if (trackBalance) onboardingBalanceCents + profileBaseDeltaCents else 0L
 }
 
+data class CustomEventIconItem(
+    val id: String,
+    val label: String,
+    val iconKind: String, // "EMOJI_TEXT" or "LOCAL_IMAGE"
+    val iconValue: String,
+    val tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+)
+
+data class BuiltInEventIconPreset(
+    val glyph: GlyphKind,
+    val tone: FlowerSemanticTone,
+    val label: String,
+)
+
+val BuiltInEventIconPresets: List<BuiltInEventIconPreset> = listOf(
+    BuiltInEventIconPreset(GlyphKind.DAILY_JOURNAL, FlowerSemanticTone.PRIMARY_CONTAINER, "日常"),
+    BuiltInEventIconPreset(GlyphKind.SPARKLE_STAR, FlowerSemanticTone.PRIMARY_CONTAINER, "纪念"),
+    BuiltInEventIconPreset(GlyphKind.EVENT_TRIP, FlowerSemanticTone.TRANSIT, "旅行"),
+    BuiltInEventIconPreset(GlyphKind.HOUSE_HOME, FlowerSemanticTone.SHOPPING_AMBER, "置家"),
+    BuiltInEventIconPreset(GlyphKind.FITNESS_DUMBBELL, FlowerSemanticTone.FITNESS_BANK, "运动"),
+    BuiltInEventIconPreset(GlyphKind.EVENT_STUDY, FlowerSemanticTone.TRANSIT, "学习"),
+    BuiltInEventIconPreset(GlyphKind.EVENT_PET, FlowerSemanticTone.DINING, "萌宠"),
+    BuiltInEventIconPreset(GlyphKind.EVENT_CAMERA, FlowerSemanticTone.SALAD_WECHAT, "摄影"),
+    BuiltInEventIconPreset(GlyphKind.DINING_BOWL, FlowerSemanticTone.DINING, "美食"),
+    BuiltInEventIconPreset(GlyphKind.MONITOR_PC, FlowerSemanticTone.TRANSIT, "数码"),
+    BuiltInEventIconPreset(GlyphKind.GAMEPAD_PLAY, FlowerSemanticTone.SALAD_WECHAT, "玩乐"),
+    BuiltInEventIconPreset(GlyphKind.GIFT_SOCIAL, FlowerSemanticTone.FITNESS_BANK, "礼遇"),
+)
+
 data class LifeEvent(
     val id: String,
     val name: String,
@@ -130,12 +163,31 @@ data class LifeEvent(
     val displayTxCount: Int,
     val spendCents: Long,
     val eventTransactions: List<Transaction> = emptyList(),
-    val eventTypeLabel: String = if (isDefault) "默认常驻" else "阶段性事件",
-    val dateRangeShort: String = "10.18 — 10.24",
+    val eventTypeLabel: String = if (isDefault) "默认常驻" else "长期事件",
+    val dateRangeShort: String = "长期",
     val photoCount: Int = 0,
     val coverGradientHex: Pair<Long, Long> = 0xFF1F5356L to 0xFF7B9D91L,
     val elapsedDays: Int = durationDays,
+    val startDateIso: String? = null,
+    val endDateIso: String? = null,
+    val iconKind: String = "GLYPH",
+    val iconValue: String = "",
 ) {
+    val startLocalDate: java.time.LocalDate?
+        get() = startDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+
+    val endLocalDate: java.time.LocalDate?
+        get() = endDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+
+    val hasDateRange: Boolean
+        get() = startLocalDate != null && endLocalDate != null
+
+    fun containsDate(date: java.time.LocalDate): Boolean {
+        val s = startLocalDate ?: return false
+        val e = endLocalDate ?: return false
+        return !date.isBefore(s) && !date.isAfter(e)
+    }
+
     val dateProgress: Float
         get() = if (durationDays > 0) {
             (elapsedDays.toFloat() / durationDays.toFloat()).coerceIn(0f, 1f)

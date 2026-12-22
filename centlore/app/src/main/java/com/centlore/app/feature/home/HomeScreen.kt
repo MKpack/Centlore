@@ -77,6 +77,7 @@ import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.home.components.HomeRecentEventsGrid
+import com.centlore.app.feature.memories.components.EventEditorDialog
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -104,6 +105,7 @@ fun HomeRoute(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showEventSelector by remember { mutableStateOf(false) }
+    var showCreateEventDialog by remember { mutableStateOf(false) }
     var showQuickMenu by remember { mutableStateOf(initialShowQuickMenu) }
 
     androidx.compose.runtime.LaunchedEffect(initialEventScopeId) {
@@ -146,11 +148,30 @@ fun HomeRoute(
                 viewModel.selectScopeEvent(evId)
                 showEventSelector = false
             },
-            onCreateEvent = { name ->
-                viewModel.createEventAndSelect(name)
+            onRequestCreateDialog = {
                 showEventSelector = false
+                showCreateEventDialog = true
             },
             onDismiss = { showEventSelector = false },
+        )
+    }
+
+    if (showCreateEventDialog) {
+        EventEditorDialog(
+            editingEvent = null,
+            onDismiss = { showCreateEventDialog = false },
+            onConfirm = { draft ->
+                viewModel.createEventAndSelect(
+                    name = draft.name,
+                    glyph = draft.glyph,
+                    tone = draft.tone,
+                    iconKind = draft.iconKind,
+                    iconValue = draft.iconValue,
+                    startDateIso = draft.startDateIso,
+                    endDateIso = draft.endDateIso,
+                )
+                showCreateEventDialog = false
+            },
         )
     }
 }

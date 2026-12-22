@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.model.LifeEvent
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -63,6 +65,7 @@ fun LedgerDatePickerBottomSheet(
     minYearMonth: YearMonth,
     maxSelectableYearMonth: YearMonth,
     dailyActivityByMonth: Map<YearMonth, Map<Int, Long>>,
+    occupiedEventsByDate: Map<LocalDate, List<LifeEvent>> = emptyMap(),
     onSelectDate: (year: Int, month: Int, day: Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -344,9 +347,11 @@ fun LedgerDatePickerBottomSheet(
                                     val cellDate = pageYm.atDay(dayNum)
                                     val isToday = cellDate == today
                                     val isFutureDay = isFutureMonth || cellDate.isAfter(today)
+                                    val occupiedEvents = occupiedEventsByDate[cellDate].orEmpty()
+                                    val hasPreoccupy = occupiedEvents.isNotEmpty()
                                     val amountCents = if (isFutureDay) 0L else (monthAmounts[dayNum] ?: 0L)
                                     val hasRecord = amountCents > 0L
-                                    val canClick = hasRecord && !isFutureDay
+                                    val canClick = (hasRecord && !isFutureDay) || hasPreoccupy
                                     val isSelected = !isFutureMonth &&
                                         pageYm.year == year &&
                                         pageYm.monthValue == month &&
@@ -365,23 +370,26 @@ fun LedgerDatePickerBottomSheet(
                                         else -> 4
                                     }
                                     val bgColor = when {
-                                        isFutureDay -> cs.surfaceContainerLow.copy(alpha = 0.28f)
-                                        heatLevel == 0 && isToday -> cs.primaryContainer.copy(alpha = 0.45f)
-                                        heatLevel == 0 -> cs.surfaceContainerLow.copy(alpha = 0.52f)
-                                        heatLevel == 1 -> heatBaseColor.copy(alpha = 0.16f)
-                                        heatLevel == 2 -> heatBaseColor.copy(alpha = 0.34f)
+                                        heatLevel == 4 -> heatBaseColor.copy(alpha = 0.88f)
                                         heatLevel == 3 -> heatBaseColor.copy(alpha = 0.58f)
-                                        else -> heatBaseColor.copy(alpha = 0.88f)
+                                        heatLevel == 2 -> heatBaseColor.copy(alpha = 0.34f)
+                                        heatLevel == 1 -> heatBaseColor.copy(alpha = 0.16f)
+                                        hasPreoccupy -> cs.tertiaryContainer.copy(alpha = 0.72f)
+                                        isFutureDay -> cs.surfaceContainerLow.copy(alpha = 0.28f)
+                                        isToday -> cs.primaryContainer.copy(alpha = 0.45f)
+                                        else -> cs.surfaceContainerLow.copy(alpha = 0.52f)
                                     }
                                     val textColor = when {
                                         heatLevel >= 3 -> Color.White
                                         isToday -> cs.primary
+                                        hasPreoccupy -> cs.onTertiaryContainer
                                         !canClick -> cs.onSurfaceVariant.copy(alpha = 0.42f)
                                         else -> cs.onSurface
                                     }
                                     val subColor = when {
                                         heatLevel >= 3 -> Color.White.copy(alpha = 0.88f)
                                         isToday && !hasRecord -> cs.primary
+                                        hasPreoccupy -> cs.tertiary
                                         else -> cs.onSurfaceVariant
                                     }
                                     val cellShape = RoundedCornerShape(14.dp)
@@ -465,6 +473,25 @@ fun LedgerDatePickerBottomSheet(
                                                     ),
                                                 )
                                             }
+                                            hasPreoccupy -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(14.dp)
+                                                        .height(3.dp)
+                                                        .clip(CircleShape)
+                                                        .background(cs.tertiary),
+                                                )
+                                            }
+                                        }
+                                        if (hasPreoccupy && (hasRecord || isToday)) {
+                                            Spacer(Modifier.height(1.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(12.dp)
+                                                    .height(2.5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (heatLevel >= 3) Color.White.copy(alpha = 0.9f) else cs.tertiary),
+                                            )
                                         }
                                     }
                                 }
@@ -476,38 +503,60 @@ fun LedgerDatePickerBottomSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            // 统一单色 5 阶深浅图例
+            // 统一单色 5 阶深浅图例 + 有日期区间事件时展示事件预占用图例
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.ledger_calendar_legend_low),
-                    style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
-                )
-                Spacer(Modifier.size(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(
-                        cs.surfaceContainerLow.copy(alpha = 0.7f),
-                        heatBaseColor.copy(alpha = 0.16f),
-                        heatBaseColor.copy(alpha = 0.34f),
-                        heatBaseColor.copy(alpha = 0.58f),
-                        heatBaseColor.copy(alpha = 0.88f),
-                    ).forEach { swatch ->
+                if (occupiedEventsByDate.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(13.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(swatch),
+                                .width(14.dp)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(cs.tertiary),
+                        )
+                        Text(
+                            text = stringResource(R.string.ledger_calendar_legend_preoccupy),
+                            style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
                         )
                     }
+                } else {
+                    Spacer(Modifier.width(1.dp))
                 }
-                Spacer(Modifier.size(6.dp))
-                Text(
-                    text = stringResource(R.string.ledger_calendar_legend_high),
-                    style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.ledger_calendar_legend_low),
+                        style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(
+                            cs.surfaceContainerLow.copy(alpha = 0.7f),
+                            heatBaseColor.copy(alpha = 0.16f),
+                            heatBaseColor.copy(alpha = 0.34f),
+                            heatBaseColor.copy(alpha = 0.58f),
+                            heatBaseColor.copy(alpha = 0.88f),
+                        ).forEach { swatch ->
+                            Box(
+                                modifier = Modifier
+                                    .size(13.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(swatch),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        text = stringResource(R.string.ledger_calendar_legend_high),
+                        style = TextStyle(fontSize = 11.sp, color = cs.onSurfaceVariant),
+                    )
+                }
             }
         }
     }

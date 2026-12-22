@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerRepository
@@ -54,14 +56,13 @@ import com.centlore.app.core.data.formatPhotoEpochDateLabel
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
-import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGroup
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
-import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MediaViewerItem
+import com.centlore.app.core.designsystem.component.PencilEditIcon
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.component.SplitAmountText
 import com.centlore.app.core.designsystem.component.TicketNotchCard
@@ -69,11 +70,11 @@ import com.centlore.app.core.designsystem.component.TransactionRowItem
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
-import com.centlore.app.core.designsystem.theme.centloreSharedEventBadge
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.feature.memories.components.EventEditorDialog
 import com.centlore.app.feature.statistics.components.resolveStatsSlotColor
 import com.centlore.domain.model.TransactionAttachmentRecord
 import kotlinx.coroutines.flow.combine
@@ -91,19 +92,53 @@ fun EventDetailRoute(
     onBack: () -> Unit,
     onRecordIntoEvent: (String) -> Unit,
     onTransactionClick: (String) -> Unit = {},
-    viewModel: EventDetailViewModel = viewModel(),
 ) {
+    val factory = remember(eventId) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return EventDetailViewModel(initialEventId = eventId) as T
+            }
+        }
+    }
+    val viewModel: EventDetailViewModel = viewModel(
+        key = "event_detail_$eventId",
+        factory = factory,
+    )
     androidx.compose.runtime.LaunchedEffect(eventId) {
         viewModel.bindEvent(eventId)
     }
     val uiState by viewModel.uiState.collectAsState()
+    var showEditEventDialog by remember { mutableStateOf(false) }
+
     EventDetailScreen(
         uiState = uiState,
         initialSubTab = initialSubTab,
         onBack = onBack,
+        onEditEventClick = { showEditEventDialog = true },
         onRecordIntoEvent = { onRecordIntoEvent(uiState.eventId) },
         onTransactionClick = onTransactionClick,
     )
+
+    if (showEditEventDialog) {
+        EventEditorDialog(
+            editingEvent = uiState.event,
+            onDismiss = { showEditEventDialog = false },
+            onConfirm = { draft ->
+                LedgerRepository.updateEvent(
+                    eventId = uiState.eventId,
+                    name = draft.name,
+                    glyph = draft.glyph,
+                    tone = draft.tone,
+                    iconKind = draft.iconKind,
+                    iconValue = draft.iconValue,
+                    startDateIso = draft.startDateIso,
+                    endDateIso = draft.endDateIso,
+                )
+                showEditEventDialog = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -111,6 +146,7 @@ fun EventDetailScreen(
     uiState: EventDetailUiState,
     initialSubTab: Int = 1,
     onBack: () -> Unit,
+    onEditEventClick: () -> Unit = {},
     onRecordIntoEvent: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
 ) {
@@ -224,10 +260,15 @@ fun EventDetailScreen(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    Spacer(Modifier.size(40.dp))
+                    CircleIconButton(
+                        onClick = onEditEventClick,
+                        contentDescription = stringResource(R.string.event_dialog_edit_title),
+                    ) {
+                        PencilEditIcon(tint = cs.onSurface, size = 18.dp)
+                    }
                 }
 
-                // 精简物理票根卡（去掉冗余归档文案与持续时长/相册张数，下方改放「日均支出」与「最大去向」双消费洞察）
+                // 精简物理票根卡（支持内置矢量与自定义 Emoji/图片图标，支持编辑改名与调整日期区间）
                 TicketNotchCard(
                     cornerRadius = 30.dp,
                     notchRadius = 11.dp,
@@ -236,23 +277,44 @@ fun EventDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            FlowerDiscIcon(
+                            CategoryStickerBadge(
                                 glyph = uiState.glyph,
-                                tone = FlowerSemanticTone.WHITE_TRANSLUCENT,
+                                tone = if (uiState.iconKind == "GLYPH") {
+                                    FlowerSemanticTone.WHITE_TRANSLUCENT
+                                } else {
+                                    uiState.tone
+                                },
+                                stickerKind = uiState.iconKind,
+                                stickerValue = uiState.iconValue,
                                 size = 48.dp,
                                 iconSize = 22.dp,
-                                modifier = Modifier.centloreSharedEventBadge(uiState.eventId),
                             )
-                            Text(
-                                text = uiState.title,
-                                style = TextStyle(
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-0.5).sp,
-                                    color = cs.onPrimaryContainer,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = uiState.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = (-0.5).sp,
+                                        color = cs.onPrimaryContainer,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                if (uiState.hasDateRange && uiState.dateLocationSubtitle.isNotBlank()) {
+                                    Text(
+                                        text = uiState.dateLocationSubtitle,
+                                        style = TextStyle(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(Modifier.height(14.dp))

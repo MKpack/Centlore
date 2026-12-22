@@ -16,5 +16,6 @@ interface UserPreferencesRepository {
     suspend fun setHideAssetsByDefault(hidden: Boolean)
     suspend fun setHideMonthlyExpenseByDefault(hidden: Boolean)
     suspend fun updateQuickTemplatesSerialized(serialized: String)
+    suspend fun updateCustomEventIconsSerialized(serialized: String)
     suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData)
 }

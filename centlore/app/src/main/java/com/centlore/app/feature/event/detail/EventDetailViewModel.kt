@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,10 +35,14 @@ data class EventHighlightStamp(
 
 data class EventDetailUiState(
     val eventId: String = "ev_default",
+    val event: LifeEvent? = null,
     val title: String = "我的日常",
     val dateLocationSubtitle: String = "",
     val glyph: GlyphKind = GlyphKind.DAILY_JOURNAL,
-    val tone: FlowerSemanticTone = FlowerSemanticTone.WHITE_TRANSLUCENT,
+    val tone: FlowerSemanticTone = FlowerSemanticTone.PRIMARY_CONTAINER,
+    val iconKind: String = "GLYPH",
+    val iconValue: String = "",
+    val hasDateRange: Boolean = false,
     val spendCents: Long = 0L,
     val spectrumSegments: List<EventSpectrumSegment> = emptyList(),
     val highlightStamp: EventHighlightStamp? = null,
@@ -52,18 +57,19 @@ data class EventDetailUiState(
 )
 
 class EventDetailViewModel(
+    initialEventId: String = "ev_default",
     repository: LedgerRepository = LedgerRepository,
 ) : ViewModel() {
 
-    private val boundId = MutableStateFlow("ev_default")
+    private val boundId = MutableStateFlow(initialEventId.ifBlank { "ev_default" })
 
-    val uiState: StateFlow<EventDetailUiState> = combine(
-        repository.snapshot,
-        boundId,
-    ) { snap, id ->
+    private fun buildState(
+        snap: com.centlore.app.core.data.LedgerSnapshot,
+        id: String,
+    ): EventDetailUiState {
         val ev = snap.resolvedEvents.firstOrNull { it.id == id }
             ?: snap.resolvedEvents.firstOrNull()
-            ?: return@combine EventDetailUiState()
+            ?: return EventDetailUiState(eventId = id)
 
         val items = ev.eventTransactions
         val expenseTxs = items.filter { it.kind == TransactionKind.EXPENSE && it.amountCents > 0L }
@@ -115,7 +121,7 @@ class EventDetailViewModel(
             }
         }
 
-        // 本篇高光印记：找出本事件单笔最大消费（附真实品牌/分类贴纸，点击直达账单详情）
+        // 本篇高光印记：找出本事件单笔最大消费（附真实品牌/分类贴纸，点击直达该笔账单）
         val topTx = expenseTxs.maxByOrNull { it.amountCents }
         val highlightStamp = topTx?.let { tx ->
             EventHighlightStamp(
@@ -131,12 +137,16 @@ class EventDetailViewModel(
 
         val days = ev.durationDays.coerceAtLeast(1)
 
-        EventDetailUiState(
+        return EventDetailUiState(
             eventId = ev.id,
+            event = ev,
             title = ev.name,
             dateLocationSubtitle = ev.dateLocationSubtitle,
             glyph = ev.glyph,
-            tone = FlowerSemanticTone.WHITE_TRANSLUCENT,
+            tone = ev.tone,
+            iconKind = ev.iconKind,
+            iconValue = ev.iconValue,
+            hasDateRange = ev.hasDateRange,
             spendCents = ev.spendCents,
             spectrumSegments = spectrumSegments,
             highlightStamp = highlightStamp,
@@ -149,13 +159,22 @@ class EventDetailViewModel(
             photoCount = ev.photoCount,
             transactions = items,
         )
+    }
+
+    val uiState: StateFlow<EventDetailUiState> = combine(
+        repository.snapshot,
+        boundId,
+    ) { snap, id ->
+        buildState(snap, id)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = EventDetailUiState(),
+        initialValue = buildState(repository.snapshot.value, boundId.value),
     )
 
     fun bindEvent(eventId: String) {
-        boundId.value = eventId
+        if (eventId.isNotBlank()) {
+            boundId.value = eventId
+        }
     }
 }

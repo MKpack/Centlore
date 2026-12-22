@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -111,6 +112,9 @@ class AddTransactionViewModel(
 
     private val sanitizedInitialEventId = initialEventId
         ?.takeIf { it.isNotBlank() && it != "{eventId}" }
+        ?: repository.snapshot.value.resolvedEvents
+            .firstOrNull { !it.isDefault && it.hasDateRange && it.containsDate(LocalDate.now()) }
+            ?.id
         ?: "ev_default"
 
     private val kind = MutableStateFlow(TransactionKind.EXPENSE)
