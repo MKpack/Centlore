@@ -42,12 +42,11 @@ class MainActivity : FragmentActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        mainViewModel.applyIntentAppearanceMode(intent?.getStringExtra("appearance_mode"))
-
         // 调试用
         val onboardingStep: Int
         val explicitRoute: String?
         if (BuildConfig.DEBUG) {
+            mainViewModel.applyIntentAppearanceMode(intent?.getStringExtra("appearance_mode"))
             val rawRoute = intent?.getStringExtra("start_route")
             onboardingStep = when (rawRoute) {
                 "onboarding/profile" -> 0
