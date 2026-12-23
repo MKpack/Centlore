@@ -53,12 +53,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.MediaPersistRequest
-import com.centlore.app.core.data.StandaloneEventPhoto
-import com.centlore.app.core.data.createPrivateCameraOutputUri
-import com.centlore.app.core.data.formatPhotoCompactTimestamp
-import com.centlore.app.core.data.formatPhotoDateTimeLabel
-import com.centlore.app.core.data.formatPhotoEpochDateLabel
+import com.centlore.app.core.model.StandaloneEventPhoto
+import com.centlore.app.core.model.formatPhotoCompactTimestamp
+import com.centlore.app.core.model.formatPhotoDateTimeLabel
+import com.centlore.domain.model.MediaPersistInput
 import com.centlore.app.core.designsystem.component.CentlorePhotoEditorDialog
 import com.centlore.app.core.designsystem.component.CloseCrossIcon
 import kotlinx.coroutines.launch
@@ -121,8 +119,9 @@ fun EventDetailRoute(
         onEditEventClick = { showEditEventDialog = true },
         onRecordIntoEvent = { onRecordIntoEvent(uiState.eventId) },
         onTransactionClick = onTransactionClick,
+        onCreateCameraOutputUri = viewModel::createPrivateCameraOutputUri,
         onExtractCaptureEpochMs = viewModel::extractCaptureEpochMs,
-        onAddStandaloneMediaRequests = { reqs -> viewModel.addStandaloneMediaRequests(reqs) },
+        onAddStandaloneMediaInputs = { reqs -> viewModel.addStandaloneMediaInputs(reqs) },
         onDeleteStandalonePhoto = viewModel::deleteStandalonePhoto,
     )
 
@@ -157,8 +156,9 @@ fun EventDetailScreen(
     onEditEventClick: () -> Unit = {},
     onRecordIntoEvent: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    onCreateCameraOutputUri: () -> Uri? = { null },
     onExtractCaptureEpochMs: suspend (Uri, Boolean) -> Long = { _, _ -> System.currentTimeMillis() },
-    onAddStandaloneMediaRequests: (List<MediaPersistRequest>) -> Unit = {},
+    onAddStandaloneMediaInputs: (List<MediaPersistInput>) -> Unit = {},
     onDeleteStandalonePhoto: (String, String) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
@@ -173,7 +173,7 @@ fun EventDetailScreen(
     }
 
     // 待确认添加的相册照片队列（支持选图/拍照后先预览拍摄日期时间与裁剪编辑，再确认写入事件相册）
-    var pendingUploads by remember { mutableStateOf<List<MediaPersistRequest>>(emptyList()) }
+    var pendingUploads by remember { mutableStateOf<List<MediaPersistInput>>(emptyList()) }
     var editingPendingUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -187,7 +187,7 @@ fun EventDetailScreen(
                     val mime = resolver.getType(uri).orEmpty()
                     val isVideo = mime.startsWith("video/")
                     val ts = onExtractCaptureEpochMs(uri, isVideo)
-                    MediaPersistRequest(uri = uri, isVideo = isVideo, capturedAtEpochMs = ts)
+                    MediaPersistInput(sourceUriString = uri.toString(), isVideo = isVideo, capturedAtEpochMs = ts)
                 }
                 pendingUploads = pendingUploads + staged
             }
@@ -200,8 +200,8 @@ fun EventDetailScreen(
         val captured = pendingCameraUri
         pendingCameraUri = null
         if (success && captured != null) {
-            pendingUploads = pendingUploads + MediaPersistRequest(
-                uri = captured,
+            pendingUploads = pendingUploads + MediaPersistInput(
+                sourceUriString = captured.toString(),
                 isVideo = false,
                 capturedAtEpochMs = System.currentTimeMillis(),
             )
@@ -209,8 +209,8 @@ fun EventDetailScreen(
     }
 
     fun launchPrivateCamera() {
-        runCatching {
-            val (uri, _) = createPrivateCameraOutputUri(context)
+        val uri = onCreateCameraOutputUri()
+        if (uri != null) {
             pendingCameraUri = uri
             takePictureLauncher.launch(uri)
         }
@@ -839,10 +839,12 @@ fun EventDetailScreen(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
                         )
                     },
-                    onEditItem = { req -> editingPendingUri = req.uri },
-                    onRemoveItem = { req -> pendingUploads = pendingUploads.filterNot { it.uri == req.uri } },
+                    onEditItem = { req -> editingPendingUri = Uri.parse(req.sourceUriString) },
+                    onRemoveItem = { req ->
+                        pendingUploads = pendingUploads.filterNot { it.sourceUriString == req.sourceUriString }
+                    },
                     onConfirmSave = {
-                        onAddStandaloneMediaRequests(pendingUploads)
+                        onAddStandaloneMediaInputs(pendingUploads)
                         pendingUploads = emptyList()
                     },
                     onDismiss = { pendingUploads = emptyList() },
@@ -850,12 +852,17 @@ fun EventDetailScreen(
             }
 
             editingPendingUri?.let { targetUri ->
+                val targetStr = targetUri.toString()
                 CentlorePhotoEditorDialog(
                     sourceUri = targetUri,
                     onDismiss = { editingPendingUri = null },
                     onEdited = { editedUri ->
                         pendingUploads = pendingUploads.map { req ->
-                            if (req.uri == targetUri) req.copy(uri = editedUri) else req
+                            if (req.sourceUriString == targetStr) {
+                                req.copy(sourceUriString = editedUri.toString())
+                            } else {
+                                req
+                            }
                         }
                         editingPendingUri = null
                     },
@@ -868,11 +875,11 @@ fun EventDetailScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PendingEventPhotosSheet(
-    items: List<MediaPersistRequest>,
+    items: List<MediaPersistInput>,
     onTakeMore: () -> Unit,
     onPickMore: () -> Unit,
-    onEditItem: (MediaPersistRequest) -> Unit,
-    onRemoveItem: (MediaPersistRequest) -> Unit,
+    onEditItem: (MediaPersistInput) -> Unit,
+    onRemoveItem: (MediaPersistInput) -> Unit,
     onConfirmSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -961,7 +968,7 @@ private fun PendingEventPhotosSheet(
                                 .clip(RoundedCornerShape(14.dp)),
                         ) {
                             LocalMediaThumbnail(
-                                uri = req.uri,
+                                uri = Uri.parse(req.sourceUriString),
                                 isVideo = req.isVideo,
                                 modifier = Modifier.fillMaxSize(),
                             )

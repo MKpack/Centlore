@@ -17,13 +17,21 @@ import com.centlore.domain.model.TransactionDetailAggregate
 import com.centlore.domain.model.TransactionItemRecord
 import com.centlore.domain.model.TransactionRecord
 import com.centlore.domain.repository.LedgerDataRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 internal class RoomLedgerDataRepository(
     private val database: CentloreDatabase,
 ) : LedgerDataRepository {
+
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val accountDao = database.accountDao()
     private val eventDao = database.lifeEventDao()
@@ -35,8 +43,52 @@ internal class RoomLedgerDataRepository(
     private val templateDao = database.quickTemplateDao()
     private val eventIconDao = database.customEventIconDao()
 
-    override fun observeAccounts(): Flow<List<AccountRecord>> =
+    // :data 层内部维护 9 张核心表的热 StateFlow 缓存，对外暴露标准 :domain Flow 接口，同时消除页面切换首帧闪空态
+    private val accountsState: StateFlow<List<AccountRecord>> =
         accountDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val eventsState: StateFlow<List<LifeEventRecord>> =
+        eventDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val activeCategoriesState: StateFlow<List<CategoryRecord>> =
+        categoryDao.observeActive().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val allCategoriesState: StateFlow<List<CategoryRecord>> =
+        categoryDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val transactionsState: StateFlow<List<TransactionRecord>> =
+        txDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val allItemsState: StateFlow<List<TransactionItemRecord>> =
+        itemDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val allAttachmentsState: StateFlow<List<TransactionAttachmentRecord>> =
+        attachmentDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val activeProductsState: StateFlow<List<MerchantProductRecord>> =
+        productDao.observeAllActive().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val allProductsState: StateFlow<List<MerchantProductRecord>> =
+        productDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val quickTemplatesState: StateFlow<List<QuickTemplateRecord>> =
+        templateDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    private val customEventIconsState: StateFlow<List<CustomEventIconRecord>> =
+        eventIconDao.observeAll().map { list -> list.map { it.toDomain() } }
+            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    override fun observeAccounts(): Flow<List<AccountRecord>> = accountsState
 
     override suspend fun upsertAccount(account: AccountRecord) {
         accountDao.upsert(account.toEntity())
@@ -58,8 +110,7 @@ internal class RoomLedgerDataRepository(
         accountDao.deleteById(accountId)
     }
 
-    override fun observeEvents(): Flow<List<LifeEventRecord>> =
-        eventDao.observeAll().map { list -> list.map { it.toDomain() } }
+    override fun observeEvents(): Flow<List<LifeEventRecord>> = eventsState
 
     override suspend fun upsertEvent(event: LifeEventRecord) {
         eventDao.upsert(event.toEntity())
@@ -70,10 +121,8 @@ internal class RoomLedgerDataRepository(
         eventDao.updateDefaultEventName(normalized)
     }
 
-    override fun observeCategories(includeArchived: Boolean): Flow<List<CategoryRecord>> {
-        val source = if (includeArchived) categoryDao.observeAll() else categoryDao.observeActive()
-        return source.map { list -> list.map { it.toDomain() } }
-    }
+    override fun observeCategories(includeArchived: Boolean): Flow<List<CategoryRecord>> =
+        if (includeArchived) allCategoriesState else activeCategoriesState
 
     override suspend fun upsertCategory(category: CategoryRecord) {
         categoryDao.upsert(category.toEntity())
@@ -83,8 +132,7 @@ internal class RoomLedgerDataRepository(
         categoryDao.setArchived(categoryId, archived)
     }
 
-    override fun observeTransactions(): Flow<List<TransactionRecord>> =
-        txDao.observeAll().map { list -> list.map { it.toDomain() } }
+    override fun observeTransactions(): Flow<List<TransactionRecord>> = transactionsState
 
     override fun observeTransactionsByEvent(eventId: String): Flow<List<TransactionRecord>> =
         txDao.observeByEvent(eventId).map { list -> list.map { it.toDomain() } }
@@ -98,23 +146,19 @@ internal class RoomLedgerDataRepository(
             tx?.let { TransactionDetailAggregate(it, items, attachments) }
         }
 
-    override fun observeAllTransactionItems(): Flow<List<TransactionItemRecord>> =
-        itemDao.observeAll().map { list -> list.map { it.toDomain() } }
+    override fun observeAllTransactionItems(): Flow<List<TransactionItemRecord>> = allItemsState
 
     override fun observeTransactionItems(transactionId: String): Flow<List<TransactionItemRecord>> =
         itemDao.observeByTransaction(transactionId).map { list -> list.map { it.toDomain() } }
 
-    override fun observeAllTransactionAttachments(): Flow<List<TransactionAttachmentRecord>> =
-        attachmentDao.observeAll().map { list -> list.map { it.toDomain() } }
+    override fun observeAllTransactionAttachments(): Flow<List<TransactionAttachmentRecord>> = allAttachmentsState
 
     override fun observeTransactionAttachments(transactionId: String): Flow<List<TransactionAttachmentRecord>> =
         attachmentDao.observeByTransaction(transactionId).map { list -> list.map { it.toDomain() } }
 
     // 表 7：门店商品 / 个人常点菜单库
-    override fun observeAllMerchantProducts(includeArchived: Boolean): Flow<List<MerchantProductRecord>> {
-        val source = if (includeArchived) productDao.observeAll() else productDao.observeAllActive()
-        return source.map { list -> list.map { it.toDomain() } }
-    }
+    override fun observeAllMerchantProducts(includeArchived: Boolean): Flow<List<MerchantProductRecord>> =
+        if (includeArchived) allProductsState else activeProductsState
 
     override fun observeMerchantProducts(merchantCategoryId: String): Flow<List<MerchantProductRecord>> =
         productDao.observeByMerchant(merchantCategoryId).map { list -> list.map { it.toDomain() } }
@@ -142,8 +186,7 @@ internal class RoomLedgerDataRepository(
     }
 
     // 表 8：快捷记账模板
-    override fun observeQuickTemplates(): Flow<List<QuickTemplateRecord>> =
-        templateDao.observeAll().map { list -> list.map { it.toDomain() } }
+    override fun observeQuickTemplates(): Flow<List<QuickTemplateRecord>> = quickTemplatesState
 
     override suspend fun upsertQuickTemplate(template: QuickTemplateRecord) {
         templateDao.upsert(template.toEntity())
@@ -154,8 +197,7 @@ internal class RoomLedgerDataRepository(
     }
 
     // 表 9：自定义事件图标
-    override fun observeCustomEventIcons(): Flow<List<CustomEventIconRecord>> =
-        eventIconDao.observeAll().map { list -> list.map { it.toDomain() } }
+    override fun observeCustomEventIcons(): Flow<List<CustomEventIconRecord>> = customEventIconsState
 
     override suspend fun upsertCustomEventIcon(icon: CustomEventIconRecord) {
         eventIconDao.upsert(icon.toEntity())

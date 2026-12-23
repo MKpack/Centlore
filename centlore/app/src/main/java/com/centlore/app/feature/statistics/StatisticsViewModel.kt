@@ -4,20 +4,23 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.toUiSnapshot
 import com.centlore.app.feature.ledger.resolveTransactionLocalDate
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -91,11 +94,20 @@ private val STATS_MONTH_REGEX = Regex("(\\d{1,2})月")
 
 @HiltViewModel
 class StatisticsViewModel @Inject constructor(
-    store: CentloreLedgerStore,
+    observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
 ) : ViewModel() {
 
-    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = store.allTransactionAttachments
-    val categories: StateFlow<List<CategoryRecord>> = store.categories
+    private val initialDomain = observeLedgerDomainSnapshot.currentSnapshotOrDefault()
+
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> =
+        observeLedgerDomainSnapshot()
+            .map { it.allAttachments }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.allAttachments)
+
+    val categories: StateFlow<List<CategoryRecord>> =
+        observeLedgerDomainSnapshot()
+            .map { it.categories }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.categories)
 
     private val periodTab = MutableStateFlow(StatsPeriodTab.MONTH)
     private val kindTab = MutableStateFlow(StatsKindTab.EXPENSE)
@@ -103,7 +115,7 @@ class StatisticsViewModel @Inject constructor(
     private val activeYearMonth = MutableStateFlow(YearMonth.now())
 
     private fun buildStatsState(
-        snap: com.centlore.app.core.data.LedgerSnapshot,
+        snap: LedgerSnapshot,
         period: StatsPeriodTab,
         kind: StatsKindTab,
         dim: StatsDimensionTab,
@@ -253,18 +265,18 @@ class StatisticsViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<StatisticsUiState> = combine(
-        store.snapshot,
+        observeLedgerDomainSnapshot(),
         periodTab,
         kindTab,
         dimensionTab,
         activeYearMonth,
-    ) { snap, period, kind, dim, ym ->
-        buildStatsState(snap, period, kind, dim, ym)
+    ) { domainSnap, period, kind, dim, ym ->
+        buildStatsState(domainSnap.toUiSnapshot(), period, kind, dim, ym)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = buildStatsState(
-            snap = store.snapshot.value,
+            snap = initialDomain.toUiSnapshot(),
             period = StatsPeriodTab.MONTH,
             kind = StatsKindTab.EXPENSE,
             dim = StatsDimensionTab.BY_CATEGORY,

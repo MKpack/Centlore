@@ -4,10 +4,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.CentloreLocalMediaStore
 import com.centlore.domain.model.BackupLocalStats
 import com.centlore.domain.model.BackupSummary
 import com.centlore.domain.repository.BackupRepository
+import com.centlore.domain.repository.MediaRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +22,7 @@ import javax.inject.Inject
 class BackupRestoreViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val backupRepository: BackupRepository,
-    private val mediaStore: CentloreLocalMediaStore,
+    private val mediaRepository: MediaRepository,
 ) : ViewModel() {
 
     private val _localStats = MutableStateFlow(BackupLocalStats())
@@ -106,7 +106,7 @@ class BackupRestoreViewModel @Inject constructor(
                 }
             }
             if (res.isSuccess) {
-                mediaStore.refreshStandaloneEventPhotos()
+                mediaRepository.refreshStandaloneEventPhotos()
                 refreshLocalStats()
             }
             res

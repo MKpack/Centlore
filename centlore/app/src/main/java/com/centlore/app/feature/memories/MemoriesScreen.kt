@@ -67,9 +67,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.StandaloneEventPhoto
-import com.centlore.app.core.data.formatPhotoCompactTimestamp
-import com.centlore.app.core.data.formatPhotoDateTimeLabel
+import com.centlore.app.core.model.StandaloneEventPhoto
+import com.centlore.app.core.model.formatPhotoCompactTimestamp
+import com.centlore.app.core.model.formatPhotoDateTimeLabel
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreBottomBar

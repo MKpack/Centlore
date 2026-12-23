@@ -1,19 +1,17 @@
-package com.centlore.app.core.data
+package com.centlore.app.core.model
 
-import com.centlore.app.core.model.Account
-import com.centlore.app.core.model.FlowerSemanticTone
-import com.centlore.app.core.model.GlyphKind
-import com.centlore.app.core.model.LifeEvent
-import com.centlore.app.core.model.MemoryStoryItem
-import com.centlore.app.core.model.QuickTemplateItem
-import com.centlore.app.core.model.Transaction
-import com.centlore.app.core.model.TransactionKind
-import com.centlore.app.core.model.UserProfile
+import com.centlore.app.core.designsystem.theme.AppearanceMode
+import com.centlore.app.core.designsystem.theme.CentlorePalettePreset
+import com.centlore.app.core.designsystem.theme.CentloreThemeSettings
 import com.centlore.domain.model.AccountRecord
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.CustomEventIconRecord
 import com.centlore.domain.model.DomainTransactionKind
+import com.centlore.domain.model.LedgerDomainSnapshot
 import com.centlore.domain.model.LifeEventRecord
 import com.centlore.domain.model.QuickTemplateRecord
+import com.centlore.domain.model.StandaloneEventPhotoRecord
+import com.centlore.domain.model.ThemeConfigData
 import com.centlore.domain.model.TransactionItemRecord
 import com.centlore.domain.model.TransactionRecord
 import com.centlore.domain.model.UserProfileData
@@ -21,6 +19,7 @@ import java.io.File
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -34,10 +33,46 @@ data class StandaloneEventPhoto(
     val createdAtEpochMs: Long,
 )
 
+fun Map<String, List<StandaloneEventPhotoRecord>>.toUiStandaloneEventPhotos(): Map<String, List<StandaloneEventPhoto>> =
+    mapValues { (_, list) ->
+        list.map { rec ->
+            StandaloneEventPhoto(
+                id = rec.id,
+                eventId = rec.eventId,
+                file = File(rec.absolutePath),
+                isVideo = rec.isVideo,
+                createdAtEpochMs = rec.createdAtEpochMs,
+            )
+        }
+    }
+
+fun List<CustomEventIconRecord>.toUiCustomEventIcons(): List<CustomEventIconItem> =
+    map { rec ->
+        CustomEventIconItem(
+            id = rec.id,
+            label = rec.label,
+            iconKind = rec.iconKind,
+            iconValue = rec.iconValue,
+            tone = runCatching { FlowerSemanticTone.valueOf(rec.toneKey) }
+                .getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
+        )
+    }
+
+fun ThemeConfigData.toUiThemeSettings(): CentloreThemeSettings =
+    CentloreThemeSettings(
+        appearanceMode = runCatching { AppearanceMode.valueOf(appearanceModeKey) }
+            .getOrDefault(AppearanceMode.LIGHT),
+        preset = runCatching { CentlorePalettePreset.valueOf(presetKey) }
+            .getOrDefault(CentlorePalettePreset.NORDIC_TEAL),
+        useCustomSeed = useCustomSeed,
+        customHue = customHue,
+        useDynamicColor = useDynamicColor,
+    )
+
 fun formatPhotoDateTimeLabel(epochMs: Long): String {
     val dt = runCatching {
         Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
-    }.getOrElse { java.time.LocalDateTime.now() }
+    }.getOrElse { LocalDateTime.now() }
     return String.format(
         Locale.getDefault(),
         "%d年%d月%d日 %02d:%02d",
@@ -52,7 +87,7 @@ fun formatPhotoDateTimeLabel(epochMs: Long): String {
 fun formatPhotoCompactTimestamp(epochMs: Long): String {
     val dt = runCatching {
         Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
-    }.getOrElse { java.time.LocalDateTime.now() }
+    }.getOrElse { LocalDateTime.now() }
     val curYear = LocalDate.now().year
     return if (dt.year == curYear) {
         String.format(Locale.getDefault(), "%02d.%02d %02d:%02d", dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
@@ -145,6 +180,18 @@ data class LedgerSnapshot(
             }
         }
 }
+
+fun LedgerDomainSnapshot.toUiSnapshot(drafts: Map<String, String> = emptyMap()): LedgerSnapshot =
+    mapToLedgerSnapshot(
+        accounts = accounts,
+        events = events,
+        transactions = transactions,
+        allItems = allItems,
+        allCategories = categories,
+        quickTemplateRecords = quickTemplates,
+        profile = userProfile,
+        drafts = drafts,
+    )
 
 internal fun mapToLedgerSnapshot(
     accounts: List<AccountRecord>,
@@ -340,13 +387,13 @@ internal fun resolveTemplateParentCategoryLabel(
     return parent?.name ?: matched?.name ?: categoryName
 }
 
-internal fun parseRawToCents(raw: String): Long {
+private fun parseRawToCents(raw: String): Long {
     val cleaned = raw.trim().replace(",", "")
     if (cleaned.isEmpty() || cleaned == "." || cleaned == "-" || cleaned == "-.") return 0L
     return runCatching { BigDecimal(cleaned).movePointRight(2).toLong() }.getOrDefault(0L)
 }
 
-internal fun formatCentsPlain(cents: Long): String {
+private fun formatCentsPlain(cents: Long): String {
     val isNeg = cents < 0L
     val absCents = kotlin.math.abs(cents)
     val whole = absCents / 100L

@@ -10,9 +10,9 @@
 centlore/
 ├── domain/                          # 纯 Kotlin JVM 模块（零 Android 依赖，可独立剥离与极速单测）
 │   └── src/main/java/com/centlore/domain/
-│       ├── model/                   # 领域模型（AccountRecord / LifeEventRecord / CategoryRecord / MerchantProductRecord / TransactionRecord / TransactionItemRecord / TransactionAttachmentRecord / QuickTemplateRecord / CustomEventIconRecord / BackupModels / SecurityLockSettings）
-│       ├── repository/              # 抽象仓储契约（LedgerDataRepository / UserPreferencesRepository / SecurityLockRepository / BackupRepository）
-│       └── usecase/                 # 核心业务用例（RecordTransactionUseCase / ComputeAssetsSummaryUseCase / ManageCategoryUseCase / ConfigurePinLockUseCase / VerifyPageAccessUseCase）
+│       ├── model/                   # 领域模型（AccountRecord / LifeEventRecord / CategoryRecord / MerchantProductRecord / TransactionRecord / TransactionItemRecord / TransactionAttachmentRecord / QuickTemplateRecord / CustomEventIconRecord / MediaModels / LedgerDomainSnapshot / BackupModels / SecurityLockSettings）
+│       ├── repository/              # 抽象仓储契约（LedgerDataRepository / UserPreferencesRepository / MediaRepository / SecurityLockRepository / BackupRepository）
+│       └── usecase/                 # 核心业务用例（ObserveLedgerDomainSnapshotUseCase / SubmitTransactionUseCase / ManageAccountUseCase / ManageEventUseCase / ManageCategoryAndProductUseCase / ManageQuickTemplateUseCase / RecordTransactionUseCase / ComputeAssetsSummaryUseCase / ConfigurePinLockUseCase / VerifyPageAccessUseCase）
 │
 ├── data/                            # Android Library（实现类严格 internal 封装，通过 Hilt DataModule 暴露 :domain 接口）
 │   └── src/main/java/com/centlore/data/
@@ -22,13 +22,13 @@ centlore/
 │       ├── local/storage/           # AttachmentStorageManager（attachments/yyyy-MM/<uuid>.ext 分桶存储）
 │       ├── backup/                  # EncryptedBackupRepository（.centlore v1 AES-256-GCM + PBKDF2 加密归档导入导出）
 │       ├── biometric/               # CentloreBiometricAuthenticator（AndroidX BiometricPrompt 封装）
-│       ├── repository/              # RoomLedgerDataRepository / DataStoreUserPreferencesRepository / LocalSecurityLockRepository
+│       ├── repository/              # RoomLedgerDataRepository（内部维护 9 表热 StateFlow 缓存） / DataStoreUserPreferencesRepository（热 StateFlow 缓存） / LocalMediaRepositoryImpl（EXIF/MediaStore 拍摄时间提取 + FileProvider 私有拍照 + 本地相册管理） / LocalSecurityLockRepository
 │       └── di/                      # Hilt DataModule (@InstallIn(SingletonComponent::class))
 │
-└── app/                             # Android UI 展示层（Jetpack Compose + Material 3 Expressive + Hilt ViewModel）
+└── app/                             # 纯 UI 展示层（零 core/data 包，所有 @HiltViewModel 直接注入 :domain 接口与 UseCase）
     └── src/main/java/com/centlore/app/
-        ├── core/designsystem/       # M3E 动态 HCT 调色板、异形组件、图标矢量库、物理弹簧动效
-        ├── core/data/               # CentloreLedgerStore (@Singleton) / CentloreLocalMediaStore (@Singleton) / LedgerUiMapper
+        ├── core/designsystem/       # M3E 动态 HCT 调色板、异形组件、通用裁剪编辑器、图标矢量库、物理弹簧动效
+        ├── core/model/              # 纯 UI 展示模型与无状态格式化/映射函数（LedgerUiPresentationMapper）
         ├── feature/                 # 按功能域拆分的页面与 @HiltViewModel：
         │   ├── welcome/             # 欢迎页（含从 .centlore 备份恢复入口）
         │   ├── onboarding/          # 三步连贯引导（个人信息与头像裁剪 / 初始账户 / 默认事件）
@@ -47,7 +47,7 @@ centlore/
 ```
 
 ### 关键架构决策
-1. **无全局业务单例**：应用层已彻底移除旧的 `object LedgerRepository` 与 `CentloreApplication.dataContainer()`。所有跨页共享状态由 Hilt 管理的 `@Singleton CentloreLedgerStore` 与 `CentloreLocalMediaStore` 承接，所有页面 ViewModel 均采用 `@HiltViewModel` + `hiltViewModel()` 注入。
+1. **严格的 `app -> domain <- data` 边界（零 `app/core/data`）**：`app` 层已彻底移除 `CentloreLedgerStore`、`CentloreLocalMediaStore` 及整个 `core/data/` 包。全部数据访问、文件 I/O、EXIF 提取、私有相机目录与热流缓存（`StateFlow` `SharingStarted.Eagerly`）完全下沉至 `:data`；全部业务规则收口至 `:domain` UseCase；每个页面的 `@HiltViewModel` 仅按需注入 `:domain` 仓储接口与 UseCase。
 2. **结构化落库替代字符串拼接**：所有集合型配置（快捷模板、自定义事件图标、二级通称/门店分类、门店商品菜单）全部迁移至 Room 9 张结构化表中，DataStore 仅保留单值轻量配置。
 3. **写操作同步可等待（Suspend Consistency）**：核心记账 `recordTransactionSuspend` 与清单更新 `replaceTransactionItemsSuspend` 均为挂起事务，彻底消除主账单未落库前写入子明细引发的外键竞态。
 

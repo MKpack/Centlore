@@ -4,24 +4,31 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.CentloreLedgerStore
-import com.centlore.app.core.data.CentloreLocalMediaStore
-import com.centlore.app.core.data.MediaPersistRequest
-import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.LifeEvent
+import com.centlore.app.core.model.StandaloneEventPhoto
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.toUiCustomEventIcons
+import com.centlore.app.core.model.toUiSnapshot
+import com.centlore.app.core.model.toUiStandaloneEventPhotos
+import com.centlore.domain.model.MediaPersistInput
 import com.centlore.domain.model.TransactionAttachmentRecord
+import com.centlore.domain.repository.MediaRepository
+import com.centlore.domain.usecase.ManageEventUseCase
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -68,20 +75,38 @@ data class EventDetailUiState(
 @HiltViewModel
 class EventDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val store: CentloreLedgerStore,
-    private val mediaStore: CentloreLocalMediaStore,
+    observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
+    private val mediaRepository: MediaRepository,
+    private val manageEventUseCase: ManageEventUseCase,
 ) : ViewModel() {
 
-    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = store.allTransactionAttachments
-    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> = mediaStore.standaloneEventPhotos
-    val customEventIcons: StateFlow<List<CustomEventIconItem>> = store.customEventIcons
+    private val initialDomain = observeLedgerDomainSnapshot.currentSnapshotOrDefault()
+
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> =
+        observeLedgerDomainSnapshot()
+            .map { it.allAttachments }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.allAttachments)
+
+    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> =
+        mediaRepository.observeStandaloneEventPhotos()
+            .map { it.toUiStandaloneEventPhotos() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val customEventIcons: StateFlow<List<CustomEventIconItem>> =
+        observeLedgerDomainSnapshot()
+            .map { it.customEventIcons.toUiCustomEventIcons() }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                initialDomain.customEventIcons.toUiCustomEventIcons(),
+            )
 
     private val boundId = MutableStateFlow(
         savedStateHandle.get<String>("eventId")?.takeIf { it.isNotBlank() } ?: "ev_default",
     )
 
     private fun buildState(
-        snap: com.centlore.app.core.data.LedgerSnapshot,
+        snap: LedgerSnapshot,
         id: String,
     ): EventDetailUiState {
         val ev = snap.resolvedEvents.firstOrNull { it.id == id }
@@ -179,14 +204,14 @@ class EventDetailViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<EventDetailUiState> = combine(
-        store.snapshot,
+        observeLedgerDomainSnapshot(),
         boundId,
-    ) { snap, id ->
-        buildState(snap, id)
+    ) { domainSnap, id ->
+        buildState(domainSnap.toUiSnapshot(), id)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = buildState(store.snapshot.value, boundId.value),
+        initialValue = buildState(initialDomain.toUiSnapshot(), boundId.value),
     )
 
     fun bindEvent(eventId: String) {
@@ -204,30 +229,35 @@ class EventDetailViewModel @Inject constructor(
         startDateIso: String?,
         endDateIso: String?,
     ) {
-        store.updateEvent(
-            eventId = uiState.value.eventId,
-            name = name,
-            glyph = glyph,
-            tone = tone,
-            iconKind = iconKind,
-            iconValue = iconValue,
-            startDateIso = startDateIso,
-            endDateIso = endDateIso,
-        )
+        viewModelScope.launch {
+            manageEventUseCase.updateEvent(
+                eventId = uiState.value.eventId,
+                name = name,
+                glyphKey = glyph.name,
+                toneKey = tone.name,
+                iconKind = iconKind,
+                iconValue = iconValue,
+                startDateIso = startDateIso,
+                endDateIso = endDateIso,
+            )
+        }
     }
 
-    fun addStandalonePhotos(uris: List<Uri>) {
-        mediaStore.addStandaloneEventPhotos(uiState.value.eventId, uris)
-    }
+    fun createPrivateCameraOutputUri(): Uri? =
+        mediaRepository.createPrivateCameraCaptureTarget()?.let { Uri.parse(it.contentUriString) }
 
-    fun addStandaloneMediaRequests(requests: List<MediaPersistRequest>) {
-        mediaStore.addStandaloneEventMediaRequests(uiState.value.eventId, requests)
+    fun addStandaloneMediaInputs(inputs: List<MediaPersistInput>) {
+        viewModelScope.launch {
+            mediaRepository.addStandaloneEventPhotos(uiState.value.eventId, inputs)
+        }
     }
 
     suspend fun extractCaptureEpochMs(uri: Uri, isVideo: Boolean): Long =
-        mediaStore.extractCaptureEpochMs(uri, isVideo)
+        mediaRepository.extractCaptureEpochMs(uri.toString(), isVideo)
 
     fun deleteStandalonePhoto(eventId: String, photoId: String) {
-        mediaStore.deleteStandaloneEventPhoto(eventId, photoId)
+        viewModelScope.launch {
+            mediaRepository.deleteStandaloneEventPhoto(eventId, photoId)
+        }
     }
 }

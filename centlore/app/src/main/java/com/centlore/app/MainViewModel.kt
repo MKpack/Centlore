@@ -3,15 +3,15 @@ package com.centlore.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.designsystem.theme.AppearanceMode
-import com.centlore.app.core.designsystem.theme.CentlorePalettePreset
 import com.centlore.app.core.designsystem.theme.CentloreThemeSettings
+import com.centlore.app.core.model.toUiThemeSettings
 import com.centlore.domain.repository.LedgerDataRepository
 import com.centlore.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
@@ -29,10 +29,22 @@ data class MainUiState(
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
-    ledgerDataRepository: LedgerDataRepository,
+    private val ledgerDataRepository: LedgerDataRepository,
 ) : ViewModel() {
 
-    // 等待加密 Room 核心表完成首次读取即标记就绪，直接托管在 MainViewModel 中，不再依赖全局 LedgerRepository
+    init {
+        // 仅在尚未完成首登引导时执行一次预置分类与门店单品初始化，已登录后绝不覆盖用户删改
+        viewModelScope.launch {
+            val alreadyLoggedIn = userPreferencesRepository
+                .observeUserProfile()
+                .first()
+                .onboardingCompleted
+            if (!alreadyLoggedIn) {
+                ledgerDataRepository.seedInitialDataIfEmpty()
+            }
+        }
+    }
+
     private val roomHydratedFlow = combine(
         ledgerDataRepository.observeAccounts(),
         ledgerDataRepository.observeEvents(),
@@ -45,15 +57,7 @@ class MainViewModel @Inject constructor(
         roomHydratedFlow,
     ) { cfg, profile, roomReady ->
         MainUiState(
-            themeSettings = CentloreThemeSettings(
-                appearanceMode = runCatching { AppearanceMode.valueOf(cfg.appearanceModeKey) }
-                    .getOrDefault(AppearanceMode.LIGHT),
-                preset = runCatching { CentlorePalettePreset.valueOf(cfg.presetKey) }
-                    .getOrDefault(CentlorePalettePreset.NORDIC_TEAL),
-                useCustomSeed = cfg.useCustomSeed,
-                customHue = cfg.customHue,
-                useDynamicColor = cfg.useDynamicColor,
-            ),
+            themeSettings = cfg.toUiThemeSettings(),
             startupReady = roomReady,
             onboardingCompleted = profile.onboardingCompleted,
         )

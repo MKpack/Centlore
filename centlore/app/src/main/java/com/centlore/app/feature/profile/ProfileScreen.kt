@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerSnapshot
+import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CategoriesGridIcon
 import com.centlore.app.core.designsystem.component.CentloreCanvas

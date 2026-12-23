@@ -90,9 +90,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.createPrivateCameraOutputUri
-import com.centlore.app.core.data.formatPhotoCompactTimestamp
-import com.centlore.app.core.data.formatPhotoDateTimeLabel
+import com.centlore.app.core.model.formatPhotoCompactTimestamp
+import com.centlore.app.core.model.formatPhotoDateTimeLabel
 import com.centlore.app.core.designsystem.component.CentlorePhotoEditorDialog
 import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.PencilEditIcon
@@ -217,8 +216,8 @@ fun AddTransactionRoute(
                     )
                 },
                 onTakePhotoClick = {
-                    runCatching {
-                        val (uri, _) = createPrivateCameraOutputUri(context)
+                    val uri = viewModel.createPrivateCameraOutputUri()
+                    if (uri != null) {
                         pendingCameraUri = uri
                         takePictureLauncher.launch(uri)
                     }

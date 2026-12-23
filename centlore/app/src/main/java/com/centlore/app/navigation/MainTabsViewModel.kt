@@ -2,27 +2,45 @@ package com.centlore.app.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.CentloreLedgerStore
-import com.centlore.app.core.data.LedgerSnapshot
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.QuickTemplateItem
-import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.toUiSnapshot
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.DomainTransactionKind
+import com.centlore.domain.usecase.ManageQuickTemplateUseCase
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
+import com.centlore.domain.usecase.SubmitTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class MainTabsViewModel @Inject constructor(
-    private val store: CentloreLedgerStore,
+    private val observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
+    private val submitTransactionUseCase: SubmitTransactionUseCase,
+    private val manageQuickTemplateUseCase: ManageQuickTemplateUseCase,
 ) : ViewModel() {
-    val snapshot: StateFlow<LedgerSnapshot> = store.snapshot
-    val categories: StateFlow<List<CategoryRecord>> = store.categories
+
+    private val initialDomain = observeLedgerDomainSnapshot.currentSnapshotOrDefault()
+
+    val snapshot: StateFlow<LedgerSnapshot> =
+        observeLedgerDomainSnapshot()
+            .map { it.toUiSnapshot() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.toUiSnapshot())
+
+    val categories: StateFlow<List<CategoryRecord>> =
+        observeLedgerDomainSnapshot()
+            .map { it.categories }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.categories)
 
     fun applyQuickTemplate(tpl: QuickTemplateItem, eventIdOverride: String? = null) {
-        val snap = store.snapshot.value
+        val snap = snapshot.value
         val matchedAcc = snap.accounts.firstOrNull { it.profileName == tpl.accountName }
             ?: snap.accounts.firstOrNull()
         val targetEventId = eventIdOverride?.takeIf { it.isNotBlank() }
@@ -30,12 +48,12 @@ class MainTabsViewModel @Inject constructor(
             ?: snap.resolvedEvents.firstOrNull()?.id
             ?: "ev_default"
         viewModelScope.launch {
-            store.recordTransactionSuspend(
-                kind = TransactionKind.EXPENSE,
+            submitTransactionUseCase.submit(
+                kind = DomainTransactionKind.EXPENSE,
                 amountCents = tpl.amountCents,
                 categoryName = tpl.categoryName,
-                glyph = tpl.glyph,
-                tone = tpl.tone,
+                glyphKey = tpl.glyph.name,
+                toneKey = tpl.tone.name,
                 accountName = matchedAcc?.profileName ?: tpl.accountName.ifBlank { "未指定账户" },
                 eventId = targetEventId,
                 note = tpl.title,
@@ -56,19 +74,21 @@ class MainTabsViewModel @Inject constructor(
         stickerKind: String,
         stickerValue: String,
     ) {
-        store.addQuickTemplate(
-            title = title,
-            amountCents = amountCents,
-            categoryName = categoryName,
-            glyph = glyph,
-            tone = tone,
-            accountName = accountName,
-            stickerKind = stickerKind,
-            stickerValue = stickerValue,
-        )
+        viewModelScope.launch {
+            manageQuickTemplateUseCase.addQuickTemplate(
+                title = title,
+                amountCents = amountCents,
+                categoryName = categoryName,
+                glyphKey = glyph.name,
+                toneKey = tone.name,
+                accountName = accountName,
+                stickerKind = stickerKind,
+                stickerValue = stickerValue,
+            )
+        }
     }
 
     fun deleteQuickTemplate(templateId: String) {
-        store.deleteQuickTemplate(templateId)
+        viewModelScope.launch { manageQuickTemplateUseCase.deleteQuickTemplate(templateId) }
     }
 }

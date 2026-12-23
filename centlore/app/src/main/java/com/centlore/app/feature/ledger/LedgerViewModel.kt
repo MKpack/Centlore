@@ -7,10 +7,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.CentloreLedgerStore
+import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.toUiSnapshot
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
+import com.centlore.domain.usecase.SubmitTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -72,8 +76,11 @@ internal fun resolveTransactionLocalDate(tx: Transaction): LocalDate {
 
 @HiltViewModel
 class LedgerViewModel @Inject constructor(
-    private val store: CentloreLedgerStore,
+    observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
+    private val submitTransactionUseCase: SubmitTransactionUseCase,
 ) : ViewModel() {
+
+    private val initialUiSnap = observeLedgerDomainSnapshot.currentSnapshotOrDefault().toUiSnapshot()
 
     private val filter = MutableStateFlow(LedgerFilter.ALL)
     private val activeYearMonth = MutableStateFlow(YearMonth.now())
@@ -85,7 +92,7 @@ class LedgerViewModel @Inject constructor(
         private set
 
     private fun buildLedgerState(
-        snap: com.centlore.app.core.data.LedgerSnapshot,
+        snap: LedgerSnapshot,
         currentFilter: LedgerFilter,
         rawYm: YearMonth,
         pickedDay: Int?,
@@ -220,18 +227,18 @@ class LedgerViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<LedgerUiState> = combine(
-        store.snapshot,
+        observeLedgerDomainSnapshot(),
         filter,
         activeYearMonth,
         selectedDay,
         searchQuery,
-    ) { snap, currentFilter, rawYm, pickedDay, query ->
-        buildLedgerState(snap, currentFilter, rawYm, pickedDay, query)
+    ) { domainSnap, currentFilter, rawYm, pickedDay, query ->
+        buildLedgerState(domainSnap.toUiSnapshot(), currentFilter, rawYm, pickedDay, query)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = buildLedgerState(
-            snap = store.snapshot.value,
+            snap = initialUiSnap,
             currentFilter = LedgerFilter.ALL,
             rawYm = YearMonth.now(),
             pickedDay = null,
@@ -257,6 +264,6 @@ class LedgerViewModel @Inject constructor(
     }
 
     fun deleteTransaction(txId: String) {
-        store.deleteTransaction(txId)
+        viewModelScope.launch { submitTransactionUseCase.deleteTransaction(txId) }
     }
 }

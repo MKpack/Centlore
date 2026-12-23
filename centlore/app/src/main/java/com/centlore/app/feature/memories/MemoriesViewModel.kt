@@ -4,21 +4,28 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.CentloreLedgerStore
-import com.centlore.app.core.data.CentloreLocalMediaStore
-import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.LifeEvent
+import com.centlore.app.core.model.StandaloneEventPhoto
 import com.centlore.app.core.model.Transaction
+import com.centlore.app.core.model.toUiCustomEventIcons
+import com.centlore.app.core.model.toUiSnapshot
+import com.centlore.app.core.model.toUiStandaloneEventPhotos
 import com.centlore.domain.model.TransactionAttachmentRecord
+import com.centlore.domain.repository.MediaRepository
+import com.centlore.domain.usecase.ManageEventUseCase
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class MemoriesMode(@StringRes val labelRes: Int) {
@@ -36,18 +43,36 @@ data class MemoriesUiState(
 
 @HiltViewModel
 class MemoriesViewModel @Inject constructor(
-    private val store: CentloreLedgerStore,
-    private val mediaStore: CentloreLocalMediaStore,
+    observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
+    private val mediaRepository: MediaRepository,
+    private val manageEventUseCase: ManageEventUseCase,
 ) : ViewModel() {
 
-    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = store.allTransactionAttachments
-    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> = mediaStore.standaloneEventPhotos
-    val customEventIcons: StateFlow<List<CustomEventIconItem>> = store.customEventIcons
+    private val initialDomain = observeLedgerDomainSnapshot.currentSnapshotOrDefault()
+
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> =
+        observeLedgerDomainSnapshot()
+            .map { it.allAttachments }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.allAttachments)
+
+    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> =
+        mediaRepository.observeStandaloneEventPhotos()
+            .map { it.toUiStandaloneEventPhotos() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val customEventIcons: StateFlow<List<CustomEventIconItem>> =
+        observeLedgerDomainSnapshot()
+            .map { it.customEventIcons.toUiCustomEventIcons() }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                initialDomain.customEventIcons.toUiCustomEventIcons(),
+            )
 
     private val mode = MutableStateFlow(MemoriesMode.BY_EVENT)
 
     private fun buildMemoriesState(
-        snap: com.centlore.app.core.data.LedgerSnapshot,
+        snap: LedgerSnapshot,
         currentMode: MemoriesMode,
     ) = MemoriesUiState(
         avatarUri = snap.userProfile.avatarUri,
@@ -58,14 +83,14 @@ class MemoriesViewModel @Inject constructor(
     )
 
     val uiState: StateFlow<MemoriesUiState> = combine(
-        store.snapshot,
+        observeLedgerDomainSnapshot(),
         mode,
-    ) { snap, currentMode ->
-        buildMemoriesState(snap, currentMode)
+    ) { domainSnap, currentMode ->
+        buildMemoriesState(domainSnap.toUiSnapshot(), currentMode)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = buildMemoriesState(store.snapshot.value, MemoriesMode.BY_EVENT),
+        initialValue = buildMemoriesState(initialDomain.toUiSnapshot(), MemoriesMode.BY_EVENT),
     )
 
     fun setMode(next: MemoriesMode) {
@@ -81,18 +106,20 @@ class MemoriesViewModel @Inject constructor(
         startDateIso: String? = null,
         endDateIso: String? = null,
     ) {
-        store.createEvent(
-            name = name,
-            glyph = glyph,
-            tone = tone,
-            iconKind = iconKind,
-            iconValue = iconValue,
-            startDateIso = startDateIso,
-            endDateIso = endDateIso,
-        )
+        viewModelScope.launch {
+            manageEventUseCase.createEvent(
+                name = name,
+                glyphKey = glyph.name,
+                toneKey = tone.name,
+                iconKind = iconKind,
+                iconValue = iconValue,
+                startDateIso = startDateIso,
+                endDateIso = endDateIso,
+            )
+        }
     }
 
     fun deleteStandaloneEventPhoto(eventId: String, photoId: String) {
-        mediaStore.deleteStandaloneEventPhoto(eventId, photoId)
+        viewModelScope.launch { mediaRepository.deleteStandaloneEventPhoto(eventId, photoId) }
     }
 }

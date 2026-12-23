@@ -4,16 +4,21 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.toUiSnapshot
+import com.centlore.domain.repository.UserPreferencesRepository
+import com.centlore.domain.usecase.ManageAccountUseCase
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class CurrencyDisplayOption(
@@ -46,9 +51,13 @@ data class InitialBalanceUiState(
 
 @HiltViewModel
 class InitialBalanceViewModel @Inject constructor(
-    private val store: CentloreLedgerStore,
+    observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val manageAccountUseCase: ManageAccountUseCase,
 ) : ViewModel() {
 
+    // 页面私有草稿：不再泄漏到全局单例
+    private val inputDrafts = MutableStateFlow<Map<String, String>>(emptyMap())
     private val activeId = MutableStateFlow<String?>(null)
     private val editingId = MutableStateFlow<String?>(null)
     private val addDialogVisible = MutableStateFlow(false)
@@ -56,13 +65,14 @@ class InitialBalanceViewModel @Inject constructor(
     private val draftBalance = MutableStateFlow("")
 
     val uiState: StateFlow<InitialBalanceUiState> = combine(
-        store.snapshot,
-        store.currencyCode,
+        observeLedgerDomainSnapshot(),
+        inputDrafts,
         combine(activeId, editingId, addDialogVisible) { a, e, d -> Triple(a, e, d) },
         combine(draftName, draftBalance) { n, b -> n to b },
-    ) { snap, currCode, (active, editing, dialogOpen), (dName, dBal) ->
+    ) { domainSnap, drafts, (active, editing, dialogOpen), (dName, dBal) ->
+        val snap = domainSnap.toUiSnapshot(drafts = drafts)
         val onboardingList = snap.accounts.filter { it.showInOnboarding }
-        val currencyOpt = SupportedCurrencyOptions.firstOrNull { it.code == currCode }
+        val currencyOpt = SupportedCurrencyOptions.firstOrNull { it.code == domainSnap.userProfile.currencyCode }
             ?: SupportedCurrencyOptions.first()
         InitialBalanceUiState(
             accounts = onboardingList,
@@ -89,14 +99,22 @@ class InitialBalanceViewModel @Inject constructor(
         tone: FlowerSemanticTone,
         isCreditCard: Boolean,
     ) {
-        store.addAccount(
-            name = name,
-            initialRawBalance = initialRawBalance,
-            subtitle = subtitle,
-            glyph = glyph,
-            tone = tone,
-            isCreditCard = isCreditCard,
-        )
+        viewModelScope.launch {
+            val cleaned = initialRawBalance.filter { it.isDigit() || it == '.' || it == '-' }.take(14)
+            val newId = manageAccountUseCase.addAccount(
+                name = name,
+                initialRawBalance = cleaned,
+                subtitle = subtitle,
+                glyphKey = glyph.name,
+                toneKey = tone.name,
+                isCreditCard = isCreditCard,
+            )
+            if (newId != null) {
+                val cents = ManageAccountUseCase.parseDecimalToCents(cleaned)
+                val draftValue = if (isCreditCard && cents != 0L) "-${cleaned.removePrefix("-")}" else cleaned.removePrefix("-")
+                inputDrafts.update { it + (newId to draftValue) }
+            }
+        }
     }
 
     fun updateAccountFull(
@@ -108,29 +126,36 @@ class InitialBalanceViewModel @Inject constructor(
         tone: FlowerSemanticTone,
         isCreditCard: Boolean,
     ) {
-        store.updateAccount(
-            accountId = accountId,
-            name = name,
-            initialRawBalance = initialRawBalance,
-            subtitle = subtitle,
-            glyph = glyph,
-            tone = tone,
-            isCreditCard = isCreditCard,
-        )
+        val cleaned = initialRawBalance.filter { it.isDigit() || it == '.' || it == '-' }.take(14)
+        val cents = ManageAccountUseCase.parseDecimalToCents(cleaned)
+        val draftValue = if (isCreditCard && cents != 0L) "-${cleaned.removePrefix("-")}" else cleaned.removePrefix("-")
+        inputDrafts.update { it + (accountId to draftValue) }
+        viewModelScope.launch {
+            manageAccountUseCase.updateAccount(
+                accountId = accountId,
+                name = name,
+                initialRawBalance = cleaned,
+                subtitle = subtitle,
+                glyphKey = glyph.name,
+                toneKey = tone.name,
+                isCreditCard = isCreditCard,
+            )
+        }
     }
 
     fun reorderAccounts(orderedIds: List<String>) {
-        store.reorderAccounts(orderedIds)
+        viewModelScope.launch { manageAccountUseCase.reorderAccounts(orderedIds) }
     }
 
     fun deleteAccount(accountId: String) {
         if (activeId.value == accountId) activeId.value = null
         if (editingId.value == accountId) editingId.value = null
-        store.deleteAccount(accountId)
+        inputDrafts.update { it - accountId }
+        viewModelScope.launch { manageAccountUseCase.deleteAccount(accountId) }
     }
 
     fun selectCurrency(code: String) {
-        store.setCurrencyCode(code)
+        viewModelScope.launch { userPreferencesRepository.updateCurrencyCode(code) }
     }
 
     fun onRowFocusChanged(accountId: String, focused: Boolean) {
@@ -143,7 +168,9 @@ class InitialBalanceViewModel @Inject constructor(
     }
 
     fun onBalanceInputChanged(accountId: String, raw: String) {
-        store.updateAccountBalance(accountId, raw)
+        val filtered = raw.filter { it.isDigit() || it == '.' || it == '-' }.take(14)
+        inputDrafts.update { it + (accountId to filtered) }
+        viewModelScope.launch { manageAccountUseCase.updateBalanceFromRawInput(accountId, filtered) }
     }
 
     fun openAddAccountDialog() {
@@ -171,6 +198,8 @@ class InitialBalanceViewModel @Inject constructor(
         addDialogVisible.value = false
         draftName.value = ""
         draftBalance.value = ""
-        store.addAccount(name = name, initialRawBalance = bal)
+        viewModelScope.launch {
+            manageAccountUseCase.addAccount(name = name, initialRawBalance = bal)
+        }
     }
 }

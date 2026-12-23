@@ -10,14 +10,22 @@ import com.centlore.data.local.prefs.centloreUserDataStore
 import com.centlore.domain.model.ThemeConfigData
 import com.centlore.domain.model.UserProfileData
 import com.centlore.domain.repository.UserPreferencesRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 internal class DataStoreUserPreferencesRepository(
     private val context: Context,
 ) : UserPreferencesRepository {
 
-    override fun observeUserProfile(): Flow<UserProfileData> =
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val userProfileState: StateFlow<UserProfileData> =
         context.centloreUserDataStore.data.map { prefs ->
             UserProfileData(
                 nickname = prefs[KEY_NICKNAME] ?: "",
@@ -29,9 +37,13 @@ internal class DataStoreUserPreferencesRepository(
                 hideAssetsByDefault = prefs[KEY_HIDE_ASSETS_BY_DEFAULT] ?: true,
                 hideMonthlyExpenseByDefault = prefs[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] ?: false,
             )
-        }
+        }.stateIn(
+            scope = repoScope,
+            started = SharingStarted.Eagerly,
+            initialValue = UserProfileData(),
+        )
 
-    override fun observeThemeConfig(): Flow<ThemeConfigData> =
+    private val themeConfigState: StateFlow<ThemeConfigData> =
         context.centloreUserDataStore.data.map { prefs ->
             ThemeConfigData(
                 appearanceModeKey = prefs[KEY_APPEARANCE_MODE] ?: "LIGHT",
@@ -40,7 +52,15 @@ internal class DataStoreUserPreferencesRepository(
                 customHue = prefs[KEY_CUSTOM_HUE] ?: 186f,
                 useDynamicColor = prefs[KEY_USE_DYNAMIC_COLOR] ?: false,
             )
-        }
+        }.stateIn(
+            scope = repoScope,
+            started = SharingStarted.Eagerly,
+            initialValue = ThemeConfigData(),
+        )
+
+    override fun observeUserProfile(): Flow<UserProfileData> = userProfileState
+
+    override fun observeThemeConfig(): Flow<ThemeConfigData> = themeConfigState
 
     override suspend fun updateNickname(nickname: String) {
         context.centloreUserDataStore.edit { it[KEY_NICKNAME] = nickname.take(50) }

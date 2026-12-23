@@ -2,16 +2,19 @@ package com.centlore.app.feature.event.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.toUiSnapshot
+import com.centlore.domain.usecase.ManageEventUseCase
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class EventListRowUi(
     val id: String,
@@ -33,17 +36,19 @@ data class EventListUiState(
 
 @HiltViewModel
 class EventListViewModel @Inject constructor(
-    private val store: CentloreLedgerStore,
+    observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
+    private val manageEventUseCase: ManageEventUseCase,
 ) : ViewModel() {
 
     private val dialogOpen = MutableStateFlow(false)
     private val draft = MutableStateFlow("")
 
     val uiState: StateFlow<EventListUiState> = combine(
-        store.snapshot,
+        observeLedgerDomainSnapshot(),
         dialogOpen,
         draft,
-    ) { snap, open, draftText ->
+    ) { domainSnap, open, draftText ->
+        val snap = domainSnap.toUiSnapshot()
         EventListUiState(
             avatarUri = snap.userProfile.avatarUri,
             items = snap.resolvedEvents.map { ev ->
@@ -85,7 +90,10 @@ class EventListViewModel @Inject constructor(
         dialogOpen.value = false
         draft.value = ""
         if (name.isNotEmpty()) {
-            onCreated(store.createEvent(name))
+            viewModelScope.launch {
+                val createdId = manageEventUseCase.createEvent(name)
+                onCreated(createdId)
+            }
         }
     }
 }

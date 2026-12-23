@@ -5,13 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.CentloreLedgerStore
+import com.centlore.domain.model.UserProfileData
+import com.centlore.domain.repository.UserPreferencesRepository
+import com.centlore.domain.usecase.ManageEventUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class NameFirstEventUiState(
@@ -24,19 +27,23 @@ data class NameFirstEventUiState(
 
 @HiltViewModel
 class NameFirstEventViewModel @Inject constructor(
-    private val store: CentloreLedgerStore,
+    userPreferencesRepository: UserPreferencesRepository,
+    private val manageEventUseCase: ManageEventUseCase,
 ) : ViewModel() {
 
-    // 同步 Compose 输入状态，彻底避免经由异步 DataStore/Flow 回流导致光标回跳
+    private val initialEventName: String =
+        (userPreferencesRepository.observeUserProfile() as? StateFlow<UserProfileData>)?.value?.defaultEventName
+            ?: "我的日常"
+
     private val localEventNameDraft = MutableStateFlow<String?>(null)
-    var eventNameInput by mutableStateOf(store.snapshot.value.defaultEventName)
+    var eventNameInput by mutableStateOf(initialEventName)
         private set
 
     val uiState: StateFlow<NameFirstEventUiState> = combine(
-        store.snapshot,
+        userPreferencesRepository.observeUserProfile(),
         localEventNameDraft,
-    ) { snap, draft ->
-        val resolved = draft ?: snap.defaultEventName
+    ) { profile, draft ->
+        val resolved = draft ?: profile.defaultEventName
         if (draft == null && eventNameInput != resolved) {
             eventNameInput = resolved
         }
@@ -44,17 +51,17 @@ class NameFirstEventViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = NameFirstEventUiState(eventName = store.snapshot.value.defaultEventName),
+        initialValue = NameFirstEventUiState(eventName = initialEventName),
     )
 
     fun onEventNameChanged(value: String) {
         val limited = value.take(16)
         eventNameInput = limited
         localEventNameDraft.value = limited
-        store.updateDefaultEventName(limited)
+        viewModelScope.launch { manageEventUseCase.updateDefaultEventName(limited) }
     }
 
     fun completeOnboarding(finalEventName: String) {
-        store.completeOnboarding(finalEventName)
+        viewModelScope.launch { manageEventUseCase.completeOnboarding(finalEventName) }
     }
 }

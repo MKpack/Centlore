@@ -2,32 +2,41 @@ package com.centlore.app.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.CentloreLedgerStore
-import com.centlore.app.core.data.CentloreLocalMediaStore
-import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.MemoryStoryItem
 import com.centlore.app.core.model.QuickTemplateItem
+import com.centlore.app.core.model.StandaloneEventPhoto
 import com.centlore.app.core.model.Transaction
-import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.toUiCustomEventIcons
+import com.centlore.app.core.model.toUiSnapshot
+import com.centlore.app.core.model.toUiStandaloneEventPhotos
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.DomainTransactionKind
 import com.centlore.domain.model.TransactionAttachmentRecord
+import com.centlore.domain.repository.MediaRepository
+import com.centlore.domain.repository.UserPreferencesRepository
+import com.centlore.domain.usecase.ManageEventUseCase
+import com.centlore.domain.usecase.ManageQuickTemplateUseCase
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
+import com.centlore.domain.usecase.SubmitTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import javax.inject.Inject
 
 data class HomeEventCardModel(
     val id: String,
@@ -40,7 +49,7 @@ data class HomeEventCardModel(
 )
 
 data class HomeUiState(
-    val selectedScopeEventId: String? = null, // null = 默认常驻事件（我的日常），非空 = 05c 阶段性事件视角
+    val selectedScopeEventId: String? = null,
     val defaultEventName: String = "我的日常",
     val activeEvent: LifeEvent? = null,
     val allEvents: List<LifeEvent> = emptyList(),
@@ -64,27 +73,51 @@ data class HomeUiState(
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val store: CentloreLedgerStore,
-    private val mediaStore: CentloreLocalMediaStore,
+    observeLedgerDomainSnapshot: ObserveLedgerDomainSnapshotUseCase,
+    userPreferencesRepository: UserPreferencesRepository,
+    private val mediaRepository: MediaRepository,
+    private val manageEventUseCase: ManageEventUseCase,
+    private val manageQuickTemplateUseCase: ManageQuickTemplateUseCase,
+    private val submitTransactionUseCase: SubmitTransactionUseCase,
 ) : ViewModel() {
 
-    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = store.allTransactionAttachments
-    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> = mediaStore.standaloneEventPhotos
-    val customEventIcons: StateFlow<List<CustomEventIconItem>> = store.customEventIcons
+    private val initialDomain = observeLedgerDomainSnapshot.currentSnapshotOrDefault()
+
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> =
+        observeLedgerDomainSnapshot()
+            .map { it.allAttachments }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.allAttachments)
+
+    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> =
+        mediaRepository.observeStandaloneEventPhotos()
+            .map { it.toUiStandaloneEventPhotos() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val customEventIcons: StateFlow<List<CustomEventIconItem>> =
+        observeLedgerDomainSnapshot()
+            .map { it.customEventIcons.toUiCustomEventIcons() }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                initialDomain.customEventIcons.toUiCustomEventIcons(),
+            )
 
     private val selectedScopeEventId = MutableStateFlow<String?>(null)
-    private val isAmountMasked = MutableStateFlow(store.hideMonthlyExpenseByDefault.value)
+    private val isAmountMasked = MutableStateFlow(initialDomain.userProfile.hideMonthlyExpenseByDefault)
 
     init {
         viewModelScope.launch {
-            store.hideMonthlyExpenseByDefault.drop(1).collect { defaultHidden ->
-                isAmountMasked.value = defaultHidden
-            }
+            userPreferencesRepository.observeUserProfile()
+                .map { it.hideMonthlyExpenseByDefault }
+                .drop(1)
+                .collect { defaultHidden ->
+                    isAmountMasked.value = defaultHidden
+                }
         }
     }
 
     private fun buildHomeState(
-        snap: com.centlore.app.core.data.LedgerSnapshot,
+        snap: LedgerSnapshot,
         cats: List<CategoryRecord>,
         scopeEventId: String?,
         masked: Boolean,
@@ -131,20 +164,19 @@ class HomeViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<HomeUiState> = combine(
-        store.snapshot,
-        store.categories,
+        observeLedgerDomainSnapshot(),
         selectedScopeEventId,
         isAmountMasked,
-    ) { snap, cats, scopeEventId, masked ->
-        buildHomeState(snap, cats, scopeEventId, masked)
+    ) { domainSnap, scopeEventId, masked ->
+        buildHomeState(domainSnap.toUiSnapshot(), domainSnap.categories, scopeEventId, masked)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = buildHomeState(
-            snap = store.snapshot.value,
-            cats = store.categories.value,
+            snap = initialDomain.toUiSnapshot(),
+            cats = initialDomain.categories,
             scopeEventId = null,
-            masked = store.hideMonthlyExpenseByDefault.value,
+            masked = initialDomain.userProfile.hideMonthlyExpenseByDefault,
         ),
     )
 
@@ -165,16 +197,18 @@ class HomeViewModel @Inject constructor(
         startDateIso: String? = null,
         endDateIso: String? = null,
     ) {
-        val id = store.createEvent(
-            name = name,
-            glyph = glyph,
-            tone = tone,
-            iconKind = iconKind,
-            iconValue = iconValue,
-            startDateIso = startDateIso,
-            endDateIso = endDateIso,
-        )
-        selectedScopeEventId.value = id
+        viewModelScope.launch {
+            val id = manageEventUseCase.createEvent(
+                name = name,
+                glyphKey = glyph.name,
+                toneKey = tone.name,
+                iconKind = iconKind,
+                iconValue = iconValue,
+                startDateIso = startDateIso,
+                endDateIso = endDateIso,
+            )
+            selectedScopeEventId.value = id
+        }
     }
 
     fun addQuickTemplate(
@@ -185,41 +219,45 @@ class HomeViewModel @Inject constructor(
         tone: FlowerSemanticTone,
         accountName: String,
     ) {
-        store.addQuickTemplate(
-            title = title,
-            amountCents = amountCents,
-            categoryName = categoryName,
-            glyph = glyph,
-            tone = tone,
-            accountName = accountName,
-        )
+        viewModelScope.launch {
+            manageQuickTemplateUseCase.addQuickTemplate(
+                title = title,
+                amountCents = amountCents,
+                categoryName = categoryName,
+                glyphKey = glyph.name,
+                toneKey = tone.name,
+                accountName = accountName,
+            )
+        }
     }
 
     fun deleteQuickTemplate(templateId: String) {
-        store.deleteQuickTemplate(templateId)
+        viewModelScope.launch { manageQuickTemplateUseCase.deleteQuickTemplate(templateId) }
     }
 
     fun deleteStandaloneEventPhoto(eventId: String, photoId: String) {
-        mediaStore.deleteStandaloneEventPhoto(eventId, photoId)
+        viewModelScope.launch { mediaRepository.deleteStandaloneEventPhoto(eventId, photoId) }
     }
 
     fun deleteTransactionAttachment(attachmentId: String, relativePath: String?) {
-        mediaStore.deleteTransactionAttachment(attachmentId, relativePath)
+        viewModelScope.launch { mediaRepository.deleteTransactionAttachment(attachmentId, relativePath) }
     }
 
     fun recordQuickTemplate(template: QuickTemplateItem) {
         val targetEventId = selectedScopeEventId.value ?: "ev_default"
-        store.addTransactionAsync(
-            kind = TransactionKind.EXPENSE,
-            amountCents = template.amountCents,
-            categoryName = template.categoryName,
-            glyph = template.glyph,
-            tone = template.tone,
-            accountName = template.accountName,
-            eventId = targetEventId,
-            note = template.title,
-            stickerKind = template.stickerKind,
-            stickerValue = template.stickerValue,
-        )
+        viewModelScope.launch {
+            submitTransactionUseCase.submit(
+                kind = DomainTransactionKind.EXPENSE,
+                amountCents = template.amountCents,
+                categoryName = template.categoryName,
+                glyphKey = template.glyph.name,
+                toneKey = template.tone.name,
+                accountName = template.accountName,
+                eventId = targetEventId,
+                note = template.title,
+                stickerKind = template.stickerKind,
+                stickerValue = template.stickerValue,
+            )
+        }
     }
 }
