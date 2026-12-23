@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -58,7 +58,7 @@ import com.centlore.app.core.designsystem.theme.centloreSharedHeroStage
 fun ProfileSetupStandaloneRoute(
     onBack: () -> Unit,
     onSaved: () -> Unit,
-    viewModel: ProfileSetupViewModel = viewModel(),
+    viewModel: ProfileSetupViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val focusManager = LocalFocusManager.current

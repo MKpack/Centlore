@@ -12,6 +12,9 @@ internal interface AccountDao {
     @Query("SELECT * FROM accounts ORDER BY sortOrder ASC, createdAtEpochMs ASC")
     fun observeAll(): Flow<List<AccountEntity>>
 
+    @Query("SELECT * FROM accounts ORDER BY sortOrder ASC, createdAtEpochMs ASC")
+    suspend fun getAllSnapshot(): List<AccountEntity>
+
     @Query("SELECT COUNT(*) FROM accounts")
     suspend fun count(): Int
 
@@ -32,4 +35,7 @@ internal interface AccountDao {
 
     @Query("DELETE FROM accounts WHERE id = :accountId")
     suspend fun deleteById(accountId: String)
+
+    @Query("DELETE FROM accounts")
+    suspend fun deleteAll()
 }

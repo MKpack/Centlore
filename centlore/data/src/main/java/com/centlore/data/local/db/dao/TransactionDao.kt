@@ -12,6 +12,9 @@ internal interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY timestampEpochMs DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions ORDER BY timestampEpochMs DESC")
+    suspend fun getAllSnapshot(): List<TransactionEntity>
+
     @Query("SELECT * FROM transactions WHERE eventId = :eventId ORDER BY timestampEpochMs DESC")
     fun observeByEvent(eventId: String): Flow<List<TransactionEntity>>
 
@@ -32,4 +35,7 @@ internal interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }

@@ -57,9 +57,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
@@ -88,7 +89,7 @@ import kotlin.math.sin
 fun InitialBalanceStandaloneRoute(
     onBack: () -> Unit,
     onSaved: () -> Unit,
-    viewModel: InitialBalanceViewModel = viewModel(),
+    viewModel: InitialBalanceViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val focusManager = LocalFocusManager.current
@@ -107,6 +108,8 @@ fun InitialBalanceStandaloneRoute(
                 onBalanceInputChanged = viewModel::onBalanceInputChanged,
                 onReorderAccounts = viewModel::reorderAccounts,
                 onDeleteAccount = viewModel::deleteAccount,
+                onAddAccountFull = viewModel::addAccountFull,
+                onUpdateAccountFull = viewModel::updateAccountFull,
                 onOpenAddDialog = viewModel::openAddAccountDialog,
                 onDismissAddDialog = viewModel::dismissAddAccountDialog,
                 onDraftNameChanged = viewModel::onDraftAccountNameChanged,
@@ -136,6 +139,8 @@ fun InitialBalanceStepContent(
     onBalanceInputChanged: (String, String) -> Unit,
     onReorderAccounts: (List<String>) -> Unit = {},
     onDeleteAccount: (String) -> Unit = {},
+    onAddAccountFull: (String, String, String, GlyphKind, FlowerSemanticTone, Boolean) -> Unit = { _, _, _, _, _, _ -> },
+    onUpdateAccountFull: (String, String, String, String, GlyphKind, FlowerSemanticTone, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
     onOpenAddDialog: () -> Unit,
     onDismissAddDialog: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onDraftNameChanged: (String) -> Unit,
@@ -316,14 +321,7 @@ fun InitialBalanceStepContent(
             currencySymbol = uiState.currencySymbol,
             onDismiss = onDismissAddDialog,
             onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
-                LedgerRepository.addAccount(
-                    name = name,
-                    initialRawBalance = balance,
-                    subtitle = subtitle,
-                    glyph = glyph,
-                    tone = tone,
-                    isCreditCard = isCreditCard,
-                )
+                onAddAccountFull(name, balance, subtitle, glyph, tone, isCreditCard)
                 onDismissAddDialog()
             },
         )
@@ -340,15 +338,7 @@ fun InitialBalanceStepContent(
             },
             onDismiss = { editingAccount = null },
             onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
-                LedgerRepository.updateAccount(
-                    accountId = target.id,
-                    name = name,
-                    initialRawBalance = balance,
-                    subtitle = subtitle,
-                    glyph = glyph,
-                    tone = tone,
-                    isCreditCard = isCreditCard,
-                )
+                onUpdateAccountFull(target.id, name, balance, subtitle, glyph, tone, isCreditCard)
                 editingAccount = null
             },
         )

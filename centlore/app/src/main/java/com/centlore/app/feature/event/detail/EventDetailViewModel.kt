@@ -1,13 +1,21 @@
 package com.centlore.app.feature.event.detail
 
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
+import com.centlore.app.core.data.CentloreLocalMediaStore
+import com.centlore.app.core.data.StandaloneEventPhoto
+import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.domain.model.TransactionAttachmentRecord
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,12 +64,20 @@ data class EventDetailUiState(
     val transactions: List<Transaction> = emptyList(),
 )
 
-class EventDetailViewModel(
-    initialEventId: String = "ev_default",
-    repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class EventDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val store: CentloreLedgerStore,
+    private val mediaStore: CentloreLocalMediaStore,
 ) : ViewModel() {
 
-    private val boundId = MutableStateFlow(initialEventId.ifBlank { "ev_default" })
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = store.allTransactionAttachments
+    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> = mediaStore.standaloneEventPhotos
+    val customEventIcons: StateFlow<List<CustomEventIconItem>> = store.customEventIcons
+
+    private val boundId = MutableStateFlow(
+        savedStateHandle.get<String>("eventId")?.takeIf { it.isNotBlank() } ?: "ev_default",
+    )
 
     private fun buildState(
         snap: com.centlore.app.core.data.LedgerSnapshot,
@@ -162,19 +178,48 @@ class EventDetailViewModel(
     }
 
     val uiState: StateFlow<EventDetailUiState> = combine(
-        repository.snapshot,
+        store.snapshot,
         boundId,
     ) { snap, id ->
         buildState(snap, id)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = buildState(repository.snapshot.value, boundId.value),
+        initialValue = buildState(store.snapshot.value, boundId.value),
     )
 
     fun bindEvent(eventId: String) {
         if (eventId.isNotBlank()) {
             boundId.value = eventId
         }
+    }
+
+    fun updateEvent(
+        name: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        iconKind: String,
+        iconValue: String,
+        startDateIso: String?,
+        endDateIso: String?,
+    ) {
+        store.updateEvent(
+            eventId = uiState.value.eventId,
+            name = name,
+            glyph = glyph,
+            tone = tone,
+            iconKind = iconKind,
+            iconValue = iconValue,
+            startDateIso = startDateIso,
+            endDateIso = endDateIso,
+        )
+    }
+
+    fun addStandalonePhotos(uris: List<Uri>) {
+        mediaStore.addStandaloneEventPhotos(uiState.value.eventId, uris)
+    }
+
+    fun deleteStandalonePhoto(eventId: String, photoId: String) {
+        mediaStore.deleteStandaloneEventPhoto(eventId, photoId)
     }
 }

@@ -46,8 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.BuiltInBrandStickers
+import com.centlore.domain.model.CategoryNodeType
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
@@ -103,6 +103,7 @@ fun AddCustomCategorySheet(
     kind: TransactionKind,
     parentName: String? = null,
     editingCategory: CategoryRecord? = null,
+    onPersistStickerImage: suspend (Uri) -> String? = { null },
     onDismiss: () -> Unit,
     onConfirm: (
         name: String,
@@ -110,13 +111,22 @@ fun AddCustomCategorySheet(
         tone: FlowerSemanticTone,
         stickerKind: String,
         stickerValue: String,
+        nodeType: CategoryNodeType,
     ) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val isSubItemMode = parentName != null || editingCategory?.isSubCategory == true
+    var selectedNodeType by remember(editingCategory, isSubItemMode) {
+        mutableStateOf(
+            when {
+                !isSubItemMode -> CategoryNodeType.CATEGORY
+                editingCategory != null -> editingCategory.nodeType
+                else -> CategoryNodeType.GENERIC
+            },
+        )
+    }
     var nameInput by remember { mutableStateOf(editingCategory?.name.orEmpty()) }
     var selectedGlyph by remember {
         mutableStateOf(
@@ -166,7 +176,7 @@ fun AddCustomCategorySheet(
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
-                val saved = LedgerRepository.persistStickerImage(context, uri)
+                val saved = onPersistStickerImage(uri)
                 if (saved != null) {
                     localImagePath = saved
                 }
@@ -243,6 +253,49 @@ fun AddCustomCategorySheet(
                 onValueChange = { nameInput = it.take(12) },
                 placeholder = stringResource(R.string.category_sheet_name_placeholder),
             )
+
+            // 二级细项支持明确区分为「品类通称（如粉面、盖饭）」与「门店 / 连锁品牌（如 KFC、瑞幸，可挂载门店商品菜单）」
+            if (isSubItemMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(cs.surfaceContainerLow)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(
+                        CategoryNodeType.GENERIC to R.string.category_node_type_generic,
+                        CategoryNodeType.MERCHANT to R.string.category_node_type_merchant,
+                    ).forEach { (type, lblRes) ->
+                        val active = selectedNodeType == type
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (active) cs.primaryContainer else Color.Transparent)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.RadioButton,
+                                    onClick = { selectedNodeType = type },
+                                )
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(lblRes),
+                                style = TextStyle(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) cs.primary else cs.onSurfaceVariant,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
 
             // 图标风格切换胶囊：单品贴纸 / 单字Emoji / 相册小图 / 极简线稿
             Row(
@@ -532,6 +585,7 @@ fun AddCustomCategorySheet(
                             selectedTone,
                             effectiveStickerKind,
                             effectiveStickerValue,
+                            selectedNodeType,
                         )
                     }
                 },

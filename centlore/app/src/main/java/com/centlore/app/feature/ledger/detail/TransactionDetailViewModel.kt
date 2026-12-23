@@ -1,16 +1,21 @@
 package com.centlore.app.feature.ledger.detail
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
+import com.centlore.app.core.data.CentloreLocalMediaStore
+import com.centlore.app.core.data.LedgerSnapshot
 import com.centlore.app.core.model.Transaction
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionItemRecord
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
 
 data class TransactionDetailUiState(
     val transaction: Transaction? = null,
@@ -21,13 +26,17 @@ data class TransactionDetailUiState(
     val currencyCode: String = "CNY",
 )
 
-class TransactionDetailViewModel(
-    private val txId: String,
-    private val repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class TransactionDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val store: CentloreLedgerStore,
+    private val mediaStore: CentloreLocalMediaStore,
 ) : ViewModel() {
 
+    private val txId: String = savedStateHandle["txId"] ?: ""
+
     private fun composeState(
-        snap: com.centlore.app.core.data.LedgerSnapshot,
+        snap: LedgerSnapshot,
         items: List<TransactionItemRecord>,
         attachments: List<TransactionAttachmentRecord>,
         cats: List<CategoryRecord>,
@@ -48,35 +57,43 @@ class TransactionDetailViewModel(
     }
 
     val uiState: StateFlow<TransactionDetailUiState> = combine(
-        repository.snapshot,
-        repository.observeTransactionItems(txId),
-        repository.observeTransactionAttachments(txId),
-        repository.categories,
-        repository.currencyCode,
+        store.snapshot,
+        store.observeTransactionItems(txId),
+        store.observeTransactionAttachments(txId),
+        store.categories,
+        store.currencyCode,
     ) { snap, items, attachments, cats, currCode ->
         composeState(snap, items, attachments, cats, currCode)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = run {
-            val snap = repository.snapshot.value
+            val snap = store.snapshot.value
             val tx = snap.transactions.firstOrNull { it.id == txId }
-            val initialAttachments = repository.allTransactionAttachments.value.filter { it.transactionId == txId }
+            val initialAttachments = store.allTransactionAttachments.value.filter { it.transactionId == txId }
             composeState(
                 snap = snap,
                 items = tx?.items.orEmpty(),
                 attachments = initialAttachments,
-                cats = repository.categories.value,
-                currCode = repository.currencyCode.value,
+                cats = store.categories.value,
+                currCode = store.currencyCode.value,
             )
         },
     )
 
     fun replaceItems(items: List<TransactionItemRecord>) {
-        repository.replaceTransactionItems(txId, items)
+        store.replaceTransactionItems(txId, items)
+    }
+
+    suspend fun replaceItemsSuspend(items: List<TransactionItemRecord>) {
+        store.replaceTransactionItemsSuspend(txId, items)
+    }
+
+    fun deleteTransactionAttachment(attachmentId: String, relativePath: String?) {
+        mediaStore.deleteTransactionAttachment(attachmentId, relativePath)
     }
 
     fun deleteCurrentTransaction() {
-        repository.deleteTransaction(txId)
+        store.deleteTransaction(txId)
     }
 }

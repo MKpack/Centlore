@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.designsystem.component.CalendarMiniIcon
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
@@ -84,11 +84,11 @@ data class EventDraftResult(
 @Composable
 fun EventEditorDialog(
     editingEvent: LifeEvent? = null,
+    customIcons: List<CustomEventIconItem> = emptyList(),
     onDismiss: () -> Unit,
     onConfirm: (EventDraftResult) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val customIcons by LedgerRepository.customEventIcons.collectAsState()
     val isDefaultEvent = editingEvent?.isDefault == true
 
     var name by remember(editingEvent) { mutableStateOf(editingEvent?.name.orEmpty()) }

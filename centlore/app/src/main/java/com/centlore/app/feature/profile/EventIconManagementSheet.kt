@@ -50,7 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CloseCrossIcon
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
@@ -68,13 +68,15 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EventIconManagementSheet(
+    customIcons: List<CustomEventIconItem>,
+    onPersistStickerImage: suspend (Uri) -> String?,
+    onAddIcon: (label: String, iconKind: String, iconValue: String, tone: FlowerSemanticTone) -> Unit,
+    onDeleteIcon: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val customIcons by LedgerRepository.customEventIcons.collectAsState()
 
     var mode by remember { mutableIntStateOf(0) } // 0 = Emoji/单字, 1 = 相册小图
     var emojiInput by remember { mutableStateOf("") }
@@ -95,7 +97,7 @@ fun EventIconManagementSheet(
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
-                val rel = LedgerRepository.persistStickerImage(context, uri)
+                val rel = onPersistStickerImage(uri)
                 if (!rel.isNullOrBlank()) {
                     photoRelPath = rel
                 }
@@ -184,7 +186,7 @@ fun EventIconManagementSheet(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
                                         role = Role.Button,
-                                        onClick = { LedgerRepository.deleteCustomEventIcon(item.id) },
+                                        onClick = { onDeleteIcon(item.id) },
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -361,20 +363,10 @@ fun EventIconManagementSheet(
                     onClick = {
                         if (mode == 0) {
                             val clean = emojiInput.trim()
-                            LedgerRepository.addCustomEventIcon(
-                                label = clean,
-                                iconKind = "EMOJI_TEXT",
-                                iconValue = clean,
-                                tone = selectedTone,
-                            )
+                            onAddIcon(clean, "EMOJI_TEXT", clean, selectedTone)
                             emojiInput = ""
                         } else if (photoRelPath.isNotBlank()) {
-                            LedgerRepository.addCustomEventIcon(
-                                label = "相册图标",
-                                iconKind = "LOCAL_IMAGE",
-                                iconValue = photoRelPath,
-                                tone = selectedTone,
-                            )
+                            onAddIcon("相册图标", "LOCAL_IMAGE", photoRelPath, selectedTone)
                             photoRelPath = ""
                         }
                     },

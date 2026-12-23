@@ -65,9 +65,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
@@ -113,9 +113,12 @@ fun MemoriesRoute(
     initialMode: MemoriesMode = MemoriesMode.BY_EVENT,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
-    viewModel: MemoriesViewModel = viewModel(),
+    viewModel: MemoriesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val rawAttachments by viewModel.allTransactionAttachments.collectAsState()
+    val standaloneByEvent by viewModel.standaloneEventPhotos.collectAsState()
+    val customEventIcons by viewModel.customEventIcons.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialMode) {
@@ -124,12 +127,15 @@ fun MemoriesRoute(
 
     MemoriesScreen(
         uiState = uiState,
+        allTransactionAttachments = rawAttachments,
+        standaloneEventPhotos = standaloneByEvent,
         onSelectMode = viewModel::setMode,
         onOpenCreateEvent = { showCreateDialog = true },
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
         onEventClick = onEventClick,
         onTransactionClick = onTransactionClick,
+        onDeleteStandalonePhoto = viewModel::deleteStandaloneEventPhoto,
         onAvatarClick = onAvatarClick,
         showBottomBar = showBottomBar,
         showTopAvatar = showTopAvatar,
@@ -138,6 +144,7 @@ fun MemoriesRoute(
     if (showCreateDialog) {
         EventEditorDialog(
             editingEvent = null,
+            customIcons = customEventIcons,
             onDismiss = { showCreateDialog = false },
             onConfirm = { draft ->
                 viewModel.createEvent(
@@ -158,12 +165,15 @@ fun MemoriesRoute(
 @Composable
 fun MemoriesScreen(
     uiState: MemoriesUiState,
+    allTransactionAttachments: List<TransactionAttachmentRecord> = emptyList(),
+    standaloneEventPhotos: Map<String, List<StandaloneEventPhoto>> = emptyMap(),
     onSelectMode: (MemoriesMode) -> Unit,
     onOpenCreateEvent: () -> Unit,
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onEventClick: (String) -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    onDeleteStandalonePhoto: (String, String) -> Unit = { _, _ -> },
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
@@ -171,10 +181,9 @@ fun MemoriesScreen(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
 
-    // 直连全局热附件流，返回相册页首帧即有完整照片清单，彻底消除闪烁
-    val rawAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
-    val existingAttachmentsByTx = remember(rawAttachments) {
-        rawAttachments
+    // 直连 ViewModel 热附件流，返回相册页首帧即有完整照片清单，彻底消除闪烁
+    val existingAttachmentsByTx = remember(allTransactionAttachments) {
+        allTransactionAttachments
             .mapNotNull { att ->
                 val f = File(context.filesDir, att.relativePath)
                 if (f.exists()) att to f else null
@@ -282,6 +291,7 @@ fun MemoriesScreen(
                     if (mode == MemoriesMode.BY_EVENT) {
                         CleanRealEventsView(
                             events = uiState.events,
+                            standaloneByEvent = standaloneEventPhotos,
                             attachmentsByTx = existingAttachmentsByTx,
                             onEventClick = onEventClick,
                             onOpenCreateEvent = onOpenCreateEvent,
@@ -291,9 +301,11 @@ fun MemoriesScreen(
                             defaultEventName = uiState.defaultEventName,
                             events = uiState.events,
                             transactions = uiState.transactions,
+                            standaloneByEvent = standaloneEventPhotos,
                             attachmentsByTx = existingAttachmentsByTx,
                             onTransactionClick = onTransactionClick,
                             onEventClick = onEventClick,
+                            onDeleteStandalonePhoto = onDeleteStandalonePhoto,
                         )
                     }
                 }
@@ -418,12 +430,12 @@ private fun resolveAppleNfcFinish(event: LifeEvent, paletteIndex: Int): AppleNfc
 @Composable
 private fun CleanRealEventsView(
     events: List<LifeEvent>,
+    standaloneByEvent: Map<String, List<StandaloneEventPhoto>>,
     attachmentsByTx: Map<String, List<Pair<TransactionAttachmentRecord, File>>>,
     onEventClick: (String) -> Unit,
     onOpenCreateEvent: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val standaloneByEvent by LedgerRepository.standaloneEventPhotos.collectAsState()
 
     val orderedEvents = remember(events) {
         val def = events.firstOrNull { it.isDefault }
@@ -886,9 +898,11 @@ private fun TimelineAlbumProgressView(
     defaultEventName: String,
     events: List<LifeEvent>,
     transactions: List<Transaction>,
+    standaloneByEvent: Map<String, List<StandaloneEventPhoto>>,
     attachmentsByTx: Map<String, List<Pair<TransactionAttachmentRecord, File>>>,
     onTransactionClick: (String) -> Unit,
     onEventClick: (String) -> Unit,
+    onDeleteStandalonePhoto: (String, String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -907,7 +921,6 @@ private fun TimelineAlbumProgressView(
         DayOfWeek.SUNDAY to stringResource(R.string.weekday_sun),
     )
 
-    val standaloneByEvent by LedgerRepository.standaloneEventPhotos.collectAsState()
     val txById = remember(transactions) { transactions.associateBy { it.id } }
 
     val realMilestones = remember(standaloneByEvent, transactions, attachmentsByTx, eventNameById) {
@@ -1221,7 +1234,7 @@ private fun TimelineAlbumProgressView(
             initialIndex = startIdx,
             onDismiss = { viewerStartIndex = null },
             onDeleteStandalonePhoto = { evId, photoId ->
-                LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+                onDeleteStandalonePhoto(evId, photoId)
             },
             onNavigateToTransaction = onTransactionClick,
             sampleArtContent = { artKey, caption, mod ->

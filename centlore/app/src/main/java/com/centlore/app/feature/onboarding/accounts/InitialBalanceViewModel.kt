@@ -4,13 +4,17 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.model.Account
+import com.centlore.app.core.model.FlowerSemanticTone
+import com.centlore.app.core.model.GlyphKind
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
 
 data class CurrencyDisplayOption(
     val code: String,
@@ -40,8 +44,9 @@ data class InitialBalanceUiState(
     val draftInitialBalance: String = "",
 )
 
-class InitialBalanceViewModel(
-    private val repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class InitialBalanceViewModel @Inject constructor(
+    private val store: CentloreLedgerStore,
 ) : ViewModel() {
 
     private val activeId = MutableStateFlow<String?>(null)
@@ -51,8 +56,8 @@ class InitialBalanceViewModel(
     private val draftBalance = MutableStateFlow("")
 
     val uiState: StateFlow<InitialBalanceUiState> = combine(
-        repository.snapshot,
-        repository.currencyCode,
+        store.snapshot,
+        store.currencyCode,
         combine(activeId, editingId, addDialogVisible) { a, e, d -> Triple(a, e, d) },
         combine(draftName, draftBalance) { n, b -> n to b },
     ) { snap, currCode, (active, editing, dialogOpen), (dName, dBal) ->
@@ -76,18 +81,56 @@ class InitialBalanceViewModel(
         initialValue = InitialBalanceUiState(),
     )
 
+    fun addAccountFull(
+        name: String,
+        initialRawBalance: String,
+        subtitle: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        isCreditCard: Boolean,
+    ) {
+        store.addAccount(
+            name = name,
+            initialRawBalance = initialRawBalance,
+            subtitle = subtitle,
+            glyph = glyph,
+            tone = tone,
+            isCreditCard = isCreditCard,
+        )
+    }
+
+    fun updateAccountFull(
+        accountId: String,
+        name: String,
+        initialRawBalance: String,
+        subtitle: String,
+        glyph: GlyphKind,
+        tone: FlowerSemanticTone,
+        isCreditCard: Boolean,
+    ) {
+        store.updateAccount(
+            accountId = accountId,
+            name = name,
+            initialRawBalance = initialRawBalance,
+            subtitle = subtitle,
+            glyph = glyph,
+            tone = tone,
+            isCreditCard = isCreditCard,
+        )
+    }
+
     fun reorderAccounts(orderedIds: List<String>) {
-        repository.reorderAccounts(orderedIds)
+        store.reorderAccounts(orderedIds)
     }
 
     fun deleteAccount(accountId: String) {
         if (activeId.value == accountId) activeId.value = null
         if (editingId.value == accountId) editingId.value = null
-        repository.deleteAccount(accountId)
+        store.deleteAccount(accountId)
     }
 
     fun selectCurrency(code: String) {
-        repository.setCurrencyCode(code)
+        store.setCurrencyCode(code)
     }
 
     fun onRowFocusChanged(accountId: String, focused: Boolean) {
@@ -100,7 +143,7 @@ class InitialBalanceViewModel(
     }
 
     fun onBalanceInputChanged(accountId: String, raw: String) {
-        repository.updateAccountBalance(accountId, raw)
+        store.updateAccountBalance(accountId, raw)
     }
 
     fun openAddAccountDialog() {
@@ -128,6 +171,6 @@ class InitialBalanceViewModel(
         addDialogVisible.value = false
         draftName.value = ""
         draftBalance.value = ""
-        repository.addAccount(name = name, initialRawBalance = bal)
+        store.addAccount(name = name, initialRawBalance = bal)
     }
 }

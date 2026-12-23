@@ -38,45 +38,85 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.centlore.app.R
 import androidx.fragment.app.FragmentActivity
-import com.centlore.app.CentloreApplication
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.theme.centlorePressScale
+import com.centlore.data.biometric.CentloreBiometricAuthenticator
 import com.centlore.domain.model.BiometricAvailability
 import com.centlore.domain.model.PinVerificationResult
 import com.centlore.domain.model.ProtectedDestination
 import com.centlore.domain.model.SecurityLockSettings
+import com.centlore.domain.repository.SecurityLockRepository
+import com.centlore.domain.usecase.VerifyPageAccessUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-// 通用页面级安全锁守卫：当某页面开启了自定义数字密码 / 生物识别保护且当前会话未解锁时拦截展示解锁面板
+@HiltViewModel
+class SecurityGateViewModel @Inject constructor(
+    private val securityLockRepository: SecurityLockRepository,
+    private val verifyPageAccessUseCase: VerifyPageAccessUseCase,
+    private val biometricAuthenticator: CentloreBiometricAuthenticator,
+) : ViewModel() {
+
+    val lockSettings: Flow<SecurityLockSettings> = securityLockRepository.observeLockSettings()
+    val unlockedDestinations: Flow<Set<ProtectedDestination>> =
+        securityLockRepository.observeSessionUnlockedDestinations()
+
+    suspend fun needsUnlock(destination: ProtectedDestination): Boolean =
+        verifyPageAccessUseCase.needsUnlock(destination)
+
+    suspend fun verifyWithPin(rawPin: String, destination: ProtectedDestination): PinVerificationResult =
+        verifyPageAccessUseCase.verifyWithPin(rawPin, destination)
+
+    suspend fun unlockWithBiometric(destination: ProtectedDestination) {
+        verifyPageAccessUseCase.unlockWithBiometric(destination)
+    }
+
+    fun checkBiometricAvailability(): BiometricAvailability = biometricAuthenticator.checkAvailability()
+
+    fun authenticateBiometric(
+        activity: FragmentActivity,
+        title: String,
+        subtitle: String,
+        onSuccess: () -> Unit,
+        onFallbackToPin: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        biometricAuthenticator.authenticate(
+            activity = activity,
+            title = title,
+            subtitle = subtitle,
+            onSuccess = onSuccess,
+            onFallbackToPin = onFallbackToPin,
+            onError = onError,
+        )
+    }
+}
+
+// 通用页面级安全锁守卫（Hilt 注入，支持自定义数字密码 + 生物识别验证）
 @Composable
 fun ProtectedPageGate(
     destination: ProtectedDestination,
-    onCancel: () -> Unit,
+    onCancel: (() -> Unit)? = null,
+    viewModel: SecurityGateViewModel = hiltViewModel(),
     content: @Composable () -> Unit,
 ) {
-    val container = remember { CentloreApplication.dataContainer() }
-    if (container == null) {
-        content()
-        return
-    }
-
-    val settings by container.securityLockRepository
-        .observeLockSettings()
-        .collectAsState(initial = SecurityLockSettings())
-    val unlockedSet by container.securityLockRepository
-        .observeSessionUnlockedDestinations()
-        .collectAsState(initial = emptySet())
+    val settings by viewModel.lockSettings.collectAsState(initial = SecurityLockSettings())
+    val unlockedSet by viewModel.unlockedDestinations.collectAsState(initial = emptySet())
 
     var needsUnlock by remember(destination, settings, unlockedSet) {
         mutableStateOf(settings.requiresUnlockFor(destination) && destination !in unlockedSet)
     }
 
     LaunchedEffect(destination, settings, unlockedSet) {
-        needsUnlock = container.verifyPageAccessUseCase.needsUnlock(destination)
+        needsUnlock = viewModel.needsUnlock(destination)
     }
 
     if (!needsUnlock) {
@@ -88,12 +128,12 @@ fun ProtectedPageGate(
     val activity = context as? FragmentActivity
     val scope = rememberCoroutineScope()
 
-    var pinInput by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var pinInput by remember(destination) { mutableStateOf("") }
+    var errorMessage by remember(destination) { mutableStateOf<String?>(null) }
 
     val biometricAvailable = remember(settings.isBiometricEnabled) {
         settings.isBiometricEnabled &&
-            container.biometricAuthenticator.checkAvailability() == BiometricAvailability.AVAILABLE
+            viewModel.checkBiometricAvailability() == BiometricAvailability.AVAILABLE
     }
 
     val bioTitle = stringResource(R.string.security_unlock_title_format, destination.displayName)
@@ -103,13 +143,13 @@ fun ProtectedPageGate(
 
     fun triggerBiometric() {
         val host = activity ?: return
-        container.biometricAuthenticator.authenticate(
+        viewModel.authenticateBiometric(
             activity = host,
             title = bioTitle,
             subtitle = bioSubtitle,
             onSuccess = {
                 scope.launch {
-                    container.verifyPageAccessUseCase.unlockWithBiometric(destination)
+                    viewModel.unlockWithBiometric(destination)
                     needsUnlock = false
                 }
             },
@@ -118,7 +158,7 @@ fun ProtectedPageGate(
         )
     }
 
-    LaunchedEffect(biometricAvailable) {
+    LaunchedEffect(biometricAvailable, destination) {
         if (biometricAvailable) {
             triggerBiometric()
         }
@@ -138,8 +178,12 @@ fun ProtectedPageGate(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
             ) {
-                CircleIconButton(onClick = onCancel, contentDescription = stringResource(R.string.common_back)) {
-                    ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
+                if (onCancel != null) {
+                    CircleIconButton(onClick = onCancel, contentDescription = stringResource(R.string.common_back)) {
+                        ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
+                    }
+                } else {
+                    Spacer(Modifier.size(40.dp))
                 }
             }
 
@@ -228,7 +272,7 @@ fun ProtectedPageGate(
                                                             pinInput = next
                                                             if (next.length == settings.pinLength) {
                                                                 scope.launch {
-                                                                    when (val res = container.verifyPageAccessUseCase.verifyWithPin(next, destination)) {
+                                                                    when (val res = viewModel.verifyWithPin(next, destination)) {
                                                                         PinVerificationResult.Success -> {
                                                                             needsUnlock = false
                                                                         }

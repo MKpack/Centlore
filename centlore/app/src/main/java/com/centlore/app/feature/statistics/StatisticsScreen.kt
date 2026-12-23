@@ -53,7 +53,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
@@ -80,11 +81,13 @@ fun StatisticsRoute(
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
-    viewModel: StatisticsViewModel = viewModel(),
+    viewModel: StatisticsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val allAttachments by viewModel.allTransactionAttachments.collectAsState()
     StatisticsScreen(
         uiState = uiState,
+        allTransactionAttachments = allAttachments,
         onSelectPeriod = viewModel::onSelectPeriod,
         onSelectKind = viewModel::onSelectKind,
         onSelectDimension = viewModel::onSelectDimension,
@@ -103,6 +106,7 @@ fun StatisticsRoute(
 @Composable
 fun StatisticsScreen(
     uiState: StatisticsUiState,
+    allTransactionAttachments: List<TransactionAttachmentRecord> = emptyList(),
     onSelectPeriod: (StatsPeriodTab) -> Unit,
     onSelectKind: (StatsKindTab) -> Unit = {},
     onSelectDimension: (Int) -> Unit,
@@ -662,6 +666,7 @@ fun StatisticsScreen(
         CategoryDrilldownSheet(
             slice = target,
             periodCaption = periodCaption,
+            allTransactionAttachments = allTransactionAttachments,
             onTransactionClick = { txId ->
                 drilldownSlice = null
                 onTransactionClick(txId)

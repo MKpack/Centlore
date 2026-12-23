@@ -7,8 +7,11 @@ import com.centlore.data.local.db.entity.toEntity
 import com.centlore.data.local.db.seed.InitialLedgerSeedData
 import com.centlore.domain.model.AccountRecord
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.CustomEventIconRecord
 import com.centlore.domain.model.DomainTransactionKind
 import com.centlore.domain.model.LifeEventRecord
+import com.centlore.domain.model.MerchantProductRecord
+import com.centlore.domain.model.QuickTemplateRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionDetailAggregate
 import com.centlore.domain.model.TransactionItemRecord
@@ -28,6 +31,9 @@ internal class RoomLedgerDataRepository(
     private val txDao = database.transactionDao()
     private val itemDao = database.transactionItemDao()
     private val attachmentDao = database.transactionAttachmentDao()
+    private val productDao = database.merchantProductDao()
+    private val templateDao = database.quickTemplateDao()
+    private val eventIconDao = database.customEventIconDao()
 
     override fun observeAccounts(): Flow<List<AccountRecord>> =
         accountDao.observeAll().map { list -> list.map { it.toDomain() } }
@@ -104,7 +110,62 @@ internal class RoomLedgerDataRepository(
     override fun observeTransactionAttachments(transactionId: String): Flow<List<TransactionAttachmentRecord>> =
         attachmentDao.observeByTransaction(transactionId).map { list -> list.map { it.toDomain() } }
 
-    // 原子事务：同时写入主账单（表4）、点单明细（表5）、关联图片（表6）并更新账户余额（表1）
+    // 表 7：门店商品 / 个人常点菜单库
+    override fun observeAllMerchantProducts(includeArchived: Boolean): Flow<List<MerchantProductRecord>> {
+        val source = if (includeArchived) productDao.observeAll() else productDao.observeAllActive()
+        return source.map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun observeMerchantProducts(merchantCategoryId: String): Flow<List<MerchantProductRecord>> =
+        productDao.observeByMerchant(merchantCategoryId).map { list -> list.map { it.toDomain() } }
+
+    override suspend fun upsertMerchantProduct(product: MerchantProductRecord) {
+        productDao.upsert(product.toEntity())
+    }
+
+    override suspend fun incrementMerchantProductUsage(productIds: List<String>, usedAtEpochMs: Long) {
+        val distinct = productIds.filter { it.isNotBlank() }.distinct()
+        if (distinct.isEmpty()) return
+        database.withTransaction {
+            distinct.forEach { pid ->
+                productDao.incrementUsage(pid, usedAtEpochMs)
+            }
+        }
+    }
+
+    override suspend fun setMerchantProductArchived(productId: String, archived: Boolean) {
+        productDao.setArchived(productId, archived)
+    }
+
+    override suspend fun deleteMerchantProduct(productId: String) {
+        productDao.deleteById(productId)
+    }
+
+    // 表 8：快捷记账模板
+    override fun observeQuickTemplates(): Flow<List<QuickTemplateRecord>> =
+        templateDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun upsertQuickTemplate(template: QuickTemplateRecord) {
+        templateDao.upsert(template.toEntity())
+    }
+
+    override suspend fun deleteQuickTemplate(templateId: String) {
+        templateDao.deleteById(templateId)
+    }
+
+    // 表 9：自定义事件图标
+    override fun observeCustomEventIcons(): Flow<List<CustomEventIconRecord>> =
+        eventIconDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun upsertCustomEventIcon(icon: CustomEventIconRecord) {
+        eventIconDao.upsert(icon.toEntity())
+    }
+
+    override suspend fun deleteCustomEventIcon(iconId: String) {
+        eventIconDao.deleteById(iconId)
+    }
+
+    // 原子事务：同时写入主账单（表4）、点单/购物明细（表5）、关联图片（表6），递增门店商品点单频次并更新账户余额（表1）
     override suspend fun recordTransactionWithBalanceUpdate(
         tx: TransactionRecord,
         items: List<TransactionItemRecord>,
@@ -114,6 +175,11 @@ internal class RoomLedgerDataRepository(
             txDao.insert(tx.toEntity())
             if (items.isNotEmpty()) {
                 itemDao.insertAll(items.map { it.toEntity() })
+                val usedProductIds = items.mapNotNull { it.productId?.takeIf { id -> id.isNotBlank() } }.distinct()
+                val usedAt = tx.timestampEpochMs.takeIf { it > 0L } ?: System.currentTimeMillis()
+                usedProductIds.forEach { pid ->
+                    productDao.incrementUsage(pid, usedAt)
+                }
             }
             if (attachments.isNotEmpty()) {
                 attachmentDao.insertAll(attachments.map { it.toEntity() })
@@ -186,10 +252,13 @@ internal class RoomLedgerDataRepository(
 
     override suspend fun seedInitialDataIfEmpty() {
         database.withTransaction {
-            // 仅在尚未登录的首次初始化阶段执行一次预置分类写入；
-            // 不预先插入默认日常事件（由用户在首登引导完成时自行创建），不执行老用户演示数据删除或任何覆盖操作
+            // 仅在尚未登录的首次初始化阶段执行一次预置分类与预置门店招牌商品写入；
+            // 不预先插入默认日常事件（由用户在首登引导完成时创建），已登录后绝不覆盖或重新补插
             if (categoryDao.getAllIds().isEmpty()) {
                 categoryDao.upsertAll(InitialLedgerSeedData.categories())
+                if (productDao.count() == 0) {
+                    productDao.upsertAll(InitialLedgerSeedData.merchantProducts())
+                }
             }
         }
     }

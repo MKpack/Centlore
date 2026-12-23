@@ -936,15 +936,43 @@ fun ShoppingItemizePage(
                 }
             }
 
+            val hasPendingValidItem = parsedPriceCents > 0L && effectiveCat != null
+            val effectiveTotalCount = draftItems.size + if (hasPendingValidItem) 1 else 0
             ExpressivePrimaryPillButton(
-                text = if (draftItems.isEmpty()) {
+                text = if (effectiveTotalCount == 0) {
                     stringResource(R.string.shopping_itemize_done_no_items)
                 } else {
-                    stringResource(R.string.shopping_itemize_save_btn_format, draftItems.size)
+                    stringResource(R.string.shopping_itemize_save_btn_format, effectiveTotalCount)
                 },
                 heightDp = 54,
                 modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
-                onClick = { onSaveAndClose(draftItems.toList()) },
+                onClick = {
+                    val finalList = draftItems.toMutableList()
+                    if (hasPendingValidItem) {
+                        val cat = effectiveCat!!
+                        val resolvedName = itemNameInput.trim().ifEmpty { cat.name }
+                        val qty = itemQuantity.coerceIn(1, 99)
+                        finalList.add(
+                            TransactionItemRecord(
+                                id = "item_${UUID.randomUUID()}",
+                                transactionId = "",
+                                name = resolvedName,
+                                quantity = qty,
+                                unitPriceCents = parsedPriceCents,
+                                subtotalCents = parsedPriceCents * qty,
+                                sortOrder = finalList.size,
+                                categoryId = cat.id,
+                                categoryName = cat.name,
+                                statsGroup = cat.statsGroup,
+                                glyphKey = cat.glyphKey,
+                                toneKey = cat.toneKey,
+                                stickerKind = cat.stickerKind,
+                                stickerValue = cat.stickerValue,
+                            ),
+                        )
+                    }
+                    onSaveAndClose(finalList)
+                },
             )
         }
     }

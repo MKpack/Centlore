@@ -7,10 +7,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -68,8 +70,9 @@ internal fun resolveTransactionLocalDate(tx: Transaction): LocalDate {
     return LocalDate.of(today.year, m, d)
 }
 
-class LedgerViewModel(
-    private val repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class LedgerViewModel @Inject constructor(
+    private val store: CentloreLedgerStore,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(LedgerFilter.ALL)
@@ -217,7 +220,7 @@ class LedgerViewModel(
     }
 
     val uiState: StateFlow<LedgerUiState> = combine(
-        repository.snapshot,
+        store.snapshot,
         filter,
         activeYearMonth,
         selectedDay,
@@ -228,7 +231,7 @@ class LedgerViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = buildLedgerState(
-            snap = repository.snapshot.value,
+            snap = store.snapshot.value,
             currentFilter = LedgerFilter.ALL,
             rawYm = YearMonth.now(),
             pickedDay = null,
@@ -254,6 +257,6 @@ class LedgerViewModel(
     }
 
     fun deleteTransaction(txId: String) {
-        repository.deleteTransaction(txId)
+        store.deleteTransaction(txId)
     }
 }

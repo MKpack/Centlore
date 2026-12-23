@@ -49,9 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -87,17 +85,10 @@ enum class ShoppingListSortMode {
 // - 下方为可长列表滚动的完整商品清单，支持按添加顺序 / 按金额大小排序，以及逐项新增、编辑、删除与数量调整
 @Composable
 fun ShoppingListRoute(
-    txId: String,
+    @Suppress("UNUSED_PARAMETER") txId: String,
     onBack: () -> Unit,
+    vm: TransactionDetailViewModel = hiltViewModel(),
 ) {
-    val factory = remember(txId) {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                TransactionDetailViewModel(txId = txId) as T
-        }
-    }
-    val vm: TransactionDetailViewModel = viewModel(key = "tx_shopping_list_$txId", factory = factory)
     val uiState by vm.uiState.collectAsState()
 
     ShoppingListScreen(

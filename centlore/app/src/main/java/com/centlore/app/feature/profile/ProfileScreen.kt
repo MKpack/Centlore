@@ -45,7 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.LedgerSnapshot
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
@@ -80,9 +80,11 @@ fun ProfileRoute(
     onEditProfile: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onEditAccounts: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenSecurityLock: () -> Unit = {},
+    onOpenBackupRestore: () -> Unit = {},
     onOpenThemeSettings: () -> Unit,
     onOpenCategoryManagement: () -> Unit = {},
-    viewModel: ProfileViewModel = viewModel(),
+    viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
     val currCode by viewModel.currencyCode.collectAsState()
@@ -102,6 +104,8 @@ fun ProfileRoute(
         onAccountClick = { acc -> editingAccount = acc },
         onReorderAccounts = viewModel::reorderAccounts,
         onOpenSettings = onOpenSettings,
+        onOpenSecurityLock = onOpenSecurityLock,
+        onOpenBackupRestore = onOpenBackupRestore,
         onOpenThemeSettings = onOpenThemeSettings,
         onOpenCategoryManagement = onOpenCategoryManagement,
         onAddNewAccountClick = { showAddDialog = true },
@@ -112,7 +116,7 @@ fun ProfileRoute(
             currencySymbol = currencyOpt.symbol,
             onDismiss = { showAddDialog = false },
             onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
-                com.centlore.app.core.data.LedgerRepository.addAccount(
+                viewModel.addAccount(
                     name = name,
                     initialRawBalance = balance,
                     subtitle = subtitle,
@@ -135,7 +139,7 @@ fun ProfileRoute(
             },
             onDismiss = { editingAccount = null },
             onConfirm = { name, balance, subtitle, glyph, tone, isCreditCard ->
-                com.centlore.app.core.data.LedgerRepository.updateAccount(
+                viewModel.updateAccount(
                     accountId = target.id,
                     name = name,
                     initialRawBalance = balance,
@@ -161,6 +165,8 @@ fun ProfileScreen(
     onAccountClick: (Account) -> Unit = {},
     onReorderAccounts: (List<String>) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenSecurityLock: () -> Unit = {},
+    onOpenBackupRestore: () -> Unit = {},
     onOpenThemeSettings: () -> Unit,
     onOpenCategoryManagement: () -> Unit = {},
     onAddNewAccountClick: () -> Unit,
@@ -577,13 +583,13 @@ fun ProfileScreen(
                     ProfileSettingTile(
                         label = stringResource(R.string.profile_action_security),
                         icon = { LockShieldIcon(tint = cs.primary, size = 20.dp) },
-                        onClick = onOpenSettings,
+                        onClick = onOpenSecurityLock,
                         modifier = Modifier.weight(1f),
                     )
                     ProfileSettingTile(
                         label = stringResource(R.string.profile_action_backup),
                         icon = { DownloadExportIcon(tint = cs.primary, size = 20.dp) },
-                        onClick = { /* 后续接入加密备份导出 */ },
+                        onClick = onOpenBackupRestore,
                         modifier = Modifier.weight(1f),
                     )
                 }

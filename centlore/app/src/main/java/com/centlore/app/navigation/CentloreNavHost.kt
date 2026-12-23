@@ -45,13 +45,13 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
@@ -60,7 +60,8 @@ import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
 import com.centlore.app.core.designsystem.theme.CentloreMotion
 import com.centlore.app.core.designsystem.theme.LocalNavAnimatedVisibilityScope
 import com.centlore.app.core.designsystem.theme.LocalSharedTransitionScope
-import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.feature.backup.BackupRestoreRoute
+import com.centlore.app.feature.backup.RestoreBackupDialog
 import com.centlore.app.feature.category.CategoryManagementRoute
 import com.centlore.app.feature.event.detail.EventDetailRoute
 import com.centlore.app.feature.home.HomeRoute
@@ -77,6 +78,7 @@ import com.centlore.app.feature.profile.ProfileRoute
 import com.centlore.app.feature.profile.ProfileSettingsRoute
 import com.centlore.app.feature.record.AddTransactionRoute
 import com.centlore.app.feature.security.ProtectedPageGate
+import com.centlore.app.feature.security.SecurityLockSettingsRoute
 import com.centlore.app.feature.statistics.StatisticsRoute
 import com.centlore.app.feature.theme.ThemeSettingsRoute
 import com.centlore.app.feature.welcome.WelcomeScreen
@@ -254,10 +256,18 @@ fun CentloreNavHost(
                             exitTransition = { CentloreMotion.pushExit() },
                             popEnterTransition = { CentloreMotion.pushPopEnter() },
                         ) {
+                            var showWelcomeRestoreDialog by remember { mutableStateOf(false) }
                             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                                 WelcomeScreen(
                                     onStartRecord = { navController.navigate(CentloreDestinations.ONBOARDING_FLOW) },
-                                    onRestoreBackup = {
+                                    onRestoreBackup = { showWelcomeRestoreDialog = true },
+                                )
+                            }
+                            if (showWelcomeRestoreDialog) {
+                                RestoreBackupDialog(
+                                    onDismiss = { showWelcomeRestoreDialog = false },
+                                    onRestored = {
+                                        showWelcomeRestoreDialog = false
                                         navController.navigate(CentloreDestinations.HOME) {
                                             popUpTo(CentloreDestinations.WELCOME) { inclusive = true }
                                         }
@@ -292,25 +302,30 @@ fun CentloreNavHost(
                             }
                         }
 
-                        // 四大主 Tab 统一承载于原生 HorizontalPager：跟手流畅、自然惯性切换
+                        // 四大主 Tab 统一承载于原生 HorizontalPager：跟手流畅、自然惯性切换；并受 APP_LAUNCH 安全锁保护
                         composable(CentloreDestinations.HOME) {
-                            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                                MainTabsPagerShell(
-                                    initialPage = initialTabPage,
-                                    initialHomeEventScope = initialHomeEventScope,
-                                    initialMemoriesMode = initialMemoriesMode,
-                                    showQuickMenu = showQuickMenu,
-                                    isRecordSheetOpen = activeRecordSheet != null,
-                                    onShowQuickMenuChange = { showQuickMenu = it },
-                                    onAddTransactionClick = { evId -> openRecordSheet(evId) },
-                                    onEventClick = { id, tab ->
-                                        navController.navigate(CentloreDestinations.eventDetail(id, tab))
-                                    },
-                                    onTransactionClick = { txId ->
-                                        navController.navigate(CentloreDestinations.transactionDetail(txId))
-                                    },
-                                    onAvatarClick = ::openProfileAccounts,
-                                )
+                            ProtectedPageGate(
+                                destination = ProtectedDestination.APP_LAUNCH,
+                                onCancel = null,
+                            ) {
+                                CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                                    MainTabsPagerShell(
+                                        initialPage = initialTabPage,
+                                        initialHomeEventScope = initialHomeEventScope,
+                                        initialMemoriesMode = initialMemoriesMode,
+                                        showQuickMenu = showQuickMenu,
+                                        isRecordSheetOpen = activeRecordSheet != null,
+                                        onShowQuickMenuChange = { showQuickMenu = it },
+                                        onAddTransactionClick = { evId -> openRecordSheet(evId) },
+                                        onEventClick = { id, tab ->
+                                            navController.navigate(CentloreDestinations.eventDetail(id, tab))
+                                        },
+                                        onTransactionClick = { txId ->
+                                            navController.navigate(CentloreDestinations.transactionDetail(txId))
+                                        },
+                                        onAvatarClick = ::openProfileAccounts,
+                                    )
+                                }
                             }
                         }
 
@@ -324,16 +339,21 @@ fun CentloreNavHost(
                                 },
                             ),
                         ) { entry ->
-                            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                                val eventId = entry.arguments?.getString("eventId") ?: "ev_grad_trip"
-                                val initialTab = entry.arguments?.getInt("tab") ?: 1
-                                EventDetailRoute(
-                                    eventId = eventId,
-                                    initialSubTab = initialTab,
-                                    onBack = { navController.popBackStack() },
-                                    onRecordIntoEvent = { id -> openRecordSheet(id) },
-                                    onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
-                                )
+                            ProtectedPageGate(
+                                destination = ProtectedDestination.EVENT_DETAIL,
+                                onCancel = { navController.popBackStack() },
+                            ) {
+                                CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                                    val eventId = entry.arguments?.getString("eventId") ?: "ev_grad_trip"
+                                    val initialTab = entry.arguments?.getInt("tab") ?: 1
+                                    EventDetailRoute(
+                                        eventId = eventId,
+                                        initialSubTab = initialTab,
+                                        onBack = { navController.popBackStack() },
+                                        onRecordIntoEvent = { id -> openRecordSheet(id) },
+                                        onTransactionClick = { txId -> navController.navigate(CentloreDestinations.transactionDetail(txId)) },
+                                    )
+                                }
                             }
                         }
 
@@ -371,10 +391,24 @@ fun CentloreNavHost(
                                     onEditProfile = { navController.navigate(CentloreDestinations.EDIT_PROFILE_STANDALONE) },
                                     onEditAccounts = { navController.navigate(CentloreDestinations.EDIT_ACCOUNTS_STANDALONE) },
                                     onOpenSettings = { navController.navigate(CentloreDestinations.PROFILE_SETTINGS) },
+                                    onOpenSecurityLock = { navController.navigate(CentloreDestinations.SECURITY_LOCK_SETTINGS) },
+                                    onOpenBackupRestore = { navController.navigate(CentloreDestinations.BACKUP_RESTORE) },
                                     onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
                                     onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
                                 )
                             }
+                        }
+
+                        composable(route = CentloreDestinations.SECURITY_LOCK_SETTINGS) {
+                            SecurityLockSettingsRoute(
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+
+                        composable(route = CentloreDestinations.BACKUP_RESTORE) {
+                            BackupRestoreRoute(
+                                onBack = { navController.popBackStack() },
+                            )
                         }
 
                         composable(route = CentloreDestinations.PROFILE_SETTINGS) {
@@ -532,13 +566,14 @@ private fun MainTabsPagerShell(
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
+    tabsViewModel: MainTabsViewModel = hiltViewModel(),
 ) {
     val pagerState = rememberPagerState(
         initialPage = initialPage.coerceIn(0, MainTab.entries.lastIndex),
         pageCount = { MainTab.entries.size },
     )
     val coroutineScope = rememberCoroutineScope()
-    val globalSnapshot by LedgerRepository.snapshot.collectAsState()
+    val globalSnapshot by tabsViewModel.snapshot.collectAsState()
     var activeHomeScopeEventId by remember { mutableStateOf(initialHomeEventScope) }
 
     val activeTab = MainTab.entries[pagerState.currentPage]
@@ -578,25 +613,35 @@ private fun MainTabsPagerShell(
                         showTopAvatar = false,
                     )
 
-                    MainTab.LEDGER.ordinal -> LedgerRoute(
-                        onSelectTab = ::selectTab,
-                        onAddTransactionClick = { onAddTransactionClick(null) },
-                        onAddTransactionForEvent = { evId -> onAddTransactionClick(evId) },
-                        onEventClick = { id -> onEventClick(id, 1) },
-                        onTransactionClick = onTransactionClick,
-                        onAvatarClick = onAvatarClick,
-                        showBottomBar = false,
-                        showTopAvatar = false,
-                    )
+                    MainTab.LEDGER.ordinal -> ProtectedPageGate(
+                        destination = ProtectedDestination.LEDGER,
+                        onCancel = { selectTab(MainTab.HOME) },
+                    ) {
+                        LedgerRoute(
+                            onSelectTab = ::selectTab,
+                            onAddTransactionClick = { onAddTransactionClick(null) },
+                            onAddTransactionForEvent = { evId -> onAddTransactionClick(evId) },
+                            onEventClick = { id -> onEventClick(id, 1) },
+                            onTransactionClick = onTransactionClick,
+                            onAvatarClick = onAvatarClick,
+                            showBottomBar = false,
+                            showTopAvatar = false,
+                        )
+                    }
 
-                    MainTab.STATS.ordinal -> StatisticsRoute(
-                        onSelectTab = ::selectTab,
-                        onAddTransactionClick = { onAddTransactionClick(null) },
-                        onTransactionClick = onTransactionClick,
-                        onAvatarClick = onAvatarClick,
-                        showBottomBar = false,
-                        showTopAvatar = false,
-                    )
+                    MainTab.STATS.ordinal -> ProtectedPageGate(
+                        destination = ProtectedDestination.STATISTICS,
+                        onCancel = { selectTab(MainTab.HOME) },
+                    ) {
+                        StatisticsRoute(
+                            onSelectTab = ::selectTab,
+                            onAddTransactionClick = { onAddTransactionClick(null) },
+                            onTransactionClick = onTransactionClick,
+                            onAvatarClick = onAvatarClick,
+                            showBottomBar = false,
+                            showTopAvatar = false,
+                        )
+                    }
 
                     else -> MemoriesRoute(
                         onSelectTab = ::selectTab,
@@ -640,7 +685,7 @@ private fun MainTabsPagerShell(
         }
 
         var showQuickTemplateSheet by remember { mutableStateOf(false) }
-        val allCategories by LedgerRepository.categories.collectAsState()
+        val allCategories by tabsViewModel.categories.collectAsState()
 
         AnimatedVisibility(
             visible = showQuickMenu,
@@ -655,18 +700,7 @@ private fun MainTabsPagerShell(
                     } else {
                         "ev_default"
                     }
-                    LedgerRepository.addTransaction(
-                        kind = TransactionKind.EXPENSE,
-                        amountCents = tpl.amountCents,
-                        categoryName = tpl.categoryName,
-                        glyph = tpl.glyph,
-                        tone = tpl.tone,
-                        accountName = tpl.accountName,
-                        eventId = targetEventId,
-                        note = tpl.title,
-                        stickerKind = tpl.stickerKind,
-                        stickerValue = tpl.stickerValue,
-                    )
+                    tabsViewModel.applyQuickTemplate(tpl, eventIdOverride = targetEventId)
                     onShowQuickMenuChange(false)
                 },
                 onOpenFullRecord = {
@@ -688,9 +722,9 @@ private fun MainTabsPagerShell(
                 categories = allCategories,
                 accounts = globalSnapshot.accounts,
                 onAddTemplate = { title, cents, catName, glyph, tone, accName, sKind, sVal ->
-                    LedgerRepository.addQuickTemplate(title, cents, catName, glyph, tone, accName, sKind, sVal)
+                    tabsViewModel.addQuickTemplate(title, cents, catName, glyph, tone, accName, sKind, sVal)
                 },
-                onDeleteTemplate = LedgerRepository::deleteQuickTemplate,
+                onDeleteTemplate = tabsViewModel::deleteQuickTemplate,
                 onDismiss = { showQuickTemplateSheet = false },
             )
         }

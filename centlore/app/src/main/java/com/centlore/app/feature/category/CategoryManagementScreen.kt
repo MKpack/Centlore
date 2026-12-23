@@ -47,8 +47,21 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
+import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
+import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
+import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.domain.model.CategoryNodeType
+import com.centlore.domain.model.MerchantProductRecord
+import java.math.BigDecimal
+import java.math.RoundingMode
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
@@ -67,12 +80,15 @@ import com.centlore.domain.model.DomainTransactionKind
 @Composable
 fun CategoryManagementRoute(
     onBack: () -> Unit,
+    viewModel: CategoryManagementViewModel = hiltViewModel(),
 ) {
-    val allCategories by LedgerRepository.categories.collectAsState()
+    val allCategories by viewModel.categories.collectAsState()
+    val allMerchantProducts by viewModel.merchantProducts.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = 支出, 1 = 收入
     var showAddLevel1Sheet by remember { mutableStateOf(false) }
     var addingSubForParent by remember { mutableStateOf<CategoryRecord?>(null) }
     var editingCategory by remember { mutableStateOf<CategoryRecord?>(null) }
+    var managingProductsForMerchant by remember { mutableStateOf<CategoryRecord?>(null) }
 
     val activeKind = if (selectedTab == 0) TransactionKind.EXPENSE else TransactionKind.INCOME
     val domainKind = if (selectedTab == 0) DomainTransactionKind.EXPENSE else DomainTransactionKind.INCOME
@@ -85,25 +101,31 @@ fun CategoryManagementRoute(
     val subByParent = remember(activeOfKind) {
         activeOfKind.filter { it.isSubCategory }.groupBy { it.parentId.orEmpty() }
     }
+    val productsByMerchant = remember(allMerchantProducts) {
+        allMerchantProducts.filter { !it.isArchived }.groupBy { it.merchantCategoryId }
+    }
 
     CategoryManagementScreen(
         selectedTab = selectedTab,
         level1Categories = level1List,
         subCategoriesByParent = subByParent,
+        productsByMerchant = productsByMerchant,
         onBack = onBack,
         onSelectTab = { selectedTab = it },
         onAddLevel1Click = { showAddLevel1Sheet = true },
         onAddSubClick = { parent -> addingSubForParent = parent },
         onEditCategory = { cat -> editingCategory = cat },
-        onDeleteCategory = { LedgerRepository.archiveCategory(it.id) },
+        onManageMerchantProducts = { merchant -> managingProductsForMerchant = merchant },
+        onDeleteCategory = { viewModel.archiveCategory(it.id) },
     )
 
     if (showAddLevel1Sheet) {
         AddCustomCategorySheet(
             kind = activeKind,
+            onPersistStickerImage = viewModel::persistStickerImage,
             onDismiss = { showAddLevel1Sheet = false },
-            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
-                LedgerRepository.addCustomCategory(
+            onConfirm = { name, glyph, tone, stickerKind, stickerValue, _ ->
+                viewModel.addCustomCategory(
                     name = name,
                     kind = activeKind,
                     glyph = glyph,
@@ -111,6 +133,7 @@ fun CategoryManagementRoute(
                     parentId = null,
                     stickerKind = stickerKind,
                     stickerValue = stickerValue,
+                    nodeType = CategoryNodeType.CATEGORY,
                 )
                 showAddLevel1Sheet = false
             },
@@ -121,9 +144,10 @@ fun CategoryManagementRoute(
         AddCustomCategorySheet(
             kind = activeKind,
             parentName = parent.name,
+            onPersistStickerImage = viewModel::persistStickerImage,
             onDismiss = { addingSubForParent = null },
-            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
-                LedgerRepository.addCustomCategory(
+            onConfirm = { name, glyph, tone, stickerKind, stickerValue, nodeType ->
+                viewModel.addCustomCategory(
                     name = name,
                     kind = activeKind,
                     glyph = glyph,
@@ -132,6 +156,7 @@ fun CategoryManagementRoute(
                     stickerKind = stickerKind,
                     stickerValue = stickerValue,
                     statsGroupOverride = parent.statsGroup,
+                    nodeType = nodeType,
                 )
                 addingSubForParent = null
             },
@@ -142,18 +167,37 @@ fun CategoryManagementRoute(
         AddCustomCategorySheet(
             kind = if (target.kind == DomainTransactionKind.INCOME) TransactionKind.INCOME else TransactionKind.EXPENSE,
             editingCategory = target,
+            onPersistStickerImage = viewModel::persistStickerImage,
             onDismiss = { editingCategory = null },
-            onConfirm = { name, glyph, tone, stickerKind, stickerValue ->
-                LedgerRepository.updateCategory(
+            onConfirm = { name, glyph, tone, stickerKind, stickerValue, nodeType ->
+                viewModel.updateCategory(
                     categoryId = target.id,
                     name = name,
                     glyph = glyph,
                     tone = tone,
                     stickerKind = stickerKind,
                     stickerValue = stickerValue,
+                    nodeType = nodeType,
                 )
                 editingCategory = null
             },
+        )
+    }
+
+    managingProductsForMerchant?.let { merchant ->
+        val products = productsByMerchant[merchant.id].orEmpty()
+        MerchantProductManagementSheet(
+            merchant = merchant,
+            products = products,
+            onAddProduct = { name, priceCents ->
+                viewModel.addMerchantProduct(
+                    merchantCategoryId = merchant.id,
+                    name = name,
+                    defaultPriceCents = priceCents,
+                )
+            },
+            onDeleteProduct = viewModel::deleteMerchantProduct,
+            onDismiss = { managingProductsForMerchant = null },
         )
     }
 }
@@ -163,11 +207,13 @@ fun CategoryManagementScreen(
     selectedTab: Int,
     level1Categories: List<CategoryRecord>,
     subCategoriesByParent: Map<String, List<CategoryRecord>>,
+    productsByMerchant: Map<String, List<MerchantProductRecord>> = emptyMap(),
     onBack: () -> Unit,
     onSelectTab: (Int) -> Unit,
     onAddLevel1Click: () -> Unit,
     onAddSubClick: (CategoryRecord) -> Unit,
     onEditCategory: (CategoryRecord) -> Unit,
+    onManageMerchantProducts: (CategoryRecord) -> Unit = {},
     onDeleteCategory: (CategoryRecord) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -395,16 +441,62 @@ fun CategoryManagementScreen(
                                             size = 38.dp,
                                             iconSize = 17.dp,
                                         )
-                                        Text(
-                                            text = sub.name,
+                                        Column(
                                             modifier = Modifier.weight(1f),
-                                            style = TextStyle(
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = cs.onSurface,
-                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                            ),
-                                        )
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Text(
+                                                    text = sub.name,
+                                                    style = TextStyle(
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = cs.onSurface,
+                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                    ),
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (sub.isMerchant) cs.primaryContainer else cs.surfaceContainerLow,
+                                                        )
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(
+                                                            if (sub.isMerchant) R.string.category_badge_merchant else R.string.category_badge_generic,
+                                                        ),
+                                                        style = TextStyle(
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (sub.isMerchant) cs.primary else cs.onSurfaceVariant,
+                                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                            if (sub.isMerchant) {
+                                                val pCount = productsByMerchant[sub.id].orEmpty().size
+                                                Text(
+                                                    text = stringResource(R.string.category_merchant_products_entry_format, pCount),
+                                                    modifier = Modifier.clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        role = Role.Button,
+                                                        onClick = { onManageMerchantProducts(sub) },
+                                                    ),
+                                                    style = TextStyle(
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = cs.primary,
+                                                    ),
+                                                )
+                                            }
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .size(30.dp)
@@ -486,6 +578,178 @@ fun CategoryManagementScreen(
                 modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
                 onClick = onAddLevel1Click,
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MerchantProductManagementSheet(
+    merchant: CategoryRecord,
+    products: List<MerchantProductRecord>,
+    onAddProduct: (name: String, defaultPriceCents: Long?) -> Unit,
+    onDeleteProduct: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var nameInput by remember { mutableStateOf("") }
+    var priceInput by remember { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetGesturesEnabled = false,
+        dragHandle = null,
+        containerColor = cs.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .centloreClearFocusOnTap()
+                .centloreImeAwareBottomPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.merchant_products_sheet_title_format, merchant.name),
+                style = TextStyle(
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Black,
+                    color = cs.onSurface,
+                ),
+            )
+
+            // 新增商品表单
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cs.surfaceContainerLow)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LabeledExpressiveInputField(
+                        label = stringResource(R.string.merchant_product_name_label),
+                        value = nameInput,
+                        onValueChange = { nameInput = it.take(20) },
+                        placeholder = stringResource(R.string.merchant_product_name_placeholder),
+                        modifier = Modifier.weight(1.4f),
+                    )
+                    LabeledExpressiveInputField(
+                        label = stringResource(R.string.merchant_product_price_short_label),
+                        value = priceInput,
+                        onValueChange = { raw ->
+                            val filtered = raw.filter { it.isDigit() || it == '.' }.take(8)
+                            if (filtered.count { it == '.' } <= 1) priceInput = filtered
+                        },
+                        placeholder = "0",
+                        keyboardType = KeyboardType.Decimal,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                ExpressivePrimaryPillButton(
+                    text = stringResource(R.string.merchant_product_add_confirm),
+                    enabled = nameInput.trim().isNotEmpty(),
+                    heightDp = 44,
+                    onClick = {
+                        val cents = priceInput.trim().toBigDecimalOrNull()
+                            ?.takeIf { it > BigDecimal.ZERO }
+                            ?.movePointRight(2)
+                            ?.setScale(0, RoundingMode.HALF_UP)
+                            ?.toLong()
+                        onAddProduct(nameInput.trim(), cents)
+                        nameInput = ""
+                        priceInput = ""
+                    },
+                )
+            }
+
+            if (products.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(cs.surfaceContainerLow)
+                        .padding(vertical = 22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.merchant_products_empty_hint),
+                        style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    products.forEach { prod ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(cs.surfaceContainerLow)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = prod.name,
+                                    style = TextStyle(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onSurface,
+                                    ),
+                                )
+                                val subText = buildString {
+                                    if (prod.defaultPriceCents != null && prod.defaultPriceCents!! > 0L) {
+                                        append("¥ ${formatCentsGrouped(prod.defaultPriceCents!!)}")
+                                    }
+                                    if (prod.usageCount > 0) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append("已点 ${prod.usageCount} 次")
+                                    }
+                                }
+                                if (subText.isNotBlank()) {
+                                    Text(
+                                        text = subText,
+                                        style = TextStyle(
+                                            fontSize = 11.5.sp,
+                                            color = cs.onSurfaceVariant,
+                                            fontFeatureSettings = TABULAR_NUMS,
+                                        ),
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(cs.errorContainer.copy(alpha = 0.72f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { onDeleteProduct(prod.id) },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                TrashCanIcon(tint = cs.error, size = 14.dp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
         }
     }
 }

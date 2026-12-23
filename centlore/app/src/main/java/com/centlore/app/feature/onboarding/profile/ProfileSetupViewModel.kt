@@ -5,12 +5,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
 
 const val MAX_NICKNAME_LENGTH = 50
 
@@ -22,17 +24,18 @@ data class ProfileSetupUiState(
         get() = nickname.trim().isNotEmpty()
 }
 
-class ProfileSetupViewModel(
-    private val repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class ProfileSetupViewModel @Inject constructor(
+    private val store: CentloreLedgerStore,
 ) : ViewModel() {
 
     // 同步本地输入草稿：杜绝 TextField 经过异步 DataStore 回流导致的光标回跳至倒数第二位 Bug
     private val localNicknameDraft = MutableStateFlow<String?>(null)
-    var nicknameInput by mutableStateOf(repository.snapshot.value.userProfile.nickname)
+    var nicknameInput by mutableStateOf(store.snapshot.value.userProfile.nickname)
         private set
 
     val uiState: StateFlow<ProfileSetupUiState> = combine(
-        repository.snapshot,
+        store.snapshot,
         localNicknameDraft,
     ) { snap, draft ->
         val resolvedNickname = draft ?: snap.userProfile.nickname
@@ -47,8 +50,8 @@ class ProfileSetupViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ProfileSetupUiState(
-            nickname = repository.snapshot.value.userProfile.nickname,
-            avatarUri = repository.snapshot.value.userProfile.avatarUri,
+            nickname = store.snapshot.value.userProfile.nickname,
+            avatarUri = store.snapshot.value.userProfile.avatarUri,
         ),
     )
 
@@ -56,12 +59,12 @@ class ProfileSetupViewModel(
         val limited = value.take(MAX_NICKNAME_LENGTH)
         nicknameInput = limited
         localNicknameDraft.value = limited
-        repository.updateNickname(limited)
+        store.updateNickname(limited)
     }
 
     fun onAvatarSelected(uriString: String?) {
         if (!uriString.isNullOrBlank()) {
-            repository.updateAvatarUri(uriString)
+            store.updateAvatarUri(uriString)
         }
     }
 }

@@ -12,6 +12,9 @@ internal interface LifeEventDao {
     @Query("SELECT * FROM life_events ORDER BY isDefault DESC, createdAtEpochMs ASC")
     fun observeAll(): Flow<List<LifeEventEntity>>
 
+    @Query("SELECT * FROM life_events ORDER BY isDefault DESC, createdAtEpochMs ASC")
+    suspend fun getAllSnapshot(): List<LifeEventEntity>
+
     @Query("SELECT COUNT(*) FROM life_events")
     suspend fun count(): Int
 
@@ -26,4 +29,7 @@ internal interface LifeEventDao {
 
     @Query("DELETE FROM life_events WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
+
+    @Query("DELETE FROM life_events")
+    suspend fun deleteAll()
 }

@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
@@ -69,6 +68,7 @@ import java.io.File
 fun CategoryDrilldownSheet(
     slice: CategoryRankSliceUi,
     periodCaption: String,
+    allTransactionAttachments: List<TransactionAttachmentRecord> = emptyList(),
     onTransactionClick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -76,11 +76,27 @@ fun CategoryDrilldownSheet(
     val context = LocalContext.current
     val accentColor = resolveStatsSlotColor(slice.colorSlot)
 
-    // 聚合该大类下所有账单的关联影像（直接命中全局热流，首帧零闪烁）
+    // 聚合该大类下所有账单的关联影像（直接命中 ViewModel 热流，首帧零闪烁）
     val sliceTxIds = remember(slice.transactions) { slice.transactions.map { it.id }.toSet() }
-    val globalAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
-    val allAttachments = remember(globalAttachments, sliceTxIds) {
-        globalAttachments.filter { it.transactionId in sliceTxIds }
+    val allAttachments = remember(allTransactionAttachments, sliceTxIds) {
+        allTransactionAttachments.filter { it.transactionId in sliceTxIds }
+    }
+    // 聚合门店单品消费排行（如在 KFC 点了多少次香辣鸡腿堡、在瑞幸喝了多少杯生椰拿铁）
+    val orderedProductSummary = remember(slice.transactions) {
+        data class ProdAgg(val name: String, val merchantName: String, val qty: Int, val cents: Long)
+        val map = LinkedHashMap<String, ProdAgg>()
+        slice.transactions.forEach { tx ->
+            tx.items.filter { !it.productId.isNullOrBlank() }.forEach { item ->
+                val key = "${tx.categoryName}::${item.name}"
+                val prev = map[key]
+                map[key] = if (prev == null) {
+                    ProdAgg(item.name, tx.categoryName, item.quantity, item.subtotalCents)
+                } else {
+                    prev.copy(qty = prev.qty + item.quantity, cents = prev.cents + item.subtotalCents)
+                }
+            }
+        }
+        map.values.sortedWith(compareByDescending<ProdAgg> { it.qty }.thenByDescending { it.cents })
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -279,6 +295,89 @@ fun CategoryDrilldownSheet(
                                                 .clip(CircleShape)
                                                 .background(accentColor),
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 门店热门单品统计（按实际点单记录聚合）
+                if (orderedProductSummary.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.stats_drilldown_merchant_products_title),
+                            modifier = Modifier.padding(start = 2.dp),
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                            ),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            orderedProductSummary.forEachIndexed { idx, prod ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(contiguousGroupItemShape(idx, orderedProductSummary.size))
+                                        .background(cs.surfaceContainerLow)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = prod.name,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = TextStyle(
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.onSurface,
+                                            ),
+                                        )
+                                        Text(
+                                            text = prod.merchantName,
+                                            style = TextStyle(
+                                                fontSize = 11.5.sp,
+                                                color = cs.onSurfaceVariant,
+                                            ),
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(cs.secondaryContainer)
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(
+                                                text = "×${prod.qty}",
+                                                style = TextStyle(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.onSecondaryContainer,
+                                                    fontFeatureSettings = TABULAR_NUMS,
+                                                ),
+                                            )
+                                        }
+                                        if (prod.cents > 0L) {
+                                            Text(
+                                                text = "¥ ${formatCentsGrouped(prod.cents)}",
+                                                style = TextStyle(
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = cs.onSurface,
+                                                    fontFeatureSettings = TABULAR_NUMS,
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             }

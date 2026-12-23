@@ -90,7 +90,7 @@ fun CentloreBrandEmblem(
     }
 }
 
-// 冷启动平滑开屏动画页（纯净无底标语）：在本地 SQLCipher 与 DataStore 首帧就绪期间呈现丝滑入场过渡
+// 冷启动平滑开屏动画页：在本地 SQLCipher 与 DataStore 首帧就绪期间呈现丝滑入场过渡
 @Composable
 fun CentloreSplashOverlay(
     modifier: Modifier = Modifier,

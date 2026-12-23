@@ -44,8 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CategoriesGridIcon
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
@@ -62,12 +62,13 @@ fun ProfileSettingsRoute(
     onBack: () -> Unit,
     onOpenCategoryManagement: () -> Unit,
     onOpenThemeSettings: () -> Unit,
+    viewModel: ProfileSettingsViewModel = hiltViewModel(),
 ) {
-    val hideAssetsByDefault by LedgerRepository.hideAssetsByDefault.collectAsState()
-    val hideMonthlyExpenseByDefault by LedgerRepository.hideMonthlyExpenseByDefault.collectAsState()
-    val snapshot by LedgerRepository.snapshot.collectAsState()
-    val categories by LedgerRepository.categories.collectAsState()
-    val customEventIcons by LedgerRepository.customEventIcons.collectAsState()
+    val hideAssetsByDefault by viewModel.hideAssetsByDefault.collectAsState()
+    val hideMonthlyExpenseByDefault by viewModel.hideMonthlyExpenseByDefault.collectAsState()
+    val snapshot by viewModel.snapshot.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val customEventIcons by viewModel.customEventIcons.collectAsState()
     var showQuickTemplateSheet by remember { mutableStateOf(false) }
     var showEventIconsSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
@@ -77,8 +78,8 @@ fun ProfileSettingsRoute(
         hideMonthlyExpenseByDefault = hideMonthlyExpenseByDefault,
         quickTemplateCount = snapshot.quickTemplates.size,
         customEventIconCount = customEventIcons.size,
-        onToggleHideAssetsByDefault = LedgerRepository::setHideAssetsByDefault,
-        onToggleHideMonthlyExpenseByDefault = LedgerRepository::setHideMonthlyExpenseByDefault,
+        onToggleHideAssetsByDefault = viewModel::setHideAssetsByDefault,
+        onToggleHideMonthlyExpenseByDefault = viewModel::setHideMonthlyExpenseByDefault,
         onBack = onBack,
         onOpenQuickTemplates = { showQuickTemplateSheet = true },
         onOpenEventIcons = { showEventIconsSheet = true },
@@ -88,7 +89,13 @@ fun ProfileSettingsRoute(
     )
 
     if (showEventIconsSheet) {
-        EventIconManagementSheet(onDismiss = { showEventIconsSheet = false })
+        EventIconManagementSheet(
+            customIcons = customEventIcons,
+            onPersistStickerImage = viewModel::persistStickerImage,
+            onAddIcon = viewModel::addCustomEventIcon,
+            onDeleteIcon = viewModel::deleteCustomEventIcon,
+            onDismiss = { showEventIconsSheet = false },
+        )
     }
 
     if (showGuideSheet) {
@@ -101,9 +108,9 @@ fun ProfileSettingsRoute(
             categories = categories,
             accounts = snapshot.accounts,
             onAddTemplate = { title, cents, catName, glyph, tone, accName, sKind, sVal ->
-                LedgerRepository.addQuickTemplate(title, cents, catName, glyph, tone, accName, sKind, sVal)
+                viewModel.addQuickTemplate(title, cents, catName, glyph, tone, accName, sKind, sVal)
             },
-            onDeleteTemplate = LedgerRepository::deleteQuickTemplate,
+            onDeleteTemplate = viewModel::deleteQuickTemplate,
             onDismiss = { showQuickTemplateSheet = false },
         )
     }

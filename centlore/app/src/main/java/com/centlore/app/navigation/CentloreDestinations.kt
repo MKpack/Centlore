@@ -19,6 +19,8 @@ object CentloreDestinations {
     const val SHOPPING_LIST = "transaction/shopping-list/{txId}"
     const val PROFILE_ACCOUNTS = "profile/accounts"
     const val PROFILE_SETTINGS = "profile/settings"
+    const val SECURITY_LOCK_SETTINGS = "profile/security"
+    const val BACKUP_RESTORE = "profile/backup"
     const val THEME_SETTINGS = "profile/theme"
     const val CATEGORY_MANAGEMENT = "profile/categories"
 

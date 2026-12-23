@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.centlore.domain.model.TransactionItemRecord
 
-// 表 5：账单内部点单/商品明细表（删除主账单时级联自动清理）
+// 表 5：账单内部点单/商品明细表（删除主账单时级联自动清理；可关联表 7 门店商品）
 @Entity(
     tableName = "transaction_items",
     foreignKeys = [
@@ -16,9 +16,16 @@ import com.centlore.domain.model.TransactionItemRecord
             childColumns = ["transactionId"],
             onDelete = ForeignKey.CASCADE,
         ),
+        ForeignKey(
+            entity = MerchantProductEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["productId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
     indices = [
         Index(value = ["transactionId", "sortOrder"]),
+        Index(value = ["productId"]),
     ],
 )
 internal data class TransactionItemEntity(
@@ -37,6 +44,7 @@ internal data class TransactionItemEntity(
     val toneKey: String = "SHOPPING_AMBER",
     val stickerKind: String = "GLYPH",
     val stickerValue: String = "",
+    val productId: String? = null,
 )
 
 internal fun TransactionItemEntity.toDomain() = TransactionItemRecord(
@@ -55,6 +63,7 @@ internal fun TransactionItemEntity.toDomain() = TransactionItemRecord(
     toneKey = toneKey,
     stickerKind = stickerKind,
     stickerValue = stickerValue,
+    productId = productId,
 )
 
 internal fun TransactionItemRecord.toEntity() = TransactionItemEntity(
@@ -73,4 +82,5 @@ internal fun TransactionItemRecord.toEntity() = TransactionItemEntity(
     toneKey = toneKey,
     stickerKind = stickerKind,
     stickerValue = stickerValue,
+    productId = productId?.takeIf { it.isNotBlank() },
 )

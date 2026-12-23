@@ -1,7 +1,7 @@
 # Centlore 数据库与本地存储设计文档
 
 > **数据库引擎**：Room `2.6.1` + SQLCipher `4.6.1`（整库 AES-256 加密）  
-> **数据库文件名**：`centlore_encrypted.db`（当前 Schema 版本：`version = 2`）  
+> **数据库文件名**：`centlore_encrypted.db`（当前 Schema 版本：`version = 7`，共 9 张结构化表）  
 > **密钥管理**：Android Keystore（AES-256-GCM）托管 256-bit 随机数据库密钥，零硬编码密码。  
 > **金额精度**：全库所有金额字段均采用 `Long` 整数分（`Cents`），杜绝浮点精度误差。
 
@@ -243,13 +243,19 @@ erDiagram
 
 ---
 
-## 5. Schema v7 演进设计：全量结构化入库 + 通称/门店/商品三层模型（规划中）
+## 5. Schema v7 已落地演进：9 表全量结构化 + 通称/门店/商品三层模型
 
-> 对应产品定义详见根目录 [centlore_v1.0_产品文档.md](../../centlore_v1.0_产品文档.md) 附录 D。
+> 对应产品定义详见根目录 [centlore_v1.0_产品文档.md](../../centlore_v1.0_产品文档.md) 附录 D。本设计已在 Room `version = 7`（`MIGRATION_6_7` 非破坏性迁移）中完整实现。
 
-### 5.1 核心架构变更
-1. **移除 DataStore `|` 拼接集合字段**：将当前存于 `centlore_user_prefs` 的 `quickTemplatesSerialized`、`customEventIconsSerialized` 迁出为独立 Room 表（`quick_templates`、`custom_event_icons`），DataStore 仅保留单值偏好。
-2. **`categories`（表 3）新增 `nodeType` 字段**：区分 `CATEGORY`（一级大类）、`GENERIC`（二级通称，如粉面/盖饭）、`MERCHANT`（二级门店/连锁品牌，如肯德基/瑞幸）。
-3. **新增 `merchant_products`（表 7）**：以 `merchantCategoryId` 外键关联门店节点（`ON DELETE CASCADE`），存储该门店下的具体商品/餐品、参考单价、图标贴纸、`usageCount`（点单频次）与 `lastUsedAtEpochMs`。
-4. **`transaction_items`（表 5）新增 `productId` 可空外键**：关联 `merchant_products(id)`（`ON DELETE SET NULL`），让「购物拆账清单」与「门店具体点单（在 KFC 吃了什么）」统一落库，同时仍以 `transactions.amountCents` 为唯一实付统计口径。
+### 5.1 核心结构升级
+1. **彻底移除 DataStore `|` 拼接集合字段**：原先存于 `centlore_user_prefs` 的 `quickTemplatesSerialized`、`customEventIconsSerialized` 已移除并拆分为独立结构化表（表 8 `quick_templates`、表 9 `custom_event_icons`），DataStore 仅保留单值轻量配置。
+2. **`categories`（表 3）新增 `nodeType` 字段**：区分 `CATEGORY`（一级大类）、`GENERIC`（二级通称，如粉面/盖饭/烧烤）、`MERCHANT`（二级门店/连锁品牌，如肯德基/麦当劳/瑞幸/星巴克/蜜雪冰城）。
+3. **新增表 7 `merchant_products`（门店商品菜单表）**：
+   - 主键 `id`，外键 `merchantCategoryId -> categories(id) ON DELETE CASCADE`；
+   - 字段包含 `name`、`defaultPriceCents`（可选参考单价）、`stickerKind`、`stickerValue`、`usageCount`（点单频次自动递增）、`lastUsedAtEpochMs`、`isPreset`、`isArchived`。
+   - 复合索引：`INDEX (merchantCategoryId, usageCount, lastUsedAtEpochMs)`，实现门店商品按点单频次自动置顶。
+4. **`transaction_items`（表 5）新增 `productId` 可空外键**：关联 `merchant_products(id) ON DELETE SET NULL`，同时承载「购物拆账清单」与「门店具体点单（在 KFC 点了什么）」；仍以 `transactions.amountCents` 为唯一实付统计口径。
+5. **新增表 8 `quick_templates`（长按快捷记账模板表）**：结构化保存模板标题、副标题、分类名、账户名、金额分、图标贴纸与排序权重。
+6. **新增表 9 `custom_event_icons`（自定义事件图标表）**：结构化保存用户自定义的 Emoji/单字或本地裁切相册事件图标。
+7. **加密备份 `.centlore` v1（`EncryptedBackupRepository`）**：全量打包全部 9 张 Room 表快照、DataStore 配置与可选本地媒体目录（`attachments/`、`event_photos/`、`stickers/`、`avatars/`），使用 PBKDF2-HMAC-SHA256（210,000 次迭代）+ AES-256-GCM 端到端加密。
 

@@ -47,9 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.data.formatPhotoEpochDateLabel
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
@@ -101,9 +101,12 @@ fun HomeRoute(
     onScopeEventChanged: (String?) -> Unit = {},
     showBottomBar: Boolean = true,
     showTopAvatar: Boolean = true,
-    viewModel: HomeViewModel = viewModel(),
+    viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val standaloneMap by viewModel.standaloneEventPhotos.collectAsState()
+    val allAttachments by viewModel.allTransactionAttachments.collectAsState()
+    val customEventIcons by viewModel.customEventIcons.collectAsState()
     var showEventSelector by remember { mutableStateOf(false) }
     var showCreateEventDialog by remember { mutableStateOf(false) }
     var showQuickMenu by remember { mutableStateOf(initialShowQuickMenu) }
@@ -119,6 +122,8 @@ fun HomeRoute(
 
     HomeScreen(
         uiState = uiState,
+        standaloneEventPhotos = standaloneMap,
+        allTransactionAttachments = allAttachments,
         showQuickMenu = showQuickMenu,
         showBottomBar = showBottomBar,
         showTopAvatar = showTopAvatar,
@@ -135,6 +140,7 @@ fun HomeRoute(
         },
         onEventClick = onEventClick,
         onTransactionClick = onTransactionClick,
+        onDeleteStandalonePhoto = viewModel::deleteStandaloneEventPhoto,
         onAvatarClick = onAvatarClick,
     )
 
@@ -159,6 +165,7 @@ fun HomeRoute(
     if (showCreateEventDialog) {
         EventEditorDialog(
             editingEvent = null,
+            customIcons = customEventIcons,
             onDismiss = { showCreateEventDialog = false },
             onConfirm = { draft ->
                 viewModel.createEventAndSelect(
@@ -179,6 +186,8 @@ fun HomeRoute(
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
+    standaloneEventPhotos: Map<String, List<StandaloneEventPhoto>> = emptyMap(),
+    allTransactionAttachments: List<TransactionAttachmentRecord> = emptyList(),
     showQuickMenu: Boolean,
     onToggleMask: () -> Unit,
     onOpenScopeSheet: () -> Unit,
@@ -190,6 +199,7 @@ fun HomeScreen(
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    onDeleteStandalonePhoto: (String, String) -> Unit = { _, _ -> },
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBottomBar: Boolean = true,
@@ -323,6 +333,8 @@ fun HomeScreen(
                 // 05c_首页_事件视角
                 HomeEventScopeContent(
                     event = activeEvent,
+                    standaloneEventPhotos = standaloneEventPhotos,
+                    allTransactionAttachments = allTransactionAttachments,
                     isAmountMasked = uiState.isAmountMasked,
                     onToggleMask = onToggleMask,
                     stubBg = stubBg,
@@ -331,6 +343,7 @@ fun HomeScreen(
                     onOpenEventRecords = { onEventClick(activeEvent.id, 1) },
                     onOpenEventPhotos = { onEventClick(activeEvent.id, 0) },
                     onTransactionClick = onTransactionClick,
+                    onDeleteStandalonePhoto = onDeleteStandalonePhoto,
                 )
             } else {
                 // 05_首页 / 05b_首页_深色（无预算纯票根总览 + 隐私小眼睛；轻点卡片进入该事件详情）
@@ -565,8 +578,11 @@ fun HomeScreen(
                     transactions = uiState.allTransactions,
                     events = uiState.allEvents,
                     defaultEventName = uiState.defaultEventName,
+                    standaloneEventPhotos = standaloneEventPhotos,
+                    allTransactionAttachments = allTransactionAttachments,
                     onOpenAllPhotos = { onEventClick("ev_default", 0) },
                     onTransactionClick = onTransactionClick,
+                    onDeleteStandalonePhoto = onDeleteStandalonePhoto,
                 )
                 }
             }
@@ -604,6 +620,8 @@ fun HomeScreen(
 @Composable
 private fun HomeEventScopeContent(
     event: LifeEvent,
+    standaloneEventPhotos: Map<String, List<StandaloneEventPhoto>>,
+    allTransactionAttachments: List<TransactionAttachmentRecord>,
     isAmountMasked: Boolean,
     onToggleMask: () -> Unit,
     stubBg: Color,
@@ -612,6 +630,7 @@ private fun HomeEventScopeContent(
     onOpenEventRecords: () -> Unit,
     onOpenEventPhotos: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    onDeleteStandalonePhoto: (String, String) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
     val dailyAvgCents = event.spendCents / event.durationDays.coerceAtLeast(1)
@@ -794,14 +813,12 @@ private fun HomeEventScopeContent(
     Spacer(Modifier.height(10.dp))
 
     val context = LocalContext.current
-    val standaloneMap by LedgerRepository.standaloneEventPhotos.collectAsState()
-    val standaloneForEvent = remember(standaloneMap, event.id) {
-        standaloneMap[event.id].orEmpty().sortedByDescending { it.createdAtEpochMs }
+    val standaloneForEvent = remember(standaloneEventPhotos, event.id) {
+        standaloneEventPhotos[event.id].orEmpty().sortedByDescending { it.createdAtEpochMs }
     }
-    val allAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
     val txById = remember(event.eventTransactions) { event.eventTransactions.associateBy { it.id } }
-    val rawEventAttachments = remember(allAttachments, txById) {
-        allAttachments.filter { it.transactionId in txById }
+    val rawEventAttachments = remember(allTransactionAttachments, txById) {
+        allTransactionAttachments.filter { it.transactionId in txById }
     }
     val existingEventMedia = remember(rawEventAttachments) {
         rawEventAttachments
@@ -906,7 +923,7 @@ private fun HomeEventScopeContent(
                 initialIndex = startIdx,
                 onDismiss = { homeMediaViewerIndex = null },
                 onDeleteStandalonePhoto = { evId, photoId ->
-                    LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+                    onDeleteStandalonePhoto(evId, photoId)
                 },
                 onNavigateToTransaction = onTransactionClick,
             )
@@ -1005,8 +1022,11 @@ private fun HomeRecentAlbumSection(
     transactions: List<com.centlore.app.core.model.Transaction>,
     events: List<LifeEvent>,
     defaultEventName: String,
+    standaloneEventPhotos: Map<String, List<StandaloneEventPhoto>>,
+    allTransactionAttachments: List<TransactionAttachmentRecord>,
     onOpenAllPhotos: () -> Unit,
     onTransactionClick: (String) -> Unit,
+    onDeleteStandalonePhoto: (String, String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -1016,14 +1036,12 @@ private fun HomeRecentAlbumSection(
         events.associate { it.id to it.name } + ("ev_default" to defaultEventName)
     }
 
-    val standaloneMap by LedgerRepository.standaloneEventPhotos.collectAsState()
-    val allStandalone = remember(standaloneMap) {
-        standaloneMap.values.flatten().sortedByDescending { it.createdAtEpochMs }
+    val allStandalone = remember(standaloneEventPhotos) {
+        standaloneEventPhotos.values.flatten().sortedByDescending { it.createdAtEpochMs }
     }
 
-    val allAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
-    val rawAttachments = remember(allAttachments, txById) {
-        allAttachments.filter { it.transactionId in txById }
+    val rawAttachments = remember(allTransactionAttachments, txById) {
+        allTransactionAttachments.filter { it.transactionId in txById }
     }
     val recentBillMedia = remember(rawAttachments) {
         rawAttachments
@@ -1153,7 +1171,7 @@ private fun HomeRecentAlbumSection(
                 initialIndex = startIdx,
                 onDismiss = { viewerIndex = null },
                 onDeleteStandalonePhoto = { evId, photoId ->
-                    LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+                    onDeleteStandalonePhoto(evId, photoId)
                 },
                 onNavigateToTransaction = onTransactionClick,
             )

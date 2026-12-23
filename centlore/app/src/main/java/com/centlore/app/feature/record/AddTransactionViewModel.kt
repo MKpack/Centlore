@@ -6,28 +6,38 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
+import com.centlore.app.core.data.CentloreLocalMediaStore
+import com.centlore.app.core.data.LedgerSnapshot
 import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.domain.model.CategoryNodeType
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
+import com.centlore.domain.model.MerchantProductRecord
 import com.centlore.domain.model.TransactionItemRecord
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.UUID
+import javax.inject.Inject
 
 data class RecordCategoryOption(
     val id: String,
@@ -39,7 +49,11 @@ data class RecordCategoryOption(
     val parentId: String? = null,
     val stickerKind: String = "GLYPH",
     val stickerValue: String = "",
-)
+    val nodeType: CategoryNodeType = CategoryNodeType.CATEGORY,
+) {
+    val isMerchant: Boolean
+        get() = nodeType == CategoryNodeType.MERCHANT
+}
 
 data class RecordEventOption(
     val id: String,
@@ -55,15 +69,20 @@ data class AddTransactionUiState(
     val kind: TransactionKind = TransactionKind.EXPENSE,
     val currencyCode: String = "CNY",
     val timeText: String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
-    val categories: List<RecordCategoryOption> = emptyList(), // 仅一级大类（默认极简）
+    val categories: List<RecordCategoryOption> = emptyList(), // 一级大类
     val allCategoryRecords: List<CategoryRecord> = emptyList(),
     val selectedCategoryId: String = "",
-    val subCategories: List<RecordCategoryOption> = emptyList(), // 当前一级大类下的二级细项/品牌贴纸
+    val subCategories: List<RecordCategoryOption> = emptyList(), // 全部二级项
+    val genericSubCategories: List<RecordCategoryOption> = emptyList(), // 二级：品类通称（粉面、盖饭…）
+    val merchantSubCategories: List<RecordCategoryOption> = emptyList(), // 二级：门店/品牌（KFC、瑞幸…）
     val selectedSubCategoryId: String? = null,
+    val merchantProducts: List<MerchantProductRecord> = emptyList(), // 三级：当前选中门店的商品菜单
+    val selectedProductQuantities: Map<String, Int> = emptyMap(), // productId -> 数量
     val shoppingItems: List<TransactionItemRecord> = emptyList(),
     val accountOptions: List<Account> = emptyList(),
     val selectedAccountId: String? = null,
     val selectedToAccountId: String? = null,
+    val allEvents: List<LifeEvent> = emptyList(),
     val eventOptions: List<RecordEventOption> = emptyList(),
     val selectedEventId: String = "ev_default",
     val selectedEventName: String = "我的日常",
@@ -85,9 +104,12 @@ data class AddTransactionUiState(
     val selectedSubCategory: RecordCategoryOption?
         get() = selectedSubCategoryId?.let { subId -> subCategories.firstOrNull { it.id == subId } }
 
-    // 最终生效的分类：若用户点选了二级贴纸，则以细项入账；否则直接以一级大类入账（不增加步骤）
+    // 最终生效的分类：若点选了二级通称/门店，则以细项入账；否则以一级大类入账
     val effectiveCategory: RecordCategoryOption?
         get() = selectedSubCategory ?: selectedCategory
+
+    val isSelectedSubMerchant: Boolean
+        get() = selectedSubCategory?.isMerchant == true
 
     val isShoppingCategory: Boolean
         get() = kind == TransactionKind.EXPENSE && selectedCategoryId == "cat_shopping"
@@ -101,18 +123,23 @@ private data class RecordFormMeta(
     val selectedEventId: String,
     val pickedMedia: List<PickedMediaItem>,
     val shoppingItems: List<TransactionItemRecord>,
+    val selectedProductQuantities: Map<String, Int>,
     @StringRes val validationErrorRes: Int?,
     val isSaving: Boolean,
 )
 
-class AddTransactionViewModel(
-    initialEventId: String? = null,
-    private val repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class AddTransactionViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val store: CentloreLedgerStore,
+    private val mediaStore: CentloreLocalMediaStore,
 ) : ViewModel() {
 
-    private val sanitizedInitialEventId = initialEventId
+    private val initialEventArg: String? = savedStateHandle["eventId"]
+
+    private val sanitizedInitialEventId = initialEventArg
         ?.takeIf { it.isNotBlank() && it != "{eventId}" }
-        ?: repository.snapshot.value.resolvedEvents
+        ?: store.snapshot.value.resolvedEvents
             .firstOrNull { !it.isDefault && it.hasDateRange && it.containsDate(LocalDate.now()) }
             ?.id
         ?: "ev_default"
@@ -125,6 +152,7 @@ class AddTransactionViewModel(
     private val selectedEventId = MutableStateFlow(sanitizedInitialEventId)
     private val pickedMedia = MutableStateFlow<List<PickedMediaItem>>(emptyList())
     private val shoppingItems = MutableStateFlow<List<TransactionItemRecord>>(emptyList())
+    private val selectedProductQuantities = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val validationErrorRes = MutableStateFlow<Int?>(null)
     private val isSaving = MutableStateFlow(false)
 
@@ -141,10 +169,11 @@ class AddTransactionViewModel(
         combine(selectedCategoryId, selectedSubCategoryId, selectedAccountId, selectedToAccountId) { c, sub, a, to ->
             Quad(c, sub, a, to)
         },
-        combine(selectedEventId, pickedMedia, shoppingItems, validationErrorRes, isSaving) { ev, media, items, err, saving ->
-            Quint(ev, media, items, err, saving)
+        combine(selectedEventId, pickedMedia, shoppingItems, selectedProductQuantities) { ev, media, items, prods ->
+            Quad(ev, media, items, prods)
         },
-    ) { (catId, subId, accId, toAccId), (evId, media, items, err, saving) ->
+        combine(validationErrorRes, isSaving) { err, saving -> err to saving },
+    ) { (catId, subId, accId, toAccId), (evId, media, items, prods), (err, saving) ->
         RecordFormMeta(
             selectedCategoryId = catId,
             selectedSubCategoryId = subId,
@@ -153,14 +182,16 @@ class AddTransactionViewModel(
             selectedEventId = evId,
             pickedMedia = media,
             shoppingItems = items,
+            selectedProductQuantities = prods,
             validationErrorRes = err,
             isSaving = saving,
         )
     }
 
     private fun composeUiState(
-        snap: com.centlore.app.core.data.LedgerSnapshot,
-        allCategories: List<com.centlore.domain.model.CategoryRecord>,
+        snap: LedgerSnapshot,
+        allCategories: List<CategoryRecord>,
+        allMerchantProducts: List<MerchantProductRecord>,
         currCode: String,
         k: TransactionKind,
         meta: RecordFormMeta,
@@ -187,6 +218,7 @@ class AddTransactionViewModel(
                     parentId = rec.parentId,
                     stickerKind = rec.stickerKind,
                     stickerValue = rec.stickerValue,
+                    nodeType = rec.nodeType,
                 )
             }
 
@@ -197,7 +229,25 @@ class AddTransactionViewModel(
             level1Categories.firstOrNull()?.id.orEmpty()
         }
         val subCategories = activeForKind.filter { it.parentId == resolvedCatId }
+        val genericSubs = subCategories.filter { it.nodeType != CategoryNodeType.MERCHANT }
+        val merchantSubs = subCategories.filter { it.nodeType == CategoryNodeType.MERCHANT }
         val resolvedSubId = meta.selectedSubCategoryId?.takeIf { id -> subCategories.any { it.id == id } }
+        val selectedSubObj = resolvedSubId?.let { id -> subCategories.firstOrNull { it.id == id } }
+
+        val productsForMerchant = if (selectedSubObj?.isMerchant == true) {
+            allMerchantProducts
+                .filter { !it.isArchived && it.merchantCategoryId == selectedSubObj.id }
+                .sortedWith(
+                    compareByDescending<MerchantProductRecord> { it.usageCount }
+                        .thenByDescending { it.lastUsedAtEpochMs }
+                        .thenBy { it.name },
+                )
+        } else {
+            emptyList()
+        }
+
+        val validProductIds = productsForMerchant.map { it.id }.toSet()
+        val filteredProductQty = meta.selectedProductQuantities.filterKeys { it in validProductIds }
 
         val accounts = snap.accounts
         val resolvedFromId = meta.selectedAccountId?.takeIf { id -> accounts.any { it.id == id } }
@@ -214,11 +264,16 @@ class AddTransactionViewModel(
             allCategoryRecords = allCategories,
             selectedCategoryId = resolvedCatId,
             subCategories = subCategories,
+            genericSubCategories = genericSubs,
+            merchantSubCategories = merchantSubs,
             selectedSubCategoryId = resolvedSubId,
+            merchantProducts = productsForMerchant,
+            selectedProductQuantities = filteredProductQty,
             shoppingItems = meta.shoppingItems,
             accountOptions = accounts,
             selectedAccountId = resolvedFromId,
             selectedToAccountId = resolvedToId,
+            allEvents = snap.resolvedEvents,
             eventOptions = evOptions,
             selectedEventId = resolvedEv?.id ?: "ev_default",
             selectedEventName = resolvedEv?.name ?: "我的日常",
@@ -229,21 +284,21 @@ class AddTransactionViewModel(
     }
 
     val uiState: StateFlow<AddTransactionUiState> = combine(
-        repository.snapshot,
-        repository.categories,
-        repository.currencyCode,
+        combine(store.snapshot, store.categories, store.merchantProducts, store.currencyCode) { s, c, p, cur ->
+            Quad(s, c, p, cur)
+        },
         kind,
         formMetaFlow,
-    ) { snap, allCategories, currCode, k, meta ->
-        composeUiState(snap, allCategories, currCode, k, meta)
+    ) { (snap, allCategories, allProducts, currCode), k, meta ->
+        composeUiState(snap, allCategories, allProducts, currCode, k, meta)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        // 首帧同步注入内存中已就绪的分类、细项贴纸与账户数据，彻底消除打开时的二次布局跳变/抖动
         initialValue = composeUiState(
-            snap = repository.snapshot.value,
-            allCategories = repository.categories.value,
-            currCode = repository.currencyCode.value,
+            snap = store.snapshot.value,
+            allCategories = store.categories.value,
+            allMerchantProducts = store.merchantProducts.value,
+            currCode = store.currencyCode.value,
             k = kind.value,
             meta = RecordFormMeta(
                 selectedCategoryId = selectedCategoryId.value,
@@ -253,6 +308,7 @@ class AddTransactionViewModel(
                 selectedEventId = selectedEventId.value,
                 pickedMedia = emptyList(),
                 shoppingItems = emptyList(),
+                selectedProductQuantities = emptyMap(),
                 validationErrorRes = null,
                 isSaving = false,
             ),
@@ -270,6 +326,7 @@ class AddTransactionViewModel(
         kind.value = next
         selectedCategoryId.value = ""
         selectedSubCategoryId.value = null
+        selectedProductQuantities.value = emptyMap()
         validationErrorRes.value = null
     }
 
@@ -287,45 +344,76 @@ class AddTransactionViewModel(
         if (selectedCategoryId.value != categoryId) {
             selectedCategoryId.value = categoryId
             selectedSubCategoryId.value = null
+            selectedProductQuantities.value = emptyMap()
         }
     }
 
-    // 点选二级细项/贴纸（再次点击可取消，回到仅选一级大类）
     fun onToggleSubCategory(subCategoryId: String) {
-        selectedSubCategoryId.value = if (selectedSubCategoryId.value == subCategoryId) {
-            null
-        } else {
-            subCategoryId
+        val next = if (selectedSubCategoryId.value == subCategoryId) null else subCategoryId
+        selectedSubCategoryId.value = next
+        selectedProductQuantities.value = emptyMap()
+    }
+
+    // 点选门店商品（0->1，再次点击可累加或通过减号移除）
+    fun onToggleMerchantProduct(productId: String) {
+        selectedProductQuantities.update { cur ->
+            val currentQty = cur[productId] ?: 0
+            if (currentQty <= 0) {
+                cur + (productId to 1)
+            } else {
+                cur - productId
+            }
+        }
+        autoFillAmountFromSelectedProductsIfBlank()
+    }
+
+    fun onIncrementMerchantProduct(productId: String) {
+        selectedProductQuantities.update { cur ->
+            val currentQty = cur[productId] ?: 0
+            cur + (productId to (currentQty + 1).coerceAtMost(99))
+        }
+        autoFillAmountFromSelectedProductsIfBlank()
+    }
+
+    fun onDecrementMerchantProduct(productId: String) {
+        selectedProductQuantities.update { cur ->
+            val currentQty = cur[productId] ?: 0
+            if (currentQty <= 1) cur - productId else cur + (productId to (currentQty - 1))
         }
     }
 
-    fun onAddCustomCategory(
+    fun onQuickAddMerchantProduct(
+        merchantCategoryId: String,
         name: String,
-        glyph: GlyphKind,
-        tone: FlowerSemanticTone,
-        parentId: String? = null,
-        stickerKind: String = "GLYPH",
-        stickerValue: String = "",
+        rawPrice: String,
     ) {
-        val parentCat = parentId?.let { pid -> uiState.value.categories.firstOrNull { it.id == pid } }
-        val newId = repository.addCustomCategory(
-            name = name,
-            kind = kind.value,
-            glyph = glyph,
-            tone = tone,
-            parentId = parentId,
-            stickerKind = stickerKind,
-            stickerValue = stickerValue,
-            statsGroupOverride = parentCat?.statsGroup,
-        )
-        if (newId != null) {
-            if (parentId.isNullOrBlank()) {
-                selectedCategoryId.value = newId
-                selectedSubCategoryId.value = null
-            } else {
-                selectedCategoryId.value = parentId
-                selectedSubCategoryId.value = newId
+        val cleanName = name.trim().take(20)
+        if (merchantCategoryId.isBlank() || cleanName.isEmpty()) return
+        val priceCents = parseAmountToCents(rawPrice)
+        viewModelScope.launch {
+            val created = store.addMerchantProduct(
+                merchantCategoryId = merchantCategoryId,
+                name = cleanName,
+                defaultPriceCents = priceCents,
+            )
+            if (created != null) {
+                selectedProductQuantities.update { it + (created.id to 1) }
+                autoFillAmountFromSelectedProductsIfBlank()
             }
+        }
+    }
+
+    private fun autoFillAmountFromSelectedProductsIfBlank() {
+        if (amountInput.isNotBlank()) return
+        val productsById = store.merchantProducts.value.associateBy { it.id }
+        val total = selectedProductQuantities.value.entries.sumOf { (pid, qty) ->
+            (productsById[pid]?.defaultPriceCents ?: 0L) * qty
+        }
+        if (total > 0L) {
+            val whole = total / 100L
+            val frac = total % 100L
+            amountInput = if (frac == 0L) whole.toString() else "$whole.${frac.toString().padStart(2, '0')}"
+            validationErrorRes.value = null
         }
     }
 
@@ -357,17 +445,6 @@ class AddTransactionViewModel(
 
     fun onSelectEvent(eventId: String) {
         selectedEventId.value = eventId
-    }
-
-    fun onApplyQuickTemplate(amountText: String, targetCategoryNames: Set<String>, remark: String) {
-        amountInput = amountText
-        noteInput = remark.take(50)
-        validationErrorRes.value = null
-        val matched = uiState.value.categories.firstOrNull { it.name in targetCategoryNames }
-        if (matched != null) {
-            selectedCategoryId.value = matched.id
-            selectedSubCategoryId.value = null
-        }
     }
 
     fun onAddPickedMedia(context: Context, uris: List<Uri>) {
@@ -404,11 +481,15 @@ class AddTransactionViewModel(
         }
     }
 
+    // 同步保存购物清单到刚落库的账单（彻底消除异步外键竞态 Bug）
+    suspend fun saveShoppingItemsSuspend(txId: String, items: List<TransactionItemRecord>) {
+        if (txId.isBlank()) return
+        store.replaceTransactionItemsSuspend(txId, items)
+    }
+
     fun currentAmountCentsOrZero(): Long = parseAmountToCents(amountInput) ?: 0L
 
-    // 在点击「完成记账」时统一校验金额与转账账户合法性，通过后异步拷贝照片/视频并落库
     fun onSubmit(
-        context: Context,
         onValidationFailed: () -> Unit,
         onSaved: (savedTxId: String, isShopping: Boolean, amountCents: Long, categoryLabel: String) -> Unit,
     ) {
@@ -440,9 +521,38 @@ class AddTransactionViewModel(
         val remarkSnapshot = noteInput.trim()
         val isShopping = state.isShoppingCategory
 
+        // 将选中的门店商品转成标准 TransactionItemRecord（带 productId）
+        val merchantItems = if (state.isSelectedSubMerchant && state.selectedProductQuantities.isNotEmpty()) {
+            val productMap = state.merchantProducts.associateBy { it.id }
+            state.selectedProductQuantities.entries.mapIndexedNotNull { idx, (pid, qty) ->
+                val prod = productMap[pid] ?: return@mapIndexedNotNull null
+                if (qty <= 0) return@mapIndexedNotNull null
+                val unitPrice = prod.defaultPriceCents ?: 0L
+                TransactionItemRecord(
+                    id = "item_${UUID.randomUUID()}",
+                    transactionId = "",
+                    name = prod.name,
+                    quantity = qty,
+                    unitPriceCents = unitPrice,
+                    subtotalCents = unitPrice * qty,
+                    sortOrder = idx,
+                    categoryId = chosenCat?.id.orEmpty(),
+                    categoryName = chosenCat?.name.orEmpty(),
+                    statsGroup = chosenCat?.statsGroup.orEmpty(),
+                    glyphKey = chosenCat?.glyph?.name ?: GlyphKind.DINING_BOWL.name,
+                    toneKey = chosenCat?.tone?.name ?: FlowerSemanticTone.DINING.name,
+                    stickerKind = prod.stickerKind,
+                    stickerValue = prod.stickerValue,
+                    productId = prod.id,
+                )
+            }
+        } else {
+            emptyList()
+        }
+
         viewModelScope.launch {
             val savedAttachments = if (mediaSnapshot.isNotEmpty()) {
-                repository.persistMediaAttachments(context, mediaSnapshot)
+                mediaStore.persistMediaAttachments(mediaSnapshot)
             } else {
                 emptyList()
             }
@@ -464,7 +574,8 @@ class AddTransactionViewModel(
                 else -> chosenCat?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER
             }
 
-            val savedTxId = repository.addTransaction(
+            // 等待 Room 事务真正提交完成，再回调进入购物清单页或关闭弹窗
+            val savedTxId = store.recordTransactionSuspend(
                 kind = state.kind,
                 amountCents = cents,
                 categoryName = catName,
@@ -478,7 +589,7 @@ class AddTransactionViewModel(
                 accountId = fromAcc?.id,
                 toAccountId = if (state.kind == TransactionKind.TRANSFER) toAcc?.id else null,
                 toAccountName = if (state.kind == TransactionKind.TRANSFER) toAcc?.profileName else null,
-                items = emptyList(),
+                items = merchantItems,
                 attachments = savedAttachments,
                 stickerKind = if (state.kind == TransactionKind.TRANSFER) "GLYPH" else chosenCat?.stickerKind ?: "GLYPH",
                 stickerValue = if (state.kind == TransactionKind.TRANSFER) "" else chosenCat?.stickerValue.orEmpty(),
@@ -529,12 +640,4 @@ private data class Quad<A, B, C, D>(
     val second: B,
     val third: C,
     val fourth: D,
-)
-
-private data class Quint<A, B, C, D, E>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D,
-    val fifth: E,
 )

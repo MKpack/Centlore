@@ -3,10 +3,11 @@ package com.centlore.data.local.db.entity
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.centlore.domain.model.CategoryNodeType
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
 
-// 表 3：预置与用户可扩展分类表（支持一级大类与二级细项/品牌贴纸关联）
+// 表 3：预置与用户可扩展分类表（支持一级大类 CATEGORY、二级通称 GENERIC、二级门店/连锁品牌 MERCHANT）
 @Entity(
     tableName = "categories",
     indices = [
@@ -28,6 +29,7 @@ internal data class CategoryEntity(
     val parentId: String? = null,
     val stickerKind: String = "GLYPH",
     val stickerValue: String = "",
+    val nodeType: String = if (parentId.isNullOrBlank()) CategoryNodeType.CATEGORY.name else CategoryNodeType.GENERIC.name,
 )
 
 internal fun CategoryEntity.toDomain() = CategoryRecord(
@@ -44,6 +46,9 @@ internal fun CategoryEntity.toDomain() = CategoryRecord(
     parentId = parentId,
     stickerKind = stickerKind,
     stickerValue = stickerValue,
+    nodeType = runCatching { CategoryNodeType.valueOf(nodeType) }.getOrElse {
+        if (parentId.isNullOrBlank()) CategoryNodeType.CATEGORY else CategoryNodeType.GENERIC
+    },
 )
 
 internal fun CategoryRecord.toEntity() = CategoryEntity(
@@ -60,4 +65,5 @@ internal fun CategoryRecord.toEntity() = CategoryEntity(
     parentId = parentId,
     stickerKind = stickerKind,
     stickerValue = stickerValue,
+    nodeType = nodeType.name,
 )

@@ -41,11 +41,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
@@ -70,15 +67,8 @@ fun TransactionDetailRoute(
     onBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
     onOpenShoppingList: (String) -> Unit = {},
+    vm: TransactionDetailViewModel = hiltViewModel(),
 ) {
-    val factory = remember(txId) {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                TransactionDetailViewModel(txId = txId) as T
-        }
-    }
-    val vm: TransactionDetailViewModel = viewModel(key = "tx_detail_$txId", factory = factory)
     val uiState by vm.uiState.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -87,6 +77,7 @@ fun TransactionDetailRoute(
         onBack = onBack,
         onOpenEvent = onOpenEvent,
         onOpenShoppingList = { onOpenShoppingList(txId) },
+        onDeleteAttachment = vm::deleteTransactionAttachment,
         onRequestDelete = { showDeleteConfirm = true },
     )
 
@@ -110,6 +101,7 @@ fun TransactionDetailScreen(
     onBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
     onOpenShoppingList: () -> Unit = {},
+    onDeleteAttachment: (String, String?) -> Unit = { _, _ -> },
     onRequestDelete: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -332,7 +324,7 @@ fun TransactionDetailScreen(
                             tx.parentCategoryName == "购物" ||
                             tx.categoryName in setOf("购物", "超市日用", "网购快递", "京东", "淘宝", "拼多多")
                         )
-                    if (uiState.items.isNotEmpty() || isShoppingBill) {
+                    if (isShoppingBill) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = stringResource(R.string.tx_detail_section_items),
@@ -401,6 +393,63 @@ fun TransactionDetailScreen(
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
                                 )
+                            }
+                        }
+                    } else if (uiState.items.isNotEmpty()) {
+                        // 门店点单明细（例如在 KFC 点了香辣鸡腿堡 ×1、薯条 ×1）
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.tx_detail_section_merchant_orders),
+                                modifier = Modifier.padding(start = 4.dp),
+                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                uiState.items.forEachIndexed { idx, item ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(contiguousGroupItemShape(idx, uiState.items.size))
+                                            .background(cs.surfaceContainerLow)
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Text(
+                                                text = item.name,
+                                                style = TextStyle(
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.onSurface,
+                                                ),
+                                            )
+                                            Text(
+                                                text = "×${item.quantity}",
+                                                style = TextStyle(
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.primary,
+                                                    fontFeatureSettings = TABULAR_NUMS,
+                                                ),
+                                            )
+                                        }
+                                        if (item.subtotalCents > 0L) {
+                                            Text(
+                                                text = "${currencySymbol.ifEmpty { "¥" }}${formatCentsGrouped(item.subtotalCents)}",
+                                                style = TextStyle(
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = cs.onSurfaceVariant,
+                                                    fontFeatureSettings = TABULAR_NUMS,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -511,7 +560,7 @@ fun TransactionDetailScreen(
                                     initialIndex = startIdx,
                                     onDismiss = { viewerIndex = null },
                                     onDeleteBillAttachment = { attId, relPath ->
-                                        LedgerRepository.deleteTransactionAttachment(context, attId, relPath)
+                                        onDeleteAttachment(attId, relPath)
                                     },
                                 )
                             }

@@ -12,6 +12,9 @@ internal interface TransactionAttachmentDao {
     @Query("SELECT * FROM transaction_attachments ORDER BY createdAtEpochMs DESC, sortOrder ASC")
     fun observeAll(): Flow<List<TransactionAttachmentEntity>>
 
+    @Query("SELECT * FROM transaction_attachments ORDER BY createdAtEpochMs DESC, sortOrder ASC")
+    suspend fun getAllSnapshot(): List<TransactionAttachmentEntity>
+
     @Query("SELECT * FROM transaction_attachments WHERE transactionId = :transactionId ORDER BY sortOrder ASC, createdAtEpochMs ASC")
     fun observeByTransaction(transactionId: String): Flow<List<TransactionAttachmentEntity>>
 
@@ -26,4 +29,7 @@ internal interface TransactionAttachmentDao {
 
     @Query("DELETE FROM transaction_attachments WHERE transactionId = :transactionId")
     suspend fun deleteByTransaction(transactionId: String)
+
+    @Query("DELETE FROM transaction_attachments")
+    suspend fun deleteAll()
 }

@@ -2,9 +2,11 @@ package com.centlore.app.feature.event.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,15 +31,16 @@ data class EventListUiState(
     val draftEventName: String = "",
 )
 
-class EventListViewModel(
-    private val repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class EventListViewModel @Inject constructor(
+    private val store: CentloreLedgerStore,
 ) : ViewModel() {
 
     private val dialogOpen = MutableStateFlow(false)
     private val draft = MutableStateFlow("")
 
     val uiState: StateFlow<EventListUiState> = combine(
-        repository.snapshot,
+        store.snapshot,
         dialogOpen,
         draft,
     ) { snap, open, draftText ->
@@ -82,7 +85,7 @@ class EventListViewModel(
         dialogOpen.value = false
         draft.value = ""
         if (name.isNotEmpty()) {
-            onCreated(repository.createEvent(name))
+            onCreated(store.createEvent(name))
         }
     }
 }

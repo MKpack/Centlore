@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
@@ -92,7 +92,7 @@ import kotlin.math.roundToInt
 fun ThemeSettingsRoute(
     onBack: () -> Unit,
     onQuickRecord: () -> Unit,
-    viewModel: ThemeSettingsViewModel = viewModel(),
+    viewModel: ThemeSettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.themeSettings.collectAsState()
     val snapshot by viewModel.snapshot.collectAsState()

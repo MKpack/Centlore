@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
@@ -39,9 +39,9 @@ fun OnboardingFlowRoute(
     initialStep: Int = 0,
     onBackToWelcome: () -> Unit,
     onCompleteToHome: () -> Unit,
-    profileViewModel: ProfileSetupViewModel = viewModel(),
-    accountsViewModel: InitialBalanceViewModel = viewModel(),
-    eventNameViewModel: NameFirstEventViewModel = viewModel(),
+    profileViewModel: ProfileSetupViewModel = hiltViewModel(),
+    accountsViewModel: InitialBalanceViewModel = hiltViewModel(),
+    eventNameViewModel: NameFirstEventViewModel = hiltViewModel(),
 ) {
     var currentStep by rememberSaveable(initialStep) {
         mutableIntStateOf(initialStep.coerceIn(0, 2))
@@ -71,7 +71,7 @@ fun OnboardingFlowRoute(
             else -> {
                 val finalEventName = eventNameViewModel.eventNameInput.trim()
                 if (finalEventName.isNotEmpty()) {
-                    com.centlore.app.core.data.LedgerRepository.completeOnboarding(finalEventName)
+                    eventNameViewModel.completeOnboarding(finalEventName)
                     onCompleteToHome()
                 }
             }
@@ -125,6 +125,8 @@ fun OnboardingFlowRoute(
                         onBalanceInputChanged = accountsViewModel::onBalanceInputChanged,
                         onReorderAccounts = accountsViewModel::reorderAccounts,
                         onDeleteAccount = accountsViewModel::deleteAccount,
+                        onAddAccountFull = accountsViewModel::addAccountFull,
+                        onUpdateAccountFull = accountsViewModel::updateAccountFull,
                         onOpenAddDialog = accountsViewModel::openAddAccountDialog,
                         onDismissAddDialog = accountsViewModel::dismissAddAccountDialog,
                         onDraftNameChanged = accountsViewModel::onDraftAccountNameChanged,

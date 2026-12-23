@@ -12,6 +12,9 @@ internal interface TransactionItemDao {
     @Query("SELECT * FROM transaction_items ORDER BY sortOrder ASC")
     fun observeAll(): Flow<List<TransactionItemEntity>>
 
+    @Query("SELECT * FROM transaction_items ORDER BY sortOrder ASC")
+    suspend fun getAllSnapshot(): List<TransactionItemEntity>
+
     @Query("SELECT * FROM transaction_items WHERE transactionId = :transactionId ORDER BY sortOrder ASC")
     fun observeByTransaction(transactionId: String): Flow<List<TransactionItemEntity>>
 
@@ -23,4 +26,7 @@ internal interface TransactionItemDao {
 
     @Query("DELETE FROM transaction_items WHERE transactionId = :transactionId")
     suspend fun deleteByTransaction(transactionId: String)
+
+    @Query("DELETE FROM transaction_items")
+    suspend fun deleteAll()
 }

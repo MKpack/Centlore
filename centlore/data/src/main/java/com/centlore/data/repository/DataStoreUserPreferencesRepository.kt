@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.centlore.data.local.prefs.centloreUserDataStore
@@ -29,8 +28,6 @@ internal class DataStoreUserPreferencesRepository(
                 onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
                 hideAssetsByDefault = prefs[KEY_HIDE_ASSETS_BY_DEFAULT] ?: true,
                 hideMonthlyExpenseByDefault = prefs[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] ?: false,
-                quickTemplatesSerialized = prefs[KEY_QUICK_TEMPLATES] ?: "",
-                customEventIconsSerialized = prefs[KEY_CUSTOM_EVENT_ICONS] ?: "",
             )
         }
 
@@ -49,9 +46,9 @@ internal class DataStoreUserPreferencesRepository(
         context.centloreUserDataStore.edit { it[KEY_NICKNAME] = nickname.take(50) }
     }
 
-    override suspend fun updateAvatarUri(uri: String?) {
+    override suspend fun updateAvatarUri(avatarUri: String?) {
         context.centloreUserDataStore.edit { prefs ->
-            if (uri.isNullOrBlank()) prefs.remove(KEY_AVATAR_URI) else prefs[KEY_AVATAR_URI] = uri
+            if (avatarUri.isNullOrBlank()) prefs.remove(KEY_AVATAR_URI) else prefs[KEY_AVATAR_URI] = avatarUri
         }
     }
 
@@ -59,8 +56,8 @@ internal class DataStoreUserPreferencesRepository(
         context.centloreUserDataStore.edit { it[KEY_DEFAULT_EVENT_NAME] = name.take(16) }
     }
 
-    override suspend fun updateCurrencyCode(code: String) {
-        context.centloreUserDataStore.edit { it[KEY_CURRENCY_CODE] = code }
+    override suspend fun updateCurrencyCode(currencyCode: String) {
+        context.centloreUserDataStore.edit { it[KEY_CURRENCY_CODE] = currencyCode }
     }
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {
@@ -73,14 +70,6 @@ internal class DataStoreUserPreferencesRepository(
 
     override suspend fun setHideMonthlyExpenseByDefault(hidden: Boolean) {
         context.centloreUserDataStore.edit { it[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] = hidden }
-    }
-
-    override suspend fun updateQuickTemplatesSerialized(serialized: String) {
-        context.centloreUserDataStore.edit { it[KEY_QUICK_TEMPLATES] = serialized }
-    }
-
-    override suspend fun updateCustomEventIconsSerialized(serialized: String) {
-        context.centloreUserDataStore.edit { it[KEY_CUSTOM_EVENT_ICONS] = serialized }
     }
 
     override suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData) {
@@ -101,19 +90,39 @@ internal class DataStoreUserPreferencesRepository(
         }
     }
 
+    override suspend fun replaceProfileAndTheme(profile: UserProfileData, theme: ThemeConfigData) {
+        context.centloreUserDataStore.edit { prefs ->
+            prefs[KEY_NICKNAME] = profile.nickname.take(50)
+            val avatar = profile.avatarUri
+            if (avatar.isNullOrBlank()) {
+                prefs.remove(KEY_AVATAR_URI)
+            } else {
+                prefs[KEY_AVATAR_URI] = avatar
+            }
+            prefs[KEY_DEFAULT_EVENT_NAME] = profile.defaultEventName.take(16).ifEmpty { "我的日常" }
+            prefs[KEY_CURRENCY_CODE] = profile.currencyCode.ifBlank { "CNY" }
+            prefs[KEY_PENDING_LIABILITY_CENTS] = profile.pendingLiabilityCents
+            prefs[KEY_ONBOARDING_COMPLETED] = profile.onboardingCompleted
+            prefs[KEY_HIDE_ASSETS_BY_DEFAULT] = profile.hideAssetsByDefault
+            prefs[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] = profile.hideMonthlyExpenseByDefault
+
+            prefs[KEY_APPEARANCE_MODE] = theme.appearanceModeKey
+            prefs[KEY_THEME_PRESET] = theme.presetKey
+            prefs[KEY_USE_CUSTOM_SEED] = theme.useCustomSeed
+            prefs[KEY_CUSTOM_HUE] = theme.customHue
+            prefs[KEY_USE_DYNAMIC_COLOR] = theme.useDynamicColor
+        }
+    }
+
     companion object {
         private val KEY_NICKNAME = stringPreferencesKey("user_nickname")
         private val KEY_AVATAR_URI = stringPreferencesKey("user_avatar_uri")
-        private val KEY_RECORDED_DAYS = intPreferencesKey("user_recorded_days")
         private val KEY_DEFAULT_EVENT_NAME = stringPreferencesKey("default_event_name")
         private val KEY_CURRENCY_CODE = stringPreferencesKey("currency_code")
-        private val KEY_MONTHLY_BUDGET_CENTS = longPreferencesKey("monthly_budget_cents")
         private val KEY_PENDING_LIABILITY_CENTS = longPreferencesKey("pending_liability_cents")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val KEY_HIDE_ASSETS_BY_DEFAULT = booleanPreferencesKey("hide_assets_by_default")
         private val KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT = booleanPreferencesKey("hide_monthly_expense_by_default")
-        private val KEY_QUICK_TEMPLATES = stringPreferencesKey("quick_templates_v1")
-        private val KEY_CUSTOM_EVENT_ICONS = stringPreferencesKey("custom_event_icons_v1")
 
         private val KEY_APPEARANCE_MODE = stringPreferencesKey("theme_appearance_mode")
         private val KEY_THEME_PRESET = stringPreferencesKey("theme_preset")

@@ -1,6 +1,6 @@
 package com.centlore.domain.model
 
-// 表 5：账单内部点单/商品明细表（一笔购物账单可拆分为多条带二级分类的真实消费子项）
+// 表 5：账单内部点单/商品明细表（统一承载「购物拆账清单」与「门店具体点单/吃了什么」）
 data class TransactionItemRecord(
     val id: String,
     val transactionId: String,
@@ -17,4 +17,5 @@ data class TransactionItemRecord(
     val toneKey: String = "SHOPPING_AMBER",
     val stickerKind: String = "GLYPH",
     val stickerValue: String = "",
+    val productId: String? = null,
 )

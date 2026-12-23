@@ -47,11 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.data.formatPhotoEpochDateLabel
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
@@ -92,41 +90,37 @@ fun EventDetailRoute(
     onBack: () -> Unit,
     onRecordIntoEvent: (String) -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    viewModel: EventDetailViewModel = hiltViewModel(),
 ) {
-    val factory = remember(eventId) {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return EventDetailViewModel(initialEventId = eventId) as T
-            }
-        }
-    }
-    val viewModel: EventDetailViewModel = viewModel(
-        key = "event_detail_$eventId",
-        factory = factory,
-    )
     androidx.compose.runtime.LaunchedEffect(eventId) {
         viewModel.bindEvent(eventId)
     }
     val uiState by viewModel.uiState.collectAsState()
+    val standalonePhotosByEvent by viewModel.standaloneEventPhotos.collectAsState()
+    val allBillAttachments by viewModel.allTransactionAttachments.collectAsState()
+    val customEventIcons by viewModel.customEventIcons.collectAsState()
     var showEditEventDialog by remember { mutableStateOf(false) }
 
     EventDetailScreen(
         uiState = uiState,
+        standalonePhotosByEvent = standalonePhotosByEvent,
+        allBillAttachments = allBillAttachments,
         initialSubTab = initialSubTab,
         onBack = onBack,
         onEditEventClick = { showEditEventDialog = true },
         onRecordIntoEvent = { onRecordIntoEvent(uiState.eventId) },
         onTransactionClick = onTransactionClick,
+        onAddStandalonePhotos = { uris -> viewModel.addStandalonePhotos(uris) },
+        onDeleteStandalonePhoto = viewModel::deleteStandalonePhoto,
     )
 
     if (showEditEventDialog) {
         EventEditorDialog(
             editingEvent = uiState.event,
+            customIcons = customEventIcons,
             onDismiss = { showEditEventDialog = false },
             onConfirm = { draft ->
-                LedgerRepository.updateEvent(
-                    eventId = uiState.eventId,
+                viewModel.updateEvent(
                     name = draft.name,
                     glyph = draft.glyph,
                     tone = draft.tone,
@@ -144,11 +138,15 @@ fun EventDetailRoute(
 @Composable
 fun EventDetailScreen(
     uiState: EventDetailUiState,
+    standalonePhotosByEvent: Map<String, List<StandaloneEventPhoto>> = emptyMap(),
+    allBillAttachments: List<TransactionAttachmentRecord> = emptyList(),
     initialSubTab: Int = 1,
     onBack: () -> Unit,
     onEditEventClick: () -> Unit = {},
     onRecordIntoEvent: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
+    onAddStandalonePhotos: (List<Uri>) -> Unit = {},
+    onDeleteStandalonePhoto: (String, String) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -156,11 +154,6 @@ fun EventDetailScreen(
     val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.62f)
     var selectedSubTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
 
-    // 实时聚合：1) 事件无消费独立生活照（必须置于最前，仅展示日期与事件名）；2) 账单备注照片（置后，仅展示备注/日期/金钱）
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        LedgerRepository.ensureStandaloneEventPhotosLoaded(context)
-    }
-    val standalonePhotosByEvent by LedgerRepository.standaloneEventPhotos.collectAsState()
     val standalonePhotos = remember(standalonePhotosByEvent, uiState.eventId) {
         standalonePhotosByEvent[uiState.eventId].orEmpty().sortedByDescending { it.createdAtEpochMs }
     }
@@ -169,12 +162,11 @@ fun EventDetailScreen(
         contract = ActivityResultContracts.PickMultipleVisualMedia(12),
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            LedgerRepository.addStandaloneEventPhotos(context, uiState.eventId, uris)
+            onAddStandalonePhotos(uris)
         }
     }
 
     val txById = remember(uiState.transactions) { uiState.transactions.associateBy { it.id } }
-    val allBillAttachments by LedgerRepository.allTransactionAttachments.collectAsState()
     val existingBillMedia = remember(allBillAttachments, txById) {
         allBillAttachments
             .asSequence()
@@ -754,7 +746,7 @@ fun EventDetailScreen(
                     initialIndex = startIdx,
                     onDismiss = { viewerStartIndex = null },
                     onDeleteStandalonePhoto = { evId, photoId ->
-                        LedgerRepository.deleteStandaloneEventPhoto(context, evId, photoId)
+                        onDeleteStandalonePhoto(evId, photoId)
                     },
                     onNavigateToTransaction = onTransactionClick,
                 )

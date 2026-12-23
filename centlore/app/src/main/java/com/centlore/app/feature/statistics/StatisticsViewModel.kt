@@ -4,12 +4,16 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.app.feature.ledger.resolveTransactionLocalDate
+import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.TransactionAttachmentRecord
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -85,9 +89,13 @@ data class StatisticsUiState(
 
 private val STATS_MONTH_REGEX = Regex("(\\d{1,2})月")
 
-class StatisticsViewModel(
-    repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class StatisticsViewModel @Inject constructor(
+    store: CentloreLedgerStore,
 ) : ViewModel() {
+
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = store.allTransactionAttachments
+    val categories: StateFlow<List<CategoryRecord>> = store.categories
 
     private val periodTab = MutableStateFlow(StatsPeriodTab.MONTH)
     private val kindTab = MutableStateFlow(StatsKindTab.EXPENSE)
@@ -245,7 +253,7 @@ class StatisticsViewModel(
     }
 
     val uiState: StateFlow<StatisticsUiState> = combine(
-        repository.snapshot,
+        store.snapshot,
         periodTab,
         kindTab,
         dimensionTab,
@@ -256,7 +264,7 @@ class StatisticsViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = buildStatsState(
-            snap = repository.snapshot.value,
+            snap = store.snapshot.value,
             period = StatsPeriodTab.MONTH,
             kind = StatsKindTab.EXPENSE,
             dim = StatsDimensionTab.BY_CATEGORY,

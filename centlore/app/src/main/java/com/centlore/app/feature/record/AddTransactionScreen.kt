@@ -81,11 +81,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
+import com.centlore.app.core.designsystem.component.PlusGlyphIcon
+import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.domain.model.MerchantProductRecord
+import kotlinx.coroutines.launch
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
@@ -121,19 +130,15 @@ fun AddTransactionRoute(
     sessionKey: String = "default",
     headerDragModifier: Modifier = Modifier,
 ) {
-    val factory = remember(preselectedEventId, sessionKey) {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                AddTransactionViewModel(initialEventId = preselectedEventId) as T
-        }
-    }
-    val viewModel: AddTransactionViewModel = viewModel(
+    val viewModel: AddTransactionViewModel = hiltViewModel(
         key = "add_tx_${sessionKey}_${preselectedEventId.orEmpty()}",
-        factory = factory,
     )
+    LaunchedEffect(preselectedEventId) {
+        viewModel.bindPreselectedEvent(preselectedEventId)
+    }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
     var pendingShoppingStep by remember(sessionKey) { mutableStateOf<SavedShoppingBill?>(null) }
 
@@ -162,10 +167,12 @@ fun AddTransactionRoute(
                 currencySymbol = currencySymbol.ifEmpty { "¥" },
                 headerDragModifier = headerDragModifier,
                 onSaveAndClose = { items ->
-                    if (items.isNotEmpty()) {
-                        LedgerRepository.replaceTransactionItems(savedShopping.txId, items)
+                    scope.launch {
+                        if (items.isNotEmpty()) {
+                            viewModel.saveShoppingItemsSuspend(savedShopping.txId, items)
+                        }
+                        onClose()
                     }
-                    onClose()
                 },
             )
         } else {
@@ -179,12 +186,15 @@ fun AddTransactionRoute(
                 onAmountChanged = viewModel::onAmountChanged,
                 onSelectCategory = viewModel::onSelectCategory,
                 onToggleSubCategory = viewModel::onToggleSubCategory,
+                onToggleMerchantProduct = viewModel::onToggleMerchantProduct,
+                onIncrementMerchantProduct = viewModel::onIncrementMerchantProduct,
+                onDecrementMerchantProduct = viewModel::onDecrementMerchantProduct,
+                onQuickAddMerchantProduct = viewModel::onQuickAddMerchantProduct,
                 onNoteChanged = viewModel::onNoteChanged,
                 onSelectAccount = viewModel::onSelectAccount,
                 onSelectToAccount = viewModel::onSelectToAccount,
                 onSwapTransferAccounts = viewModel::onSwapTransferAccounts,
                 onSelectEvent = viewModel::onSelectEvent,
-                onApplyQuickTemplate = viewModel::onApplyQuickTemplate,
                 onPickMediaClick = {
                     mediaPickerLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
@@ -193,7 +203,6 @@ fun AddTransactionRoute(
                 onRemoveMedia = viewModel::onRemoveMedia,
                 onSubmit = {
                     viewModel.onSubmit(
-                        context = context,
                         onValidationFailed = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         },
@@ -232,12 +241,16 @@ fun AddTransactionScreen(
     onAmountChanged: (String) -> Unit,
     onSelectCategory: (String) -> Unit,
     onToggleSubCategory: (String) -> Unit = {},
+    onToggleMerchantProduct: (String) -> Unit = {},
+    onIncrementMerchantProduct: (String) -> Unit = {},
+    onDecrementMerchantProduct: (String) -> Unit = {},
+    onQuickAddMerchantProduct: (merchantCategoryId: String, name: String, rawPrice: String) -> Unit = { _, _, _ -> },
     onNoteChanged: (String) -> Unit,
     onSelectAccount: (String) -> Unit,
     onSelectToAccount: (String) -> Unit = {},
     onSwapTransferAccounts: () -> Unit = {},
     onSelectEvent: (String) -> Unit,
-    onApplyQuickTemplate: (amountText: String, targetCategoryNames: Set<String>, remark: String) -> Unit = { _, _, _ -> },
+    @Suppress("UNUSED_PARAMETER") onApplyQuickTemplate: (amountText: String, targetCategoryNames: Set<String>, remark: String) -> Unit = { _, _, _ -> },
     onPickMediaClick: () -> Unit = {},
     onRemoveMedia: (Uri) -> Unit = {},
     onSubmit: () -> Unit,
@@ -250,6 +263,7 @@ fun AddTransactionScreen(
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountPickerMode by remember { mutableStateOf<AccountPickerTarget?>(null) }
     var pickedMediaViewerIndex by remember { mutableStateOf<Int?>(null) }
+    var showQuickAddProductDialog by remember { mutableStateOf(false) }
 
     val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
@@ -621,20 +635,24 @@ fun AddTransactionScreen(
                             }
                         }
 
-                        // 按需滑出的二级细项 / 品牌贴纸行（缓存最近一次非空列表，彻底消除收起与首次打开时的高度抖动）
+                        // 按需滑出的二级「品类通称 + 门店 / 品牌」贴纸区（缓存最近一次非空分组，消除高度抖动）
                         val activeParent = uiState.selectedCategory
                         val hasSubItems = activeParent != null && uiState.subCategories.isNotEmpty()
-                        var cachedSubGroup by remember {
+                        var cachedSubBundle by remember {
                             mutableStateOf(
                                 if (activeParent != null && uiState.subCategories.isNotEmpty()) {
-                                    activeParent.name to uiState.subCategories
+                                    Triple(activeParent.name, uiState.genericSubCategories, uiState.merchantSubCategories)
                                 } else {
                                     null
                                 },
                             )
                         }
                         if (activeParent != null && uiState.subCategories.isNotEmpty()) {
-                            cachedSubGroup = activeParent.name to uiState.subCategories
+                            cachedSubBundle = Triple(
+                                activeParent.name,
+                                uiState.genericSubCategories,
+                                uiState.merchantSubCategories,
+                            )
                         }
 
                         AnimatedVisibility(
@@ -646,7 +664,7 @@ fun AddTransactionScreen(
                                 animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
                             ) + fadeOut(),
                         ) {
-                            cachedSubGroup?.let { (parentName, subItems) ->
+                            cachedSubBundle?.let { (parentName, generics, merchants) ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -656,71 +674,238 @@ fun AddTransactionScreen(
                                         .padding(horizontal = 12.dp, vertical = 11.dp),
                                     verticalArrangement = Arrangement.spacedBy(9.dp),
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.record_sub_bar_title_format, parentName),
-                                        style = TextStyle(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.onSurfaceVariant,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
+                                    val showBothGroups = generics.isNotEmpty() && merchants.isNotEmpty()
+                                    if (generics.isNotEmpty()) {
+                                        Text(
+                                            text = if (showBothGroups) {
+                                                stringResource(R.string.record_sub_group_generic_format, parentName)
+                                            } else {
+                                                stringResource(R.string.record_sub_bar_title_format, parentName)
+                                            },
+                                            style = TextStyle(
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.onSurfaceVariant,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                        SubCategoryStickerRow(
+                                            items = generics,
+                                            selectedSubId = uiState.selectedSubCategoryId,
+                                            onSelect = { id ->
+                                                focusManager.clearFocus()
+                                                onToggleSubCategory(id)
+                                            },
+                                        )
+                                    }
+                                    if (merchants.isNotEmpty()) {
+                                        Text(
+                                            text = if (showBothGroups) {
+                                                stringResource(R.string.record_sub_group_merchant_format, parentName)
+                                            } else {
+                                                stringResource(R.string.record_sub_bar_title_format, parentName)
+                                            },
+                                            style = TextStyle(
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.onSurfaceVariant,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                        SubCategoryStickerRow(
+                                            items = merchants,
+                                            selectedSubId = uiState.selectedSubCategoryId,
+                                            onSelect = { id ->
+                                                focusManager.clearFocus()
+                                                onToggleSubCategory(id)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // 第三层：选中「门店 / 品牌」后按需滑出该店商品菜单（例如 KFC -> 香辣鸡腿堡、薯条；可选点单 + 一键加新品）
+                        val selectedMerchant = uiState.selectedSubCategory?.takeIf { it.isMerchant }
+                        AnimatedVisibility(
+                            visible = selectedMerchant != null,
+                            enter = expandVertically(
+                                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
+                            ) + fadeIn(),
+                            exit = shrinkVertically(
+                                animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
+                            ) + fadeOut(),
+                        ) {
+                            selectedMerchant?.let { merchant ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(cs.primaryContainer.copy(alpha = 0.36f))
+                                        .border(1.dp, cs.primary.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.record_merchant_products_title_format, merchant.name),
+                                            style = TextStyle(
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.primary,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                        val selectedCount = uiState.selectedProductQuantities.values.sum()
+                                        if (selectedCount > 0) {
+                                            Text(
+                                                text = stringResource(R.string.record_merchant_products_selected_format, selectedCount),
+                                                style = TextStyle(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.primary,
+                                                    fontFeatureSettings = TABULAR_NUMS,
+                                                ),
+                                            )
+                                        }
+                                    }
+
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(44.dp)
                                             .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        subItems.forEach { sub ->
-                                            val subSelected = sub.id == uiState.selectedSubCategoryId
-                                            val chipShape = RoundedCornerShape(18.dp)
+                                        uiState.merchantProducts.forEach { prod ->
+                                            val qty = uiState.selectedProductQuantities[prod.id] ?: 0
+                                            val active = qty > 0
+                                            val chipShape = RoundedCornerShape(16.dp)
                                             Row(
                                                 modifier = Modifier
-                                                    .height(44.dp)
+                                                    .height(38.dp)
                                                     .clip(chipShape)
-                                                    .background(
-                                                        if (subSelected) cs.primaryContainer else cs.surface,
-                                                    )
+                                                    .background(if (active) cs.primary else cs.surface)
                                                     .border(
-                                                        width = if (subSelected) 1.5.dp else 1.dp,
-                                                        color = if (subSelected) cs.primary else cs.outlineVariant.copy(alpha = 0.5f),
+                                                        width = 1.dp,
+                                                        color = if (active) cs.primary else cs.outlineVariant.copy(alpha = 0.5f),
                                                         shape = chipShape,
                                                     )
                                                     .clickable(
                                                         interactionSource = remember { MutableInteractionSource() },
                                                         indication = null,
-                                                        role = Role.RadioButton,
+                                                        role = Role.Checkbox,
                                                         onClick = {
                                                             focusManager.clearFocus()
-                                                            onToggleSubCategory(sub.id)
+                                                            onToggleMerchantProduct(prod.id)
                                                         },
                                                     )
-                                                    .padding(start = 6.dp, end = 12.dp),
+                                                    .padding(horizontal = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                             ) {
-                                                CategoryStickerBadge(
-                                                    glyph = sub.glyph,
-                                                    tone = sub.tone,
-                                                    stickerKind = sub.stickerKind,
-                                                    stickerValue = sub.stickerValue,
-                                                    size = 32.dp,
-                                                    iconSize = 15.dp,
-                                                    selected = subSelected,
-                                                )
+                                                if (prod.stickerKind == "EMOJI_TEXT" && prod.stickerValue.isNotBlank()) {
+                                                    Text(text = prod.stickerValue, fontSize = 14.sp)
+                                                }
                                                 Text(
-                                                    text = sub.name,
+                                                    text = prod.name,
                                                     maxLines = 1,
                                                     style = TextStyle(
                                                         fontSize = 12.5.sp,
-                                                        fontWeight = if (subSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (subSelected) cs.primary else cs.onSurface,
-                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (active) cs.onPrimary else cs.onSurface,
                                                     ),
                                                 )
+                                                if (!active && prod.defaultPriceCents != null && prod.defaultPriceCents!! > 0L) {
+                                                    Text(
+                                                        text = "${currencySymbol.ifEmpty { "¥" }}${formatCentsGrouped(prod.defaultPriceCents!!)}",
+                                                        style = TextStyle(
+                                                            fontSize = 11.sp,
+                                                            color = cs.onSurfaceVariant,
+                                                            fontFeatureSettings = TABULAR_NUMS,
+                                                        ),
+                                                    )
+                                                }
+                                                if (active) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(20.dp)
+                                                                .clip(CircleShape)
+                                                                .background(cs.onPrimary.copy(alpha = 0.2f))
+                                                                .clickable(
+                                                                    interactionSource = remember { MutableInteractionSource() },
+                                                                    indication = null,
+                                                                    onClick = { onDecrementMerchantProduct(prod.id) },
+                                                                ),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Text("-", color = cs.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                                        }
+                                                        Text(
+                                                            text = "$qty",
+                                                            style = TextStyle(
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = cs.onPrimary,
+                                                                fontFeatureSettings = TABULAR_NUMS,
+                                                            ),
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(20.dp)
+                                                                .clip(CircleShape)
+                                                                .background(cs.onPrimary.copy(alpha = 0.2f))
+                                                                .clickable(
+                                                                    interactionSource = remember { MutableInteractionSource() },
+                                                                    indication = null,
+                                                                    onClick = { onIncrementMerchantProduct(prod.id) },
+                                                                ),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Text("+", color = cs.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                                        }
+                                                    }
+                                                }
                                             }
+                                        }
+
+                                        // 「+ 添加新品」胶囊
+                                        Row(
+                                            modifier = Modifier
+                                                .height(38.dp)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(cs.surface)
+                                                .border(1.dp, cs.primary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = {
+                                                        focusManager.clearFocus()
+                                                        showQuickAddProductDialog = true
+                                                    },
+                                                )
+                                                .padding(horizontal = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            PlusGlyphIcon(tint = cs.primary, size = 12.dp, strokeWidthDp = 2.2.dp)
+                                            Text(
+                                                text = stringResource(R.string.record_merchant_add_product_chip),
+                                                style = TextStyle(
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = cs.primary,
+                                                ),
+                                            )
                                         }
                                     }
                                 }
@@ -1041,10 +1226,9 @@ fun AddTransactionScreen(
     }
 
     if (eventMenuExpanded) {
-        val snap = LedgerRepository.snapshot.collectAsState().value
         SelectEventBottomSheet(
             title = stringResource(R.string.select_event_default_title),
-            events = snap.resolvedEvents,
+            events = uiState.allEvents,
             selectedEventId = uiState.selectedEventId,
             includeAllOption = false,
             allowCreate = false,
@@ -1055,6 +1239,21 @@ fun AddTransactionScreen(
             onCreateEvent = null,
             onDismiss = { eventMenuExpanded = false },
         )
+    }
+
+    if (showQuickAddProductDialog) {
+        val activeMerchant = uiState.selectedSubCategory?.takeIf { it.isMerchant }
+        if (activeMerchant != null) {
+            QuickAddMerchantProductDialog(
+                merchantName = activeMerchant.name,
+                currencySymbol = currencySymbol.ifEmpty { "¥" },
+                onDismiss = { showQuickAddProductDialog = false },
+                onConfirm = { prodName, rawPrice ->
+                    onQuickAddMerchantProduct(activeMerchant.id, prodName, rawPrice)
+                    showQuickAddProductDialog = false
+                },
+            )
+        }
     }
 
     accountPickerMode?.let { target ->
@@ -1208,6 +1407,147 @@ private fun SelectedAccountCard(
             }
 
             ChevronDownSmallIcon(tint = cs.onSurfaceVariant, size = 16.dp)
+        }
+    }
+}
+
+@Composable
+private fun SubCategoryStickerRow(
+    items: List<RecordCategoryOption>,
+    selectedSubId: String?,
+    onSelect: (String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { sub ->
+            val subSelected = sub.id == selectedSubId
+            val chipShape = RoundedCornerShape(18.dp)
+            Row(
+                modifier = Modifier
+                    .height(44.dp)
+                    .clip(chipShape)
+                    .background(if (subSelected) cs.primaryContainer else cs.surface)
+                    .border(
+                        width = if (subSelected) 1.5.dp else 1.dp,
+                        color = if (subSelected) cs.primary else cs.outlineVariant.copy(alpha = 0.5f),
+                        shape = chipShape,
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(sub.id) },
+                    )
+                    .padding(start = 6.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                CategoryStickerBadge(
+                    glyph = sub.glyph,
+                    tone = sub.tone,
+                    stickerKind = sub.stickerKind,
+                    stickerValue = sub.stickerValue,
+                    size = 32.dp,
+                    iconSize = 15.dp,
+                    selected = subSelected,
+                )
+                Text(
+                    text = sub.name,
+                    maxLines = 1,
+                    style = TextStyle(
+                        fontSize = 12.5.sp,
+                        fontWeight = if (subSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (subSelected) cs.primary else cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAddMerchantProductDialog(
+    merchantName: String,
+    currencySymbol: String,
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, rawPrice: String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    var nameInput by remember { mutableStateOf("") }
+    var priceInput by remember { mutableStateOf("") }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(cs.surface)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.record_merchant_add_product_title_format, merchantName),
+                style = TextStyle(
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Black,
+                    color = cs.onSurface,
+                ),
+            )
+            LabeledExpressiveInputField(
+                label = stringResource(R.string.merchant_product_name_label),
+                value = nameInput,
+                onValueChange = { nameInput = it.take(20) },
+                placeholder = stringResource(R.string.merchant_product_name_placeholder),
+            )
+            LabeledExpressiveInputField(
+                label = stringResource(R.string.merchant_product_price_optional_label, currencySymbol),
+                value = priceInput,
+                onValueChange = { raw ->
+                    val filtered = raw.filter { it.isDigit() || it == '.' }.take(9)
+                    if (filtered.count { it == '.' } <= 1) priceInput = filtered
+                },
+                placeholder = "0.00",
+                keyboardType = KeyboardType.Decimal,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .background(cs.surfaceContainerLow)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onDismiss,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.common_cancel),
+                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                    )
+                }
+                ExpressivePrimaryPillButton(
+                    text = stringResource(R.string.merchant_product_add_confirm),
+                    enabled = nameInput.trim().isNotEmpty(),
+                    heightDp = 48,
+                    modifier = Modifier.weight(1.4f),
+                    onClick = { onConfirm(nameInput.trim(), priceInput.trim()) },
+                )
+            }
         }
     }
 }

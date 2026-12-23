@@ -1,6 +1,7 @@
 package com.centlore.data.di
 
 import android.content.Context
+import com.centlore.data.backup.EncryptedBackupRepository
 import com.centlore.data.biometric.CentloreBiometricAuthenticator
 import com.centlore.data.crypto.DatabasePassphraseProvider
 import com.centlore.data.local.db.CentloreDatabase
@@ -8,6 +9,7 @@ import com.centlore.data.local.storage.AttachmentStorageManager
 import com.centlore.data.repository.DataStoreUserPreferencesRepository
 import com.centlore.data.repository.DefaultSecurityLockRepository
 import com.centlore.data.repository.RoomLedgerDataRepository
+import com.centlore.domain.repository.BackupRepository
 import com.centlore.domain.repository.LedgerDataRepository
 import com.centlore.domain.repository.SecurityLockRepository
 import com.centlore.domain.repository.UserPreferencesRepository
@@ -47,6 +49,10 @@ class CentloreDataContainer(appContext: Context) {
 
     val attachmentStorageManager: AttachmentStorageManager by lazy {
         AttachmentStorageManager(context)
+    }
+
+    val backupRepository: BackupRepository by lazy {
+        EncryptedBackupRepository(context, database, userPreferencesRepository)
     }
 
     val recordTransactionUseCase: RecordTransactionUseCase by lazy {

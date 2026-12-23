@@ -2,8 +2,11 @@ package com.centlore.app.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.centlore.app.core.data.LedgerRepository
+import com.centlore.app.core.data.CentloreLedgerStore
+import com.centlore.app.core.data.CentloreLocalMediaStore
+import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.model.Account
+import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
@@ -12,6 +15,9 @@ import com.centlore.app.core.model.QuickTemplateItem
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.TransactionAttachmentRecord
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,16 +62,22 @@ data class HomeUiState(
     val accounts: List<Account> = emptyList(),
 )
 
-class HomeViewModel(
-    private val repository: LedgerRepository = LedgerRepository,
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    private val store: CentloreLedgerStore,
+    private val mediaStore: CentloreLocalMediaStore,
 ) : ViewModel() {
 
+    val allTransactionAttachments: StateFlow<List<TransactionAttachmentRecord>> = store.allTransactionAttachments
+    val standaloneEventPhotos: StateFlow<Map<String, List<StandaloneEventPhoto>>> = mediaStore.standaloneEventPhotos
+    val customEventIcons: StateFlow<List<CustomEventIconItem>> = store.customEventIcons
+
     private val selectedScopeEventId = MutableStateFlow<String?>(null)
-    private val isAmountMasked = MutableStateFlow(repository.hideMonthlyExpenseByDefault.value)
+    private val isAmountMasked = MutableStateFlow(store.hideMonthlyExpenseByDefault.value)
 
     init {
         viewModelScope.launch {
-            repository.hideMonthlyExpenseByDefault.drop(1).collect { defaultHidden ->
+            store.hideMonthlyExpenseByDefault.drop(1).collect { defaultHidden ->
                 isAmountMasked.value = defaultHidden
             }
         }
@@ -119,8 +131,8 @@ class HomeViewModel(
     }
 
     val uiState: StateFlow<HomeUiState> = combine(
-        repository.snapshot,
-        repository.categories,
+        store.snapshot,
+        store.categories,
         selectedScopeEventId,
         isAmountMasked,
     ) { snap, cats, scopeEventId, masked ->
@@ -129,10 +141,10 @@ class HomeViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = buildHomeState(
-            snap = repository.snapshot.value,
-            cats = repository.categories.value,
+            snap = store.snapshot.value,
+            cats = store.categories.value,
             scopeEventId = null,
-            masked = repository.hideMonthlyExpenseByDefault.value,
+            masked = store.hideMonthlyExpenseByDefault.value,
         ),
     )
 
@@ -153,7 +165,7 @@ class HomeViewModel(
         startDateIso: String? = null,
         endDateIso: String? = null,
     ) {
-        val id = repository.createEvent(
+        val id = store.createEvent(
             name = name,
             glyph = glyph,
             tone = tone,
@@ -173,7 +185,7 @@ class HomeViewModel(
         tone: FlowerSemanticTone,
         accountName: String,
     ) {
-        repository.addQuickTemplate(
+        store.addQuickTemplate(
             title = title,
             amountCents = amountCents,
             categoryName = categoryName,
@@ -184,12 +196,20 @@ class HomeViewModel(
     }
 
     fun deleteQuickTemplate(templateId: String) {
-        repository.deleteQuickTemplate(templateId)
+        store.deleteQuickTemplate(templateId)
+    }
+
+    fun deleteStandaloneEventPhoto(eventId: String, photoId: String) {
+        mediaStore.deleteStandaloneEventPhoto(eventId, photoId)
+    }
+
+    fun deleteTransactionAttachment(attachmentId: String, relativePath: String?) {
+        mediaStore.deleteTransactionAttachment(attachmentId, relativePath)
     }
 
     fun recordQuickTemplate(template: QuickTemplateItem) {
         val targetEventId = selectedScopeEventId.value ?: "ev_default"
-        repository.addTransaction(
+        store.addTransactionAsync(
             kind = TransactionKind.EXPENSE,
             amountCents = template.amountCents,
             categoryName = template.categoryName,

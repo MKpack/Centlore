@@ -2,7 +2,10 @@ package com.centlore.domain.repository
 
 import com.centlore.domain.model.AccountRecord
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.CustomEventIconRecord
 import com.centlore.domain.model.LifeEventRecord
+import com.centlore.domain.model.MerchantProductRecord
+import com.centlore.domain.model.QuickTemplateRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionDetailAggregate
 import com.centlore.domain.model.TransactionItemRecord
@@ -23,12 +26,12 @@ interface LedgerDataRepository {
     suspend fun upsertEvent(event: LifeEventRecord)
     suspend fun updateDefaultEventName(name: String)
 
-    // 表 3：预置与自定义分类
+    // 表 3：预置与自定义分类（含一级大类、二级通称与二级门店/品牌）
     fun observeCategories(includeArchived: Boolean = false): Flow<List<CategoryRecord>>
     suspend fun upsertCategory(category: CategoryRecord)
     suspend fun setCategoryArchived(categoryId: String, archived: Boolean)
 
-    // 表 4 + 表 5 + 表 6：主账单、点单明细与关联图片
+    // 表 4 + 表 5 + 表 6：主账单、点单/购物明细与关联图片
     fun observeTransactions(): Flow<List<TransactionRecord>>
     fun observeTransactionsByEvent(eventId: String): Flow<List<TransactionRecord>>
     fun observeTransactionDetail(transactionId: String): Flow<TransactionDetailAggregate?>
@@ -36,6 +39,24 @@ interface LedgerDataRepository {
     fun observeTransactionItems(transactionId: String): Flow<List<TransactionItemRecord>>
     fun observeAllTransactionAttachments(): Flow<List<TransactionAttachmentRecord>> = flowOf(emptyList())
     fun observeTransactionAttachments(transactionId: String): Flow<List<TransactionAttachmentRecord>>
+
+    // 表 7：门店商品 / 个人常点菜单库
+    fun observeAllMerchantProducts(includeArchived: Boolean = false): Flow<List<MerchantProductRecord>> = flowOf(emptyList())
+    fun observeMerchantProducts(merchantCategoryId: String): Flow<List<MerchantProductRecord>> = flowOf(emptyList())
+    suspend fun upsertMerchantProduct(product: MerchantProductRecord) {}
+    suspend fun incrementMerchantProductUsage(productIds: List<String>, usedAtEpochMs: Long) {}
+    suspend fun setMerchantProductArchived(productId: String, archived: Boolean) {}
+    suspend fun deleteMerchantProduct(productId: String) {}
+
+    // 表 8：快捷记账模板
+    fun observeQuickTemplates(): Flow<List<QuickTemplateRecord>> = flowOf(emptyList())
+    suspend fun upsertQuickTemplate(template: QuickTemplateRecord) {}
+    suspend fun deleteQuickTemplate(templateId: String) {}
+
+    // 表 9：自定义事件图标
+    fun observeCustomEventIcons(): Flow<List<CustomEventIconRecord>> = flowOf(emptyList())
+    suspend fun upsertCustomEventIcon(icon: CustomEventIconRecord) {}
+    suspend fun deleteCustomEventIcon(iconId: String) {}
 
     suspend fun recordTransactionWithBalanceUpdate(
         tx: TransactionRecord,

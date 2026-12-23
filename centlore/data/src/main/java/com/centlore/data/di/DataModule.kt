@@ -3,6 +3,7 @@ package com.centlore.data.di
 import android.content.Context
 import com.centlore.data.biometric.CentloreBiometricAuthenticator
 import com.centlore.data.local.storage.AttachmentStorageManager
+import com.centlore.domain.repository.BackupRepository
 import com.centlore.domain.repository.LedgerDataRepository
 import com.centlore.domain.repository.SecurityLockRepository
 import com.centlore.domain.repository.UserPreferencesRepository
@@ -57,6 +58,12 @@ object DataModule {
     fun provideAttachmentStorageManager(
         container: CentloreDataContainer,
     ): AttachmentStorageManager = container.attachmentStorageManager
+
+    @Provides
+    @Singleton
+    fun provideBackupRepository(
+        container: CentloreDataContainer,
+    ): BackupRepository = container.backupRepository
 
     @Provides
     @Singleton
