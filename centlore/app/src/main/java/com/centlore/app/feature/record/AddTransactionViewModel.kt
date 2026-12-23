@@ -13,6 +13,7 @@ import com.centlore.app.R
 import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.data.CentloreLocalMediaStore
 import com.centlore.app.core.data.LedgerSnapshot
+import com.centlore.app.core.data.MediaPersistRequest
 import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
@@ -63,6 +64,7 @@ data class RecordEventOption(
 data class PickedMediaItem(
     val uri: Uri,
     val isVideo: Boolean,
+    val capturedAtEpochMs: Long = System.currentTimeMillis(),
 )
 
 data class AddTransactionUiState(
@@ -452,15 +454,41 @@ class AddTransactionViewModel @Inject constructor(
         val resolver = context.applicationContext.contentResolver
         val existing = pickedMedia.value
         val existingSet = existing.map { it.uri }.toSet()
-        val added = uris
+        val candidates = uris
             .filterNot { it in existingSet }
             .take((MAX_MEDIA_COUNT - existing.size).coerceAtLeast(0))
-            .map { uri ->
+        if (candidates.isEmpty()) return
+        viewModelScope.launch {
+            val added = candidates.map { uri ->
                 val mime = resolver.getType(uri).orEmpty()
-                PickedMediaItem(uri = uri, isVideo = mime.startsWith("video/"))
+                val isVideo = mime.startsWith("video/")
+                val capturedMs = mediaStore.extractCaptureEpochMs(uri, isVideo)
+                PickedMediaItem(uri = uri, isVideo = isVideo, capturedAtEpochMs = capturedMs)
             }
-        if (added.isNotEmpty()) {
-            pickedMedia.value = existing + added
+            pickedMedia.update { cur ->
+                val curSet = cur.map { it.uri }.toSet()
+                val fresh = added.filterNot { it.uri in curSet }
+                (cur + fresh).take(MAX_MEDIA_COUNT)
+            }
+        }
+    }
+
+    fun onAddCapturedPhoto(uri: Uri) {
+        val nowMs = System.currentTimeMillis()
+        pickedMedia.update { cur ->
+            if (cur.size >= MAX_MEDIA_COUNT || cur.any { it.uri == uri }) {
+                cur
+            } else {
+                cur + PickedMediaItem(uri = uri, isVideo = false, capturedAtEpochMs = nowMs)
+            }
+        }
+    }
+
+    fun onReplaceMediaUri(oldUri: Uri, newUri: Uri) {
+        pickedMedia.update { cur ->
+            cur.map { item ->
+                if (item.uri == oldUri) item.copy(uri = newUri) else item
+            }
         }
     }
 
@@ -516,7 +544,13 @@ class AddTransactionViewModel @Inject constructor(
 
         validationErrorRes.value = null
         isSaving.value = true
-        val mediaSnapshot = state.pickedMedia.map { it.uri to it.isVideo }
+        val mediaSnapshot = state.pickedMedia.map {
+            MediaPersistRequest(
+                uri = it.uri,
+                isVideo = it.isVideo,
+                capturedAtEpochMs = it.capturedAtEpochMs,
+            )
+        }
         val chosenCat = state.effectiveCategory
         val remarkSnapshot = noteInput.trim()
         val isShopping = state.isShoppingCategory

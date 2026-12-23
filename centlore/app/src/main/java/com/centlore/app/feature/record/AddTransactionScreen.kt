@@ -90,7 +90,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
+import com.centlore.app.core.data.createPrivateCameraOutputUri
+import com.centlore.app.core.data.formatPhotoCompactTimestamp
+import com.centlore.app.core.data.formatPhotoDateTimeLabel
+import com.centlore.app.core.designsystem.component.CentlorePhotoEditorDialog
 import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
+import com.centlore.app.core.designsystem.component.PencilEditIcon
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.domain.model.MerchantProductRecord
@@ -150,6 +155,17 @@ fun AddTransactionRoute(
         }
     }
 
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    val takePictureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success: Boolean ->
+        val captured = pendingCameraUri
+        pendingCameraUri = null
+        if (success && captured != null) {
+            viewModel.onAddCapturedPhoto(captured)
+        }
+    }
+
     AnimatedContent(
         targetState = pendingShoppingStep,
         transitionSpec = {
@@ -199,6 +215,16 @@ fun AddTransactionRoute(
                     mediaPickerLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
                     )
+                },
+                onTakePhotoClick = {
+                    runCatching {
+                        val (uri, _) = createPrivateCameraOutputUri(context)
+                        pendingCameraUri = uri
+                        takePictureLauncher.launch(uri)
+                    }
+                },
+                onEditMedia = { oldUri, newUri ->
+                    viewModel.onReplaceMediaUri(oldUri, newUri)
                 },
                 onRemoveMedia = viewModel::onRemoveMedia,
                 onSubmit = {
@@ -252,6 +278,8 @@ fun AddTransactionScreen(
     onSelectEvent: (String) -> Unit,
     @Suppress("UNUSED_PARAMETER") onApplyQuickTemplate: (amountText: String, targetCategoryNames: Set<String>, remark: String) -> Unit = { _, _, _ -> },
     onPickMediaClick: () -> Unit = {},
+    onTakePhotoClick: () -> Unit = {},
+    onEditMedia: (oldUri: Uri, newUri: Uri) -> Unit = { _, _ -> },
     onRemoveMedia: (Uri) -> Unit = {},
     onSubmit: () -> Unit,
 ) {
@@ -263,6 +291,7 @@ fun AddTransactionScreen(
     var eventMenuExpanded by remember { mutableStateOf(false) }
     var accountPickerMode by remember { mutableStateOf<AccountPickerTarget?>(null) }
     var pickedMediaViewerIndex by remember { mutableStateOf<Int?>(null) }
+    var editingMediaUri by remember { mutableStateOf<Uri?>(null) }
     var showQuickAddProductDialog by remember { mutableStateOf(false) }
 
     val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
@@ -1110,6 +1139,48 @@ fun AddTransactionScreen(
                         ) {
                             if (uiState.pickedMedia.size < AddTransactionViewModel.MAX_MEDIA_COUNT) {
                                 val dashColor = cs.outline
+                                // 直接拍照（存私有目录，绝不写入系统相册）
+                                Column(
+                                    modifier = Modifier
+                                        .size(76.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(cs.surface)
+                                        .drawBehind {
+                                            drawRoundRect(
+                                                color = dashColor.copy(alpha = 0.55f),
+                                                cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                                                style = Stroke(
+                                                    width = 1.4.dp.toPx(),
+                                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
+                                                ),
+                                            )
+                                        }
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = {
+                                                focusManager.clearFocus()
+                                                onTakePhotoClick()
+                                            },
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    RecordCameraOutlineIcon(tint = cs.primary, size = 22.dp)
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(
+                                        text = stringResource(R.string.record_media_camera_label),
+                                        style = TextStyle(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = cs.primary,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+
+                                // 从相册选取（自动读取照片原始拍摄日期时间）
                                 Column(
                                     modifier = Modifier
                                         .size(76.dp)
@@ -1154,7 +1225,7 @@ fun AddTransactionScreen(
                             uiState.pickedMedia.forEachIndexed { idx, item ->
                                 Box(
                                     modifier = Modifier
-                                        .size(76.dp)
+                                        .size(width = 86.dp, height = 76.dp)
                                         .clip(RoundedCornerShape(18.dp))
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
@@ -1166,8 +1237,29 @@ fun AddTransactionScreen(
                                     LocalMediaThumbnail(
                                         uri = item.uri,
                                         isVideo = item.isVideo,
+                                        timestampLabel = formatPhotoCompactTimestamp(item.capturedAtEpochMs),
                                         modifier = Modifier.fillMaxSize(),
                                     )
+                                    // 左上角「编辑图片」裁剪按钮（支持对选取或拍摄的图片立即裁剪/旋转）
+                                    if (!item.isVideo) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(4.dp)
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(cs.primary.copy(alpha = 0.88f))
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = { editingMediaUri = item.uri },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            PencilEditIcon(tint = cs.onPrimary, size = 11.dp)
+                                        }
+                                    }
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
@@ -1218,10 +1310,27 @@ fun AddTransactionScreen(
                     id = "picked_$idx",
                     uri = item.uri,
                     isVideo = item.isVideo,
+                    dateLabel = formatPhotoDateTimeLabel(item.capturedAtEpochMs),
                 )
             },
             initialIndex = startIdx,
             onDismiss = { pickedMediaViewerIndex = null },
+            onEditPhoto = { target ->
+                val uri = target.uri ?: return@CentloreMediaViewerDialog
+                pickedMediaViewerIndex = null
+                editingMediaUri = uri
+            },
+        )
+    }
+
+    editingMediaUri?.let { targetUri ->
+        CentlorePhotoEditorDialog(
+            sourceUri = targetUri,
+            onDismiss = { editingMediaUri = null },
+            onEdited = { editedUri ->
+                onEditMedia(targetUri, editedUri)
+                editingMediaUri = null
+            },
         )
     }
 
@@ -1549,6 +1658,37 @@ private fun QuickAddMerchantProductDialog(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun RecordCameraOutlineIcon(tint: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val stroke = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val body = Path().apply {
+            moveTo(4f * u, 8.2f * u)
+            lineTo(7.4f * u, 8.2f * u)
+            lineTo(9.1f * u, 5.6f * u)
+            lineTo(14.9f * u, 5.6f * u)
+            lineTo(16.6f * u, 8.2f * u)
+            lineTo(20f * u, 8.2f * u)
+            quadraticTo(21.4f * u, 8.2f * u, 21.4f * u, 9.6f * u)
+            lineTo(21.4f * u, 17.8f * u)
+            quadraticTo(21.4f * u, 19.2f * u, 20f * u, 19.2f * u)
+            lineTo(4f * u, 19.2f * u)
+            quadraticTo(2.6f * u, 19.2f * u, 2.6f * u, 17.8f * u)
+            lineTo(2.6f * u, 9.6f * u)
+            quadraticTo(2.6f * u, 8.2f * u, 4f * u, 8.2f * u)
+            close()
+        }
+        drawPath(body, color = tint, style = stroke)
+        drawCircle(
+            color = tint,
+            radius = 3.5f * u,
+            center = Offset(12f * u, 13.7f * u),
+            style = stroke,
+        )
     }
 }
 

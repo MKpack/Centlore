@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
+import com.centlore.app.core.data.formatPhotoCompactTimestamp
+import com.centlore.app.core.data.formatPhotoDateTimeLabel
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
@@ -402,7 +404,7 @@ fun CategoryDrilldownSheet(
                                 isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
                                     isVideoFilePath(att.relativePath),
                                 title = tx?.note?.trim().orEmpty(),
-                                dateLabel = tx?.dateGroupLabel ?: periodCaption,
+                                dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
                                 amountLabel = tx?.let { "-¥${formatCentsGrouped(it.amountCents)}" }.orEmpty(),
                                 glyph = tx?.glyph,
                                 tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
@@ -445,6 +447,7 @@ fun CategoryDrilldownSheet(
                                         file = file,
                                         isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
                                             isVideoFilePath(att.relativePath),
+                                        timestampLabel = formatPhotoCompactTimestamp(att.createdAtEpochMs),
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
@@ -482,6 +485,7 @@ fun CategoryDrilldownSheet(
                                 transaction = tx,
                                 shape = contiguousGroupItemShape(idx, slice.transactions.size),
                                 showEventBadge = true,
+                                showDateWithTime = true,
                                 onClick = { onTransactionClick(tx.id) },
                             )
                         }

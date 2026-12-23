@@ -116,6 +116,7 @@ fun CentloreMediaViewerDialog(
     items: List<MediaViewerItem>,
     initialIndex: Int = 0,
     onDismiss: () -> Unit,
+    onEditPhoto: ((MediaViewerItem) -> Unit)? = null,
     onDeleteStandalonePhoto: ((eventId: String, photoId: String) -> Unit)? = null,
     onDeleteBillAttachment: ((attachmentId: String, relativePath: String?) -> Unit)? = null,
     onNavigateToTransaction: ((txId: String) -> Unit)? = null,
@@ -226,30 +227,57 @@ fun CentloreMediaViewerDialog(
                         Spacer(Modifier.size(44.dp))
                     }
 
-                    if (showDeleteAction && currentItem != null) {
-                        val isDirect = canDirectDeleteStandalone || canDirectDeleteBill
-                        FilledTonalIconButton(
-                            onClick = {
-                                if (isDirect) {
-                                    pendingDirectDeleteItem = currentItem
-                                } else {
-                                    pendingBillRedirectTxId = currentItem.transactionId
-                                }
-                            },
-                            shape = CircleShape,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = if (isDirect) cs.errorContainer else cs.primaryContainer,
-                                contentColor = if (isDirect) cs.error else cs.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            TrashCanIcon(
-                                tint = if (isDirect) cs.error else cs.onPrimaryContainer,
-                                size = 18.dp,
-                            )
+                    val canEditCurrent = onEditPhoto != null &&
+                        currentItem != null &&
+                        !currentItem.isVideo &&
+                        (currentItem.uri != null || currentItem.file != null)
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (canEditCurrent && currentItem != null) {
+                            FilledTonalIconButton(
+                                onClick = { onEditPhoto(currentItem) },
+                                shape = CircleShape,
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = cs.primaryContainer,
+                                    contentColor = cs.onPrimaryContainer,
+                                ),
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                PencilEditIcon(
+                                    tint = cs.onPrimaryContainer,
+                                    size = 18.dp,
+                                )
+                            }
                         }
-                    } else {
-                        Spacer(Modifier.size(44.dp))
+
+                        if (showDeleteAction && currentItem != null) {
+                            val isDirect = canDirectDeleteStandalone || canDirectDeleteBill
+                            FilledTonalIconButton(
+                                onClick = {
+                                    if (isDirect) {
+                                        pendingDirectDeleteItem = currentItem
+                                    } else {
+                                        pendingBillRedirectTxId = currentItem.transactionId
+                                    }
+                                },
+                                shape = CircleShape,
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = if (isDirect) cs.errorContainer else cs.primaryContainer,
+                                    contentColor = if (isDirect) cs.error else cs.onPrimaryContainer,
+                                ),
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                TrashCanIcon(
+                                    tint = if (isDirect) cs.error else cs.onPrimaryContainer,
+                                    size = 18.dp,
+                                )
+                            }
+                        } else if (!canEditCurrent) {
+                            Spacer(Modifier.size(44.dp))
+                        }
                     }
                 }
             }

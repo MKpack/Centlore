@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.data.CentloreLedgerStore
 import com.centlore.app.core.data.CentloreLocalMediaStore
+import com.centlore.app.core.data.MediaPersistRequest
 import com.centlore.app.core.data.StandaloneEventPhoto
 import com.centlore.app.core.model.CustomEventIconItem
 import com.centlore.app.core.model.FlowerSemanticTone
@@ -218,6 +219,13 @@ class EventDetailViewModel @Inject constructor(
     fun addStandalonePhotos(uris: List<Uri>) {
         mediaStore.addStandaloneEventPhotos(uiState.value.eventId, uris)
     }
+
+    fun addStandaloneMediaRequests(requests: List<MediaPersistRequest>) {
+        mediaStore.addStandaloneEventMediaRequests(uiState.value.eventId, requests)
+    }
+
+    suspend fun extractCaptureEpochMs(uri: Uri, isVideo: Boolean): Long =
+        mediaStore.extractCaptureEpochMs(uri, isVideo)
 
     fun deleteStandalonePhoto(eventId: String, photoId: String) {
         mediaStore.deleteStandaloneEventPhoto(eventId, photoId)

@@ -33,6 +33,7 @@ data class TimelinePhotoTile(
     val transactionId: String? = null,
     val localFile: File? = null,
     val isVideo: Boolean = false,
+    val capturedAtEpochMs: Long = 0L,
     val sampleArtKey: String? = null,
 )
 

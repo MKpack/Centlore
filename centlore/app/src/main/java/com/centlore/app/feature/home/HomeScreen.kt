@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.StandaloneEventPhoto
+import com.centlore.app.core.data.formatPhotoCompactTimestamp
+import com.centlore.app.core.data.formatPhotoDateTimeLabel
 import com.centlore.app.core.data.formatPhotoEpochDateLabel
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
@@ -526,6 +528,7 @@ fun HomeScreen(
                             TransactionRowItem(
                                 transaction = tx,
                                 shape = contiguousGroupItemShape(idx, uiState.recentTransactions.size),
+                                showDateWithTime = true,
                                 isAmountMasked = uiState.isAmountMasked,
                                 onClick = { onTransactionClick(tx.id) },
                             )
@@ -779,6 +782,7 @@ private fun HomeEventScopeContent(
                 transaction = tx,
                 shape = contiguousGroupItemShape(idx, evTxs.size),
                 showEventBadge = false,
+                showDateWithTime = true,
                 isAmountMasked = isAmountMasked,
                 onClick = { onTransactionClick(tx.id) },
             )
@@ -829,19 +833,19 @@ private fun HomeEventScopeContent(
             }
     }
     var homeMediaViewerIndex by remember { mutableStateOf<Int?>(null) }
-    val homeMediaViewerItems = remember(standaloneForEvent, existingEventMedia, txById, event.name, event.glyph, event.id) {
+    val homeMediaPairs = remember(standaloneForEvent, existingEventMedia, txById, event.name, event.glyph, event.id) {
         val standaloneItems = standaloneForEvent.map { sp ->
             MediaViewerItem(
                 id = sp.id,
                 file = sp.file,
                 isVideo = sp.isVideo,
                 title = event.name,
-                dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
+                dateLabel = formatPhotoDateTimeLabel(sp.createdAtEpochMs),
                 amountLabel = "",
                 glyph = event.glyph,
                 tone = FlowerSemanticTone.PRIMARY_CONTAINER,
                 standaloneEventId = event.id,
-            )
+            ) to formatPhotoCompactTimestamp(sp.createdAtEpochMs)
         }
         val billItems = existingEventMedia.map { (att, file) ->
             val tx = txById[att.transactionId]
@@ -858,7 +862,7 @@ private fun HomeEventScopeContent(
                 file = file,
                 isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
                 title = tx?.note?.trim().orEmpty(),
-                dateLabel = tx?.dateGroupLabel.orEmpty(),
+                dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
                 amountLabel = amt,
                 glyph = tx?.glyph,
                 tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
@@ -866,10 +870,11 @@ private fun HomeEventScopeContent(
                 stickerValue = tx?.stickerValue.orEmpty(),
                 transactionId = tx?.id,
                 relativePath = att.relativePath,
-            )
+            ) to formatPhotoCompactTimestamp(att.createdAtEpochMs)
         }
         (standaloneItems + billItems).take(8)
     }
+    val homeMediaViewerItems = remember(homeMediaPairs) { homeMediaPairs.map { it.first } }
 
     if (homeMediaViewerItems.isEmpty()) {
         Box(
@@ -897,7 +902,7 @@ private fun HomeEventScopeContent(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            homeMediaViewerItems.forEachIndexed { idx, item ->
+            homeMediaPairs.forEachIndexed { idx, (item, compactTs) ->
                 val file = item.file ?: return@forEachIndexed
                 Box(
                     modifier = Modifier
@@ -912,6 +917,7 @@ private fun HomeEventScopeContent(
                     LocalMediaThumbnail(
                         file = file,
                         isVideo = item.isVideo,
+                        timestampLabel = compactTs,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -1052,7 +1058,7 @@ private fun HomeRecentAlbumSection(
             }
     }
 
-    val viewerItems = remember(allStandalone, recentBillMedia, txById, eventById, eventNameById, defaultEventName) {
+    val viewerPairs = remember(allStandalone, recentBillMedia, txById, eventById, eventNameById, defaultEventName) {
         val standaloneItems = allStandalone.map { sp ->
             val ev = eventById[sp.eventId]
             MediaViewerItem(
@@ -1060,12 +1066,12 @@ private fun HomeRecentAlbumSection(
                 file = sp.file,
                 isVideo = sp.isVideo,
                 title = eventNameById[sp.eventId] ?: defaultEventName,
-                dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
+                dateLabel = formatPhotoDateTimeLabel(sp.createdAtEpochMs),
                 amountLabel = "",
                 glyph = ev?.glyph ?: GlyphKind.DAILY_JOURNAL,
                 tone = FlowerSemanticTone.PRIMARY_CONTAINER,
                 standaloneEventId = sp.eventId,
-            )
+            ) to formatPhotoCompactTimestamp(sp.createdAtEpochMs)
         }
         val billItems = recentBillMedia.map { (att, file) ->
             val tx = txById[att.transactionId]
@@ -1082,7 +1088,7 @@ private fun HomeRecentAlbumSection(
                 file = file,
                 isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
                 title = tx?.note?.trim().orEmpty(),
-                dateLabel = tx?.dateGroupLabel.orEmpty(),
+                dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
                 amountLabel = amt,
                 glyph = tx?.glyph,
                 tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
@@ -1090,10 +1096,11 @@ private fun HomeRecentAlbumSection(
                 stickerValue = tx?.stickerValue.orEmpty(),
                 transactionId = tx?.id,
                 relativePath = att.relativePath,
-            )
+            ) to formatPhotoCompactTimestamp(att.createdAtEpochMs)
         }
         (standaloneItems + billItems).take(12)
     }
+    val viewerItems = remember(viewerPairs) { viewerPairs.map { it.first } }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     Row(
@@ -1145,7 +1152,7 @@ private fun HomeRecentAlbumSection(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            viewerItems.forEachIndexed { idx, item ->
+            viewerPairs.forEachIndexed { idx, (item, compactTs) ->
                 val file = item.file ?: return@forEachIndexed
                 Box(
                     modifier = Modifier
@@ -1160,6 +1167,7 @@ private fun HomeRecentAlbumSection(
                     LocalMediaThumbnail(
                         file = file,
                         isVideo = item.isVideo,
+                        timestampLabel = compactTs,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

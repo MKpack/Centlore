@@ -47,10 +47,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
+import com.centlore.app.core.data.MediaPersistRequest
 import com.centlore.app.core.data.StandaloneEventPhoto
+import com.centlore.app.core.data.createPrivateCameraOutputUri
+import com.centlore.app.core.data.formatPhotoCompactTimestamp
+import com.centlore.app.core.data.formatPhotoDateTimeLabel
 import com.centlore.app.core.data.formatPhotoEpochDateLabel
+import com.centlore.app.core.designsystem.component.CentlorePhotoEditorDialog
+import com.centlore.app.core.designsystem.component.CloseCrossIcon
+import kotlinx.coroutines.launch
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
@@ -110,7 +121,8 @@ fun EventDetailRoute(
         onEditEventClick = { showEditEventDialog = true },
         onRecordIntoEvent = { onRecordIntoEvent(uiState.eventId) },
         onTransactionClick = onTransactionClick,
-        onAddStandalonePhotos = { uris -> viewModel.addStandalonePhotos(uris) },
+        onExtractCaptureEpochMs = viewModel::extractCaptureEpochMs,
+        onAddStandaloneMediaRequests = { reqs -> viewModel.addStandaloneMediaRequests(reqs) },
         onDeleteStandalonePhoto = viewModel::deleteStandalonePhoto,
     )
 
@@ -145,11 +157,13 @@ fun EventDetailScreen(
     onEditEventClick: () -> Unit = {},
     onRecordIntoEvent: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
-    onAddStandalonePhotos: (List<Uri>) -> Unit = {},
+    onExtractCaptureEpochMs: suspend (Uri, Boolean) -> Long = { _, _ -> System.currentTimeMillis() },
+    onAddStandaloneMediaRequests: (List<MediaPersistRequest>) -> Unit = {},
     onDeleteStandalonePhoto: (String, String) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isDark = LocalCentloreSemanticPalettes.current.isDark
     val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.62f)
     var selectedSubTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
@@ -158,11 +172,47 @@ fun EventDetailScreen(
         standalonePhotosByEvent[uiState.eventId].orEmpty().sortedByDescending { it.createdAtEpochMs }
     }
 
+    // 待确认添加的相册照片队列（支持选图/拍照后先预览拍摄日期时间与裁剪编辑，再确认写入事件相册）
+    var pendingUploads by remember { mutableStateOf<List<MediaPersistRequest>>(emptyList()) }
+    var editingPendingUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(12),
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            onAddStandalonePhotos(uris)
+            scope.launch {
+                val resolver = context.applicationContext.contentResolver
+                val staged = uris.map { uri ->
+                    val mime = resolver.getType(uri).orEmpty()
+                    val isVideo = mime.startsWith("video/")
+                    val ts = onExtractCaptureEpochMs(uri, isVideo)
+                    MediaPersistRequest(uri = uri, isVideo = isVideo, capturedAtEpochMs = ts)
+                }
+                pendingUploads = pendingUploads + staged
+            }
+        }
+    }
+
+    val takePictureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success: Boolean ->
+        val captured = pendingCameraUri
+        pendingCameraUri = null
+        if (success && captured != null) {
+            pendingUploads = pendingUploads + MediaPersistRequest(
+                uri = captured,
+                isVideo = false,
+                capturedAtEpochMs = System.currentTimeMillis(),
+            )
+        }
+    }
+
+    fun launchPrivateCamera() {
+        runCatching {
+            val (uri, _) = createPrivateCameraOutputUri(context)
+            pendingCameraUri = uri
+            takePictureLauncher.launch(uri)
         }
     }
 
@@ -179,20 +229,20 @@ fun EventDetailScreen(
             .toList()
     }
 
-    // 合并预览序列：独立生活照严格置于账单备注照片之前，并强绑定事件/分类图标与删除路由
-    val viewerItems = remember(standalonePhotos, existingBillMedia, txById, uiState.title, uiState.glyph, uiState.eventId) {
+    // 合并预览序列：独立生活照严格置于账单备注照片之前，每张均携带精确拍摄日期时间
+    val viewerItemsWithCompactTs = remember(standalonePhotos, existingBillMedia, txById, uiState.title, uiState.glyph, uiState.eventId) {
         val standaloneItems = standalonePhotos.map { sp ->
             MediaViewerItem(
                 id = sp.id,
                 file = sp.file,
                 isVideo = sp.isVideo,
                 title = uiState.title,
-                dateLabel = formatPhotoEpochDateLabel(sp.createdAtEpochMs),
+                dateLabel = formatPhotoDateTimeLabel(sp.createdAtEpochMs),
                 amountLabel = "",
                 glyph = uiState.glyph,
                 tone = FlowerSemanticTone.PRIMARY_CONTAINER,
                 standaloneEventId = uiState.eventId,
-            )
+            ) to formatPhotoCompactTimestamp(sp.createdAtEpochMs)
         }
         val billItems = existingBillMedia.map { (att, file) ->
             val tx = txById[att.transactionId]
@@ -209,7 +259,7 @@ fun EventDetailScreen(
                 file = file,
                 isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
                 title = tx?.note?.trim().orEmpty(),
-                dateLabel = tx?.dateGroupLabel.orEmpty(),
+                dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
                 amountLabel = amtText,
                 glyph = tx?.glyph,
                 tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
@@ -217,10 +267,11 @@ fun EventDetailScreen(
                 stickerValue = tx?.stickerValue.orEmpty(),
                 transactionId = tx?.id,
                 relativePath = att.relativePath,
-            )
+            ) to formatPhotoCompactTimestamp(att.createdAtEpochMs)
         }
         standaloneItems + billItems
     }
+    val viewerItems = remember(viewerItemsWithCompactTs) { viewerItemsWithCompactTs.map { it.first } }
     var viewerStartIndex by remember { mutableStateOf<Int?>(null) }
 
     CentloreCanvas {
@@ -513,33 +564,58 @@ fun EventDetailScreen(
                                 fontFeatureSettings = TABULAR_NUMS,
                             ),
                         )
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(cs.primaryContainer)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {
-                                        photoPickerLauncher.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                                        )
-                                    },
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(cs.primaryContainer)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = ::launchPrivateCamera,
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.event_album_take_photo_btn),
+                                    style = TextStyle(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
                                 )
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            PlusGlyphIcon(tint = cs.primary, size = 13.dp, strokeWidthDp = 2.4.dp)
-                            Text(
-                                text = stringResource(R.string.event_album_add_photo_btn),
-                                style = TextStyle(
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.primary,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(cs.primaryContainer)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {
+                                            photoPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                                            )
+                                        },
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                PlusGlyphIcon(tint = cs.primary, size = 13.dp, strokeWidthDp = 2.4.dp)
+                                Text(
+                                    text = stringResource(R.string.event_album_add_photo_btn),
+                                    style = TextStyle(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
                         }
                     }
 
@@ -575,12 +651,12 @@ fun EventDetailScreen(
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            viewerItems.chunked(3).forEachIndexed { rowIdx, rowItems ->
+                            viewerItemsWithCompactTs.chunked(3).forEachIndexed { rowIdx, rowItems ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    rowItems.forEachIndexed { colIdx, item ->
+                                    rowItems.forEachIndexed { colIdx, (item, compactTs) ->
                                         val flatIdx = rowIdx * 3 + colIdx
                                         val file = item.file
                                         Box(
@@ -598,6 +674,7 @@ fun EventDetailScreen(
                                                 LocalMediaThumbnail(
                                                     file = file,
                                                     isVideo = item.isVideo,
+                                                    timestampLabel = compactTs,
                                                     modifier = Modifier.fillMaxSize(),
                                                 )
                                             }
@@ -708,6 +785,7 @@ fun EventDetailScreen(
                                     transaction = tx,
                                     shape = contiguousGroupItemShape(idx, uiState.transactions.size),
                                     showEventBadge = false,
+                                    showDateWithTime = true,
                                     onClick = { onTransactionClick(tx.id) },
                                 )
                             }
@@ -751,6 +829,201 @@ fun EventDetailScreen(
                     onNavigateToTransaction = onTransactionClick,
                 )
             }
+
+            if (pendingUploads.isNotEmpty()) {
+                PendingEventPhotosSheet(
+                    items = pendingUploads,
+                    onTakeMore = ::launchPrivateCamera,
+                    onPickMore = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                        )
+                    },
+                    onEditItem = { req -> editingPendingUri = req.uri },
+                    onRemoveItem = { req -> pendingUploads = pendingUploads.filterNot { it.uri == req.uri } },
+                    onConfirmSave = {
+                        onAddStandaloneMediaRequests(pendingUploads)
+                        pendingUploads = emptyList()
+                    },
+                    onDismiss = { pendingUploads = emptyList() },
+                )
+            }
+
+            editingPendingUri?.let { targetUri ->
+                CentlorePhotoEditorDialog(
+                    sourceUri = targetUri,
+                    onDismiss = { editingPendingUri = null },
+                    onEdited = { editedUri ->
+                        pendingUploads = pendingUploads.map { req ->
+                            if (req.uri == targetUri) req.copy(uri = editedUri) else req
+                        }
+                        editingPendingUri = null
+                    },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PendingEventPhotosSheet(
+    items: List<MediaPersistRequest>,
+    onTakeMore: () -> Unit,
+    onPickMore: () -> Unit,
+    onEditItem: (MediaPersistRequest) -> Unit,
+    onRemoveItem: (MediaPersistRequest) -> Unit,
+    onConfirmSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetGesturesEnabled = false,
+        dragHandle = null,
+        containerColor = cs.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.event_album_staging_title_format, items.size),
+                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Black, color = cs.onSurface),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.primaryContainer)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onTakeMore,
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.event_album_take_photo_btn),
+                            style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surfaceContainerLow)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onPickMore,
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.event_album_add_photo_btn),
+                            style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items.forEach { req ->
+                    val ts = req.capturedAtEpochMs ?: System.currentTimeMillis()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(cs.surfaceContainerLow)
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                        ) {
+                            LocalMediaThumbnail(
+                                uri = req.uri,
+                                isVideo = req.isVideo,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = formatPhotoDateTimeLabel(ts),
+                                style = TextStyle(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurface,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                ),
+                            )
+                            if (!req.isVideo) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(cs.primaryContainer)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { onEditItem(req) },
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    PencilEditIcon(tint = cs.primary, size = 11.dp)
+                                    Text(
+                                        text = stringResource(R.string.photo_editor_btn_label),
+                                        style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(cs.surfaceContainer)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { onRemoveItem(req) },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CloseCrossIcon(tint = cs.onSurfaceVariant, size = 11.dp, strokeWidthDp = 2.4.dp)
+                        }
+                    }
+                }
+            }
+
+            ExpressivePrimaryPillButton(
+                text = stringResource(R.string.event_album_staging_confirm_format, items.size),
+                heightDp = 52,
+                onClick = onConfirmSave,
+            )
         }
     }
 }

@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
+import com.centlore.app.core.data.formatPhotoCompactTimestamp
+import com.centlore.app.core.data.formatPhotoDateTimeLabel
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
@@ -488,7 +490,7 @@ fun TransactionDetailScreen(
                                         isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
                                             isVideoFilePath(att.relativePath),
                                         title = tx.note.trim(),
-                                        dateLabel = tx.dateGroupLabel,
+                                        dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
                                         amountLabel = amountText,
                                         glyph = tx.glyph,
                                         tone = tx.tone,
@@ -526,6 +528,7 @@ fun TransactionDetailScreen(
                                             LocalMediaThumbnail(
                                                 file = localFile,
                                                 isVideo = isVideo,
+                                                timestampLabel = formatPhotoCompactTimestamp(att.createdAtEpochMs),
                                                 modifier = Modifier.fillMaxSize(),
                                             )
                                         } else {

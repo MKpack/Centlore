@@ -68,6 +68,8 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.data.StandaloneEventPhoto
+import com.centlore.app.core.data.formatPhotoCompactTimestamp
+import com.centlore.app.core.data.formatPhotoDateTimeLabel
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
@@ -939,6 +941,7 @@ private fun TimelineAlbumProgressView(
                     transactionId = null,
                     localFile = sp.file,
                     isVideo = sp.isVideo,
+                    capturedAtEpochMs = sp.createdAtEpochMs,
                 )
             }
         val billDated = transactions.flatMap { tx ->
@@ -946,9 +949,16 @@ private fun TimelineAlbumProgressView(
             if (mediaList.isEmpty()) {
                 emptyList()
             } else {
-                val date = resolveTransactionLocalDate(tx)
                 val evName = eventNameById[tx.eventId] ?: defaultEventName
                 mediaList.map { (att, file) ->
+                    val capturedMs = att.createdAtEpochMs.takeIf { it > 0L } ?: tx.timestampEpochMs
+                    val date = if (capturedMs > 0L) {
+                        java.time.Instant.ofEpochMilli(capturedMs)
+                            .atZone(java.time.ZoneId.systemDefault())
+                            .toLocalDate()
+                    } else {
+                        resolveTransactionLocalDate(tx)
+                    }
                     date to TimelinePhotoTile(
                         id = att.id,
                         caption = tx.note.trim(),
@@ -957,6 +967,7 @@ private fun TimelineAlbumProgressView(
                         transactionId = tx.id,
                         localFile = file,
                         isVideo = att.caption == "VIDEO" || isVideoFilePath(file.name),
+                        capturedAtEpochMs = capturedMs,
                     )
                 }
             }
@@ -1004,7 +1015,11 @@ private fun TimelineAlbumProgressView(
                     file = photo.localFile,
                     isVideo = photo.isVideo,
                     title = if (tx != null) tx.note.trim() else photo.eventName,
-                    dateLabel = ms.dateTitle,
+                    dateLabel = if (photo.capturedAtEpochMs > 0L) {
+                        formatPhotoDateTimeLabel(photo.capturedAtEpochMs)
+                    } else {
+                        ms.dateTitle
+                    },
                     amountLabel = amtText,
                     glyph = tx?.glyph ?: ev?.glyph ?: GlyphKind.DAILY_JOURNAL,
                     tone = tx?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
@@ -1205,6 +1220,9 @@ private fun TimelineAlbumProgressView(
                                             LocalMediaThumbnail(
                                                 file = photo.localFile,
                                                 isVideo = photo.isVideo,
+                                                timestampLabel = photo.capturedAtEpochMs
+                                                    .takeIf { it > 0L }
+                                                    ?.let { formatPhotoCompactTimestamp(it) },
                                                 modifier = Modifier.fillMaxSize(),
                                             )
                                         } else {

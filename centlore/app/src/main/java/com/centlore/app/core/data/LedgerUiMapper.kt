@@ -34,11 +34,46 @@ data class StandaloneEventPhoto(
     val createdAtEpochMs: Long,
 )
 
-fun formatPhotoEpochDateLabel(epochMs: Long): String {
-    val d = runCatching {
-        Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate()
-    }.getOrElse { LocalDate.now() }
-    return "${d.year}年${d.monthValue}月${d.dayOfMonth}日"
+fun formatPhotoDateTimeLabel(epochMs: Long): String {
+    val dt = runCatching {
+        Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    }.getOrElse { java.time.LocalDateTime.now() }
+    return String.format(
+        Locale.getDefault(),
+        "%d年%d月%d日 %02d:%02d",
+        dt.year,
+        dt.monthValue,
+        dt.dayOfMonth,
+        dt.hour,
+        dt.minute,
+    )
+}
+
+fun formatPhotoCompactTimestamp(epochMs: Long): String {
+    val dt = runCatching {
+        Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    }.getOrElse { java.time.LocalDateTime.now() }
+    val curYear = LocalDate.now().year
+    return if (dt.year == curYear) {
+        String.format(Locale.getDefault(), "%02d.%02d %02d:%02d", dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+    } else {
+        String.format(Locale.getDefault(), "%02d.%02d.%02d %02d:%02d", dt.year % 100, dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+    }
+}
+
+fun formatPhotoEpochDateLabel(epochMs: Long): String = formatPhotoDateTimeLabel(epochMs)
+
+fun formatTransactionDateTimeLabel(timestampEpochMs: Long, fallbackLabel: String = ""): String {
+    if (timestampEpochMs <= 0L) return fallbackLabel
+    val dt = runCatching {
+        Instant.ofEpochMilli(timestampEpochMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    }.getOrNull() ?: return fallbackLabel
+    val curYear = LocalDate.now().year
+    return if (dt.year == curYear) {
+        String.format(Locale.getDefault(), "%d月%d日 %02d:%02d", dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+    } else {
+        String.format(Locale.getDefault(), "%d.%d.%d %02d:%02d", dt.year, dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+    }
 }
 
 data class LedgerSnapshot(

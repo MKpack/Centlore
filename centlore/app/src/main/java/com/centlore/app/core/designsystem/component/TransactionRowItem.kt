@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
+import com.centlore.app.core.data.formatTransactionDateTimeLabel
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Transaction
@@ -40,6 +41,7 @@ fun TransactionRowItem(
     transaction: Transaction,
     shape: Shape,
     showEventBadge: Boolean = true,
+    showDateWithTime: Boolean = false,
     isAmountMasked: Boolean = false,
     onClick: () -> Unit = {},
 ) {
@@ -94,16 +96,24 @@ fun TransactionRowItem(
                     val showBadge = showEventBadge && transaction.eventBadgeLabel != null
                     val parentGroupLabel = transaction.parentCategoryName
                         .takeIf { it.isNotBlank() && it != primaryLabel }
+                    val timeDisplay = if (showDateWithTime) {
+                        formatTransactionDateTimeLabel(transaction.timestampEpochMs, transaction.timeOrDateLabel)
+                    } else {
+                        transaction.timeOrDateLabel
+                    }
                     val subText = when {
-                        parentGroupLabel != null && !showBadge -> "$parentGroupLabel · ${transaction.timeOrDateLabel}"
+                        parentGroupLabel != null && (!showBadge || showDateWithTime) -> "$parentGroupLabel · $timeDisplay"
                         parentGroupLabel != null && showBadge -> parentGroupLabel
-                        else -> transaction.timeOrDateLabel
+                        else -> timeDisplay
                     }
                     Text(
                         text = subText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         style = TextStyle(
                             fontSize = 11.5.sp,
                             color = cs.onSurfaceVariant,
+                            fontFeatureSettings = TABULAR_NUMS,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )

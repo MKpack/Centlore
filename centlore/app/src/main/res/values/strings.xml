@@ -734,4 +734,23 @@
     <string name="backup_restore_verify_btn">验证密钥</string>
     <string name="backup_restore_confirm_btn">确认覆盖并恢复</string>
     <string name="backup_restore_success_format">备份恢复成功：已还原 %1$d 笔账单与 %2$d 个账户</string>
+
+    <!-- Private Camera Capture & Photo Editor -->
+    <string name="record_media_camera_label">拍照</string>
+    <string name="event_album_take_photo_btn">拍照</string>
+    <string name="event_album_staging_title_format">待添加照片（%1$d）</string>
+    <string name="event_album_staging_confirm_format">确认添加到事件相册（%1$d）</string>
+    <string name="photo_editor_title">编辑图片</string>
+    <string name="photo_editor_btn_label">编辑图片</string>
+    <string name="photo_editor_reset">复位</string>
+    <string name="photo_editor_ratio_free">自由</string>
+    <string name="photo_editor_ratio_1_1">1:1</string>
+    <string name="photo_editor_ratio_4_3">4:3</string>
+    <string name="photo_editor_ratio_3_4">3:4</string>
+    <string name="photo_editor_ratio_16_9">16:9</string>
+    <string name="photo_editor_rotate_left">左旋 90°</string>
+    <string name="photo_editor_rotate_right">右旋 90°</string>
+    <string name="photo_editor_flip_h">水平翻转</string>
+    <string name="photo_editor_apply">应用编辑</string>
+    <string name="photo_editor_saving">正在保存…</string>
 </resources>
