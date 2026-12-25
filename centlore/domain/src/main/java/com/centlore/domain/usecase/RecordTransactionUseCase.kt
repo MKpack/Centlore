@@ -20,6 +20,7 @@ class RecordTransactionUseCase(
         val normalizedTitle = tx.title.trim().ifEmpty { tx.categoryName }
         val normalizedGroup = tx.statsGroup.ifBlank {
             when {
+                tx.kind == DomainTransactionKind.TRANSFER -> "账户转账"
                 tx.kind == DomainTransactionKind.INCOME -> "工资收入"
                 tx.categoryName == "餐饮" -> "餐饮美食"
                 tx.categoryName in setOf("购物", "娱乐", "人情", "更多") -> "日常购物"

@@ -88,11 +88,14 @@ fun formatPhotoCompactTimestamp(epochMs: Long): String {
     val dt = runCatching {
         Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
     }.getOrElse { LocalDateTime.now() }
-    val curYear = LocalDate.now().year
-    return if (dt.year == curYear) {
-        String.format(Locale.getDefault(), "%02d.%02d %02d:%02d", dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
-    } else {
-        String.format(Locale.getDefault(), "%02d.%02d.%02d %02d:%02d", dt.year % 100, dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+    val today = LocalDate.now()
+    return when {
+        dt.toLocalDate() == today ->
+            String.format(Locale.getDefault(), "%02d:%02d", dt.hour, dt.minute)
+        dt.year == today.year ->
+            String.format(Locale.getDefault(), "%02d.%02d %02d:%02d", dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+        else ->
+            String.format(Locale.getDefault(), "%02d.%02d.%02d %02d:%02d", dt.year % 100, dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
     }
 }
 
@@ -103,11 +106,14 @@ fun formatTransactionDateTimeLabel(timestampEpochMs: Long, fallbackLabel: String
     val dt = runCatching {
         Instant.ofEpochMilli(timestampEpochMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
     }.getOrNull() ?: return fallbackLabel
-    val curYear = LocalDate.now().year
-    return if (dt.year == curYear) {
-        String.format(Locale.getDefault(), "%d月%d日 %02d:%02d", dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
-    } else {
-        String.format(Locale.getDefault(), "%d.%d.%d %02d:%02d", dt.year, dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+    val today = LocalDate.now()
+    return when {
+        dt.toLocalDate() == today ->
+            String.format(Locale.getDefault(), "%02d:%02d", dt.hour, dt.minute)
+        dt.year == today.year ->
+            String.format(Locale.getDefault(), "%d月%d日 %02d:%02d", dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
+        else ->
+            String.format(Locale.getDefault(), "%d.%d.%d %02d:%02d", dt.year, dt.monthValue, dt.dayOfMonth, dt.hour, dt.minute)
     }
 }
 
@@ -208,16 +214,33 @@ internal fun mapToLedgerSnapshot(
     val itemsByTx = allItems.groupBy { it.transactionId }
     val categoryById = allCategories.associateBy { it.id }
 
+    val today = LocalDate.now()
     val uiTransactions = transactions.map { tx ->
         val catRec = categoryById[tx.categoryId]
         val parentCatName = catRec?.parentId
             ?.takeIf { it.isNotBlank() }
             ?.let { pid -> categoryById[pid]?.name }
             .orEmpty()
+        val txDate = if (tx.timestampEpochMs > 0L) {
+            runCatching {
+                Instant.ofEpochMilli(tx.timestampEpochMs).atZone(ZoneId.systemDefault()).toLocalDate()
+            }.getOrNull()
+        } else {
+            null
+        }
+        val resolvedIsToday = txDate?.let { it == today } ?: tx.isToday
+        val resolvedInCurrentMonth = txDate?.let {
+            it.year == today.year && it.monthValue == today.monthValue
+        } ?: tx.inCurrentMonth
+        val resolvedKind = when (tx.kind) {
+            DomainTransactionKind.INCOME -> TransactionKind.INCOME
+            DomainTransactionKind.TRANSFER -> TransactionKind.TRANSFER
+            DomainTransactionKind.EXPENSE -> TransactionKind.EXPENSE
+        }
         Transaction(
             id = tx.id,
             title = tx.title,
-            kind = if (tx.kind == DomainTransactionKind.INCOME) TransactionKind.INCOME else TransactionKind.EXPENSE,
+            kind = resolvedKind,
             categoryName = tx.categoryName,
             parentCategoryName = parentCatName,
             statsGroup = catRec?.statsGroup?.takeIf { it.isNotBlank() } ?: tx.statsGroup,
@@ -230,8 +253,8 @@ internal fun mapToLedgerSnapshot(
             timestampEpochMs = tx.timestampEpochMs,
             timeOrDateLabel = tx.timeOrDateLabel,
             dateGroupLabel = tx.dateGroupLabel,
-            isToday = tx.isToday,
-            inCurrentMonth = tx.inCurrentMonth,
+            isToday = resolvedIsToday,
+            inCurrentMonth = resolvedInCurrentMonth,
             note = tx.note,
             categoryId = tx.categoryId,
             stickerKind = tx.stickerKind,
@@ -263,7 +286,6 @@ internal fun mapToLedgerSnapshot(
         )
     }
 
-    val today = LocalDate.now()
     val currentMonthTotalDays = YearMonth.now().lengthOfMonth()
     val uiEvents = events.map { ev ->
         val evTxs = uiTransactions.filter { it.eventId == ev.id }

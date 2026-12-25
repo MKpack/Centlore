@@ -543,7 +543,7 @@ class AddTransactionViewModel @Inject constructor(
         }
         val chosenCat = state.effectiveCategory
         val remarkSnapshot = noteInput.trim()
-        val isShopping = state.isShoppingCategory
+        val isShopping = state.kind == TransactionKind.EXPENSE && state.isShoppingCategory
 
         val merchantItems = if (state.isSelectedSubMerchant && state.selectedProductQuantities.isNotEmpty()) {
             val productMap = state.merchantProducts.associateBy { it.id }
@@ -597,8 +597,13 @@ class AddTransactionViewModel @Inject constructor(
                 else -> chosenCat?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER
             }
 
+            val domainKind = when (state.kind) {
+                TransactionKind.INCOME -> DomainTransactionKind.INCOME
+                TransactionKind.TRANSFER -> DomainTransactionKind.TRANSFER
+                TransactionKind.EXPENSE -> DomainTransactionKind.EXPENSE
+            }
             val savedTxId = submitTransactionUseCase.submit(
-                kind = if (state.kind == TransactionKind.INCOME) DomainTransactionKind.INCOME else DomainTransactionKind.EXPENSE,
+                kind = domainKind,
                 isTransfer = state.kind == TransactionKind.TRANSFER,
                 amountCents = cents,
                 categoryName = catName,
@@ -607,12 +612,12 @@ class AddTransactionViewModel @Inject constructor(
                 accountName = fromAcc?.profileName ?: "未指定账户",
                 eventId = state.selectedEventId,
                 note = remarkSnapshot,
-                categoryId = chosenCat?.id.orEmpty(),
-                statsGroup = chosenCat?.statsGroup.orEmpty(),
+                categoryId = if (state.kind == TransactionKind.TRANSFER) "" else chosenCat?.id.orEmpty(),
+                statsGroup = if (state.kind == TransactionKind.TRANSFER) "账户转账" else chosenCat?.statsGroup.orEmpty(),
                 accountId = fromAcc?.id,
                 toAccountId = if (state.kind == TransactionKind.TRANSFER) toAcc?.id else null,
                 toAccountName = if (state.kind == TransactionKind.TRANSFER) toAcc?.profileName else null,
-                items = merchantItems,
+                items = if (state.kind == TransactionKind.TRANSFER) emptyList() else merchantItems,
                 attachments = savedAttachments,
                 stickerKind = if (state.kind == TransactionKind.TRANSFER) "GLYPH" else chosenCat?.stickerKind ?: "GLYPH",
                 stickerValue = if (state.kind == TransactionKind.TRANSFER) "" else chosenCat?.stickerValue.orEmpty(),

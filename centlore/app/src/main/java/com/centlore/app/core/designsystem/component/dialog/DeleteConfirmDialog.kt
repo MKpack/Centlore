@@ -41,6 +41,7 @@ import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.formatTransactionDateTimeLabel
 
 // D01_删除确认弹窗（64dp 警示花盘 + 待删记录预览卡 + 取消/删除按钮）
 @Composable
@@ -132,7 +133,7 @@ fun DeleteConfirmDialog(
                             ),
                         )
                         Text(
-                            text = "${transaction.categoryName} · ${transaction.timeOrDateLabel}",
+                            text = "${transaction.categoryName} · ${formatTransactionDateTimeLabel(transaction.timestampEpochMs, transaction.timeOrDateLabel)}",
                             style = TextStyle(
                                 fontSize = 11.5.sp,
                                 color = cs.onSurfaceVariant,

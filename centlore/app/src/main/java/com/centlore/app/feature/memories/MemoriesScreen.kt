@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -101,6 +100,7 @@ import com.centlore.app.feature.memories.components.buildPreviewSampleTimelineMi
 import com.centlore.domain.model.TransactionAttachmentRecord
 import java.io.File
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 // 08_回忆：
 // - 按事件（零假数据）：主题色原生 M3E 默认常驻事件票根卡 + 专属生活事件列表 + 真实本地相册缩略图
@@ -465,7 +465,7 @@ private fun CleanRealEventsView(
         orderedEvents.isEmpty() -> 0.dp
         validFocusedId == null -> collapsedStep * (orderedEvents.size - 1) + cardHeight
         otherEvents.isEmpty() -> cardHeight + 12.dp
-        else -> bottomDockStartY + foldedStep * (otherEvents.size - 1) + 124.dp
+        else -> bottomDockStartY + foldedStep * (otherEvents.size - 1) + cardHeight
     }
     val animatedDeckHeight by animateDpAsState(
         targetValue = targetDeckHeight,
@@ -543,15 +543,15 @@ private fun CleanRealEventsView(
                     } else {
                         -1
                     }
-                    val isFrontmostCollapsed = !isAnyFocused && origIdx == orderedEvents.lastIndex
-                    val showFullBody = isFocused || isFrontmostCollapsed
+                    val isExposedCard = isFocused ||
+                        (!isAnyFocused && origIdx == orderedEvents.lastIndex) ||
+                        (isAnyFocused && !isFocused && otherIdx == otherEvents.lastIndex)
 
                     val targetY = when {
                         !isAnyFocused -> collapsedStep * origIdx
                         isFocused -> 0.dp
                         else -> bottomDockStartY + foldedStep * otherIdx
                     }
-                    val targetHeight = if (isAnyFocused && !isFocused) 124.dp else cardHeight
                     val targetScale = when {
                         isFocused -> 1f
                         !isAnyFocused -> (1f - (orderedEvents.lastIndex - origIdx) * 0.014f).coerceAtLeast(0.93f)
@@ -573,11 +573,6 @@ private fun CleanRealEventsView(
                         animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
                         label = "nfc_y_${ev.id}",
                     )
-                    val animHeight by animateDpAsState(
-                        targetValue = targetHeight,
-                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
-                        label = "nfc_h_${ev.id}",
-                    )
                     val animScale by animateFloatAsState(
                         targetValue = targetScale,
                         animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
@@ -587,11 +582,6 @@ private fun CleanRealEventsView(
                         targetValue = targetElevation,
                         animationSpec = spring(dampingRatio = 0.88f, stiffness = 400f),
                         label = "nfc_elev_${ev.id}",
-                    )
-                    val bodyAlpha by animateFloatAsState(
-                        targetValue = if (showFullBody) 1f else 0f,
-                        animationSpec = tween(durationMillis = 180),
-                        label = "nfc_body_alpha_${ev.id}",
                     )
 
                     val finish = resolveAppleNfcFinish(ev, origIdx)
@@ -613,7 +603,7 @@ private fun CleanRealEventsView(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(animHeight)
+                            .height(cardHeight)
                             .offset(y = animY)
                             .zIndex(zOrder)
                             .graphicsLayer {
@@ -738,7 +728,7 @@ private fun CleanRealEventsView(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    if (!showFullBody) {
+                                    if (!isExposedCard) {
                                         Text(
                                             text = "¥ ${formatCentsGrouped(ev.spendCents)}",
                                             style = TextStyle(
@@ -758,11 +748,9 @@ private fun CleanRealEventsView(
 
                             Spacer(Modifier.height(14.dp))
 
-                            // 卡片主体固定锚定于顶栏下方，动画期间零挤压跳动；图片直连 LruCache 零闪烁
+                            // 上部分（金额）与下部分（相册预览条）无论是否点开均始终完整渲染、固定高度不折叠
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .graphicsLayer { alpha = bodyAlpha },
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 SplitAmountText(
@@ -973,6 +961,7 @@ private fun TimelineAlbumProgressView(
             }
         }
         // 同日内事件独立风景照严格置于账单备注照片之前
+        val today = LocalDate.now()
         (standaloneDated + billDated)
             .groupBy { it.first }
             .entries
@@ -980,10 +969,11 @@ private fun TimelineAlbumProgressView(
             .map { (date, pairs) ->
                 val tiles = pairs.map { it.second }
                 val wk = weekdayLabels[date.dayOfWeek].orEmpty()
+                val isToday = date == today
                 TimelineDateMilestone(
                     id = "real_${date}",
-                    dateTitle = "${date.monthValue}月${date.dayOfMonth}日",
-                    dateSubtitle = "${date.year} · $wk",
+                    dateTitle = if (isToday) "今天" else "${date.monthValue}月${date.dayOfMonth}日",
+                    dateSubtitle = if (isToday) wk else "${date.year} · $wk",
                     eventName = tiles.firstOrNull()?.eventName ?: defaultEventName,
                     photos = tiles,
                 )

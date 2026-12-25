@@ -168,8 +168,9 @@ class LedgerViewModel @Inject constructor(
             d.year == effectiveYm.year && d.monthValue == effectiveYm.monthValue
         }
 
+        val today = LocalDate.now()
         val trimmedQuery = query.trim()
-        val filtered = monthItems.filter { (tx, d) ->
+        val filteredWithDate = monthItems.filter { (tx, d) ->
             val dayMatch = pickedDay == null || d.dayOfMonth == pickedDay
             val kindMatch = currentFilter.targetKind == null || tx.kind == currentFilter.targetKind
             val queryMatch = trimmedQuery.isEmpty() ||
@@ -178,13 +179,18 @@ class LedgerViewModel @Inject constructor(
                 tx.parentCategoryName.contains(trimmedQuery, ignoreCase = true) ||
                 tx.note.contains(trimmedQuery, ignoreCase = true)
             dayMatch && kindMatch && queryMatch
-        }.map { it.first }
+        }
 
-        val grouped = LinkedHashMap<String, MutableList<Transaction>>()
-        filtered.forEach { tx ->
-            grouped.getOrPut(tx.dateGroupLabel) { mutableListOf() }.add(tx)
+        val grouped = LinkedHashMap<LocalDate, MutableList<Transaction>>()
+        filteredWithDate.forEach { (tx, d) ->
+            grouped.getOrPut(d) { mutableListOf() }.add(tx)
         }
         val dayGroups = grouped.map { (date, list) ->
+            val dateHeaderLabel = when {
+                date == today -> "今天"
+                date.year == today.year -> "${date.monthValue}月${date.dayOfMonth}日"
+                else -> "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
+            }
             val net = list.sumOf { tx ->
                 when (tx.kind) {
                     TransactionKind.INCOME -> tx.amountCents
@@ -193,7 +199,7 @@ class LedgerViewModel @Inject constructor(
                 }
             }
             LedgerDayGroupUi(
-                dateLabel = date,
+                dateLabel = dateHeaderLabel,
                 dailySignedNetCents = net,
                 items = list,
             )

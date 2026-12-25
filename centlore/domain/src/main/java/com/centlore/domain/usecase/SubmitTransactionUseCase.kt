@@ -35,6 +35,8 @@ class SubmitTransactionUseCase(
         stickerValue: String = "",
     ): String {
         if (amountCents <= 0L) return ""
+        val effectiveIsTransfer = isTransfer || kind == DomainTransactionKind.TRANSFER
+        val effectiveKind = if (effectiveIsTransfer) DomainTransactionKind.TRANSFER else kind
         val accounts = ledgerDataRepository.observeAccounts().first()
         val matchedFrom = accountId?.let { id -> accounts.firstOrNull { it.id == id } }
             ?: accounts.firstOrNull { it.name == accountName || it.onboardingName == accountName }
@@ -43,10 +45,10 @@ class SubmitTransactionUseCase(
         val resolvedFromDisplay = matchedFrom?.let { acc ->
             if (acc.subtitle.isNotBlank()) "${acc.name} (${acc.subtitle})" else acc.name
         } ?: accountName.ifBlank { "未指定账户" }
-        val resolvedAccountLabel = if (isTransfer && matchedTo != null) {
+        val resolvedAccountLabel = if (effectiveIsTransfer && matchedTo != null) {
             val toDisplay = if (matchedTo.subtitle.isNotBlank()) "${matchedTo.name} (${matchedTo.subtitle})" else matchedTo.name
             "$resolvedFromDisplay → $toDisplay"
-        } else if (isTransfer && !toAccountName.isNullOrBlank()) {
+        } else if (effectiveIsTransfer && !toAccountName.isNullOrBlank()) {
             "$resolvedFromDisplay → $toAccountName"
         } else {
             resolvedFromDisplay
@@ -56,18 +58,18 @@ class SubmitTransactionUseCase(
         val timeLabel = now.format(DateTimeFormatter.ofPattern("HH:mm"))
         val dateGroupLabel = "今天 · ${now.monthValue}月${now.dayOfMonth}日"
 
-        val resolvedCategoryName = if (isTransfer) "转账" else categoryName
+        val resolvedCategoryName = if (effectiveIsTransfer) "转账" else categoryName
         val title = note.trim().ifEmpty { resolvedCategoryName }
         val allCats = ledgerDataRepository.observeCategories(includeArchived = false).first()
         val matchedCategory = when {
-            isTransfer -> null
+            effectiveIsTransfer -> null
             categoryId.isNotBlank() -> allCats.firstOrNull { it.id == categoryId }
             else -> null
-        } ?: if (!isTransfer && stickerKind != "GLYPH" && stickerValue.isNotBlank()) {
+        } ?: if (!effectiveIsTransfer && stickerKind != "GLYPH" && stickerValue.isNotBlank()) {
             allCats.firstOrNull { !it.isArchived && it.stickerValue == stickerValue }
         } else {
             null
-        } ?: if (!isTransfer) {
+        } ?: if (!effectiveIsTransfer) {
             allCats.firstOrNull { !it.isArchived && it.name == categoryName }
         } else {
             null
@@ -76,40 +78,47 @@ class SubmitTransactionUseCase(
             ?.takeIf { it.isNotBlank() }
             ?.let { pid -> allCats.firstOrNull { it.id == pid } }
 
-        val resolvedCategoryId = matchedCategory?.id ?: when {
-            categoryId.isNotBlank() -> categoryId
-            kind == DomainTransactionKind.INCOME -> "cat_salary"
-            categoryName == "餐饮" -> "cat_dining"
-            categoryName in setOf("交通", "通勤") -> "cat_transit"
-            categoryName == "购物" -> "cat_shopping"
-            categoryName == "娱乐" -> "cat_leisure"
-            categoryName in setOf("厨房物品", "厨余物品") -> "cat_kitchen"
-            categoryName in setOf("生活用品", "居家") -> "cat_daily_goods"
-            categoryName == "生活缴费" -> "cat_utilities"
-            categoryName == "医疗" -> "cat_medical"
-            categoryName == "人情" -> "cat_social"
-            categoryName == "运动" -> "cat_fitness"
-            categoryName == "数码" -> "cat_digital"
-            else -> "cat_dining"
+        val resolvedCategoryId = if (effectiveIsTransfer) {
+            ""
+        } else {
+            matchedCategory?.id ?: when {
+                categoryId.isNotBlank() -> categoryId
+                effectiveKind == DomainTransactionKind.INCOME -> "cat_salary"
+                categoryName == "餐饮" -> "cat_dining"
+                categoryName in setOf("交通", "通勤") -> "cat_transit"
+                categoryName == "购物" -> "cat_shopping"
+                categoryName == "娱乐" -> "cat_leisure"
+                categoryName in setOf("厨房物品", "厨余物品") -> "cat_kitchen"
+                categoryName in setOf("生活用品", "居家") -> "cat_daily_goods"
+                categoryName == "生活缴费" -> "cat_utilities"
+                categoryName == "医疗" -> "cat_medical"
+                categoryName == "人情" -> "cat_social"
+                categoryName == "运动" -> "cat_fitness"
+                categoryName == "数码" -> "cat_digital"
+                else -> "cat_dining"
+            }
         }
-        val resolvedStatsGroup = statsGroup.ifBlank {
-            matchedCategory?.statsGroup?.takeIf { it.isNotBlank() }
-                ?: matchedParentCategory?.statsGroup?.takeIf { it.isNotBlank() }
-                ?: when {
-                    isTransfer -> "账户转账"
-                    kind == DomainTransactionKind.INCOME -> "工资收入"
-                    else -> when (categoryName) {
-                        "餐饮", "饮品", "零食" -> "餐饮美食"
-                        "交通", "通勤", "旅行" -> "交通出行"
-                        "厨房物品", "厨余物品" -> "厨房物品"
-                        "生活用品", "居家" -> "生活用品"
-                        "生活缴费" -> "生活缴费"
-                        "娱乐" -> "休闲玩乐"
-                        "医疗", "运动" -> "运动健康"
-                        "人情" -> "人情往来"
-                        else -> "日常购物"
+        val resolvedStatsGroup = if (effectiveIsTransfer) {
+            "账户转账"
+        } else {
+            statsGroup.ifBlank {
+                matchedCategory?.statsGroup?.takeIf { it.isNotBlank() }
+                    ?: matchedParentCategory?.statsGroup?.takeIf { it.isNotBlank() }
+                    ?: when {
+                        effectiveKind == DomainTransactionKind.INCOME -> "工资收入"
+                        else -> when (categoryName) {
+                            "餐饮", "饮品", "零食" -> "餐饮美食"
+                            "交通", "通勤", "旅行" -> "交通出行"
+                            "厨房物品", "厨余物品" -> "厨房物品"
+                            "生活用品", "居家" -> "生活用品"
+                            "生活缴费" -> "生活缴费"
+                            "娱乐" -> "休闲玩乐"
+                            "医疗", "运动" -> "运动健康"
+                            "人情" -> "人情往来"
+                            else -> "日常购物"
+                        }
                     }
-                }
+            }
         }
         val txId = "tx_new_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(4)}"
         val boundItems = items.mapIndexed { idx, item ->
@@ -125,7 +134,7 @@ class SubmitTransactionUseCase(
         val txRecord = TransactionRecord(
             id = txId,
             title = title,
-            kind = kind,
+            kind = effectiveKind,
             categoryId = resolvedCategoryId,
             categoryName = resolvedCategoryName,
             statsGroup = resolvedStatsGroup,
@@ -133,6 +142,7 @@ class SubmitTransactionUseCase(
             toneKey = toneKey,
             accountId = resolvedFromId,
             accountName = resolvedAccountLabel,
+            targetAccountId = if (effectiveIsTransfer) matchedTo?.id else null,
             eventId = eventId,
             amountCents = amountCents,
             timeOrDateLabel = timeLabel,
@@ -143,7 +153,7 @@ class SubmitTransactionUseCase(
             stickerKind = stickerKind,
             stickerValue = stickerValue,
         )
-        if (isTransfer && matchedTo != null) {
+        if (effectiveIsTransfer && matchedTo != null) {
             ledgerDataRepository.recordTransferWithBalanceUpdate(
                 tx = txRecord,
                 fromAccountId = resolvedFromId,

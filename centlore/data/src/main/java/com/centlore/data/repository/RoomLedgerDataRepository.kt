@@ -230,8 +230,11 @@ internal class RoomLedgerDataRepository(
                 val delta = when (tx.kind) {
                     DomainTransactionKind.EXPENSE -> -tx.amountCents
                     DomainTransactionKind.INCOME -> tx.amountCents
+                    DomainTransactionKind.TRANSFER -> 0L
                 }
-                accountDao.adjustBalance(tx.accountId, delta)
+                if (delta != 0L) {
+                    accountDao.adjustBalance(tx.accountId, delta)
+                }
             }
         }
     }
@@ -277,18 +280,31 @@ internal class RoomLedgerDataRepository(
         attachmentDao.deleteById(attachmentId)
     }
 
-    // 原子事务：删除主账单（表5/表6外键级联自动删除）并回滚原账户余额（表1）
+    // 原子事务：删除主账单（表5/表6外键级联自动删除）并回滚原账户余额（表1）；转账同步回滚转出与转入双方余额
     override suspend fun deleteTransactionWithBalanceRollback(txId: String) {
         database.withTransaction {
             val existing = txDao.getById(txId) ?: return@withTransaction
             txDao.deleteById(txId)
-            val accountId = existing.accountId ?: return@withTransaction
-            val rollbackDelta = if (existing.kind == DomainTransactionKind.INCOME.name) {
-                -existing.amountCents
+            val isTransfer = existing.kind == DomainTransactionKind.TRANSFER.name ||
+                existing.categoryName == "转账" ||
+                existing.statsGroup == "账户转账" ||
+                !existing.targetAccountId.isNullOrBlank()
+            if (isTransfer) {
+                existing.accountId?.takeIf { it.isNotBlank() }?.let { fromId ->
+                    accountDao.adjustBalance(fromId, existing.amountCents)
+                }
+                existing.targetAccountId?.takeIf { it.isNotBlank() && it != existing.accountId }?.let { toId ->
+                    accountDao.adjustBalance(toId, -existing.amountCents)
+                }
             } else {
-                existing.amountCents
+                val accountId = existing.accountId ?: return@withTransaction
+                val rollbackDelta = if (existing.kind == DomainTransactionKind.INCOME.name) {
+                    -existing.amountCents
+                } else {
+                    existing.amountCents
+                }
+                accountDao.adjustBalance(accountId, rollbackDelta)
             }
-            accountDao.adjustBalance(accountId, rollbackDelta)
         }
     }
 

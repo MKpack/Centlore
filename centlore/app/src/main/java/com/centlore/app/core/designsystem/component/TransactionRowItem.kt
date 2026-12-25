@@ -41,7 +41,7 @@ fun TransactionRowItem(
     transaction: Transaction,
     shape: Shape,
     showEventBadge: Boolean = true,
-    showDateWithTime: Boolean = false,
+    showDateWithTime: Boolean = true,
     isAmountMasked: Boolean = false,
     onClick: () -> Unit = {},
 ) {

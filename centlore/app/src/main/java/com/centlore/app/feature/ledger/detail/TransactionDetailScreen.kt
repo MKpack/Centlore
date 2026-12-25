@@ -269,11 +269,16 @@ fun TransactionDetailScreen(
                         } else {
                             tx.categoryName
                         }
+                        val detailTimeText = if (tx.timestampEpochMs > 0L) {
+                            formatPhotoDateTimeLabel(tx.timestampEpochMs)
+                        } else {
+                            "${tx.dateGroupLabel} ${tx.timeOrDateLabel}".trim()
+                        }
                         val rows = listOf(
                             Triple(stringResource(R.string.tx_detail_field_account), tx.accountName, null as (() -> Unit)?),
                             Triple(stringResource(R.string.tx_detail_field_category), categoryDisplay, null),
                             Triple(stringResource(R.string.tx_detail_field_event), uiState.eventName, { onOpenEvent(tx.eventId) }),
-                            Triple(stringResource(R.string.tx_detail_field_time), "${tx.dateGroupLabel} ${tx.timeOrDateLabel}", null),
+                            Triple(stringResource(R.string.tx_detail_field_time), detailTimeText, null),
                             Triple(
                                 stringResource(R.string.tx_detail_field_note),
                                 tx.note.ifBlank { stringResource(R.string.tx_detail_no_note) },

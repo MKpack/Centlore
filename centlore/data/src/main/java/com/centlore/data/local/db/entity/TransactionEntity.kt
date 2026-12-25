@@ -61,43 +61,55 @@ internal data class TransactionEntity(
     val stickerValue: String = "",
 )
 
-internal fun TransactionEntity.toDomain() = TransactionRecord(
-    id = id,
-    title = title,
-    kind = runCatching { DomainTransactionKind.valueOf(kind) }.getOrDefault(DomainTransactionKind.EXPENSE),
-    categoryId = categoryId ?: "cat_other",
-    categoryName = categoryName,
-    statsGroup = statsGroup,
-    glyphKey = glyphKey,
-    toneKey = toneKey,
-    accountId = accountId.orEmpty(),
-    accountName = accountName,
-    targetAccountId = targetAccountId,
-    eventId = eventId ?: "ev_default",
-    amountCents = amountCents,
-    timestampEpochMs = timestampEpochMs,
-    timeOrDateLabel = timeOrDateLabel,
-    dateGroupLabel = dateGroupLabel,
-    isToday = isToday,
-    inCurrentMonth = inCurrentMonth,
-    note = note,
-    stickerKind = stickerKind,
-    stickerValue = stickerValue,
-)
+internal fun TransactionEntity.toDomain(): TransactionRecord {
+    val resolvedKind = if (
+        kind == DomainTransactionKind.TRANSFER.name ||
+        categoryName == "转账" ||
+        statsGroup == "账户转账" ||
+        !targetAccountId.isNullOrBlank()
+    ) {
+        DomainTransactionKind.TRANSFER
+    } else {
+        runCatching { DomainTransactionKind.valueOf(kind) }.getOrDefault(DomainTransactionKind.EXPENSE)
+    }
+    return TransactionRecord(
+        id = id,
+        title = title,
+        kind = resolvedKind,
+        categoryId = categoryId ?: if (resolvedKind == DomainTransactionKind.TRANSFER) "" else "cat_other",
+        categoryName = categoryName,
+        statsGroup = statsGroup,
+        glyphKey = glyphKey,
+        toneKey = toneKey,
+        accountId = accountId.orEmpty(),
+        accountName = accountName,
+        targetAccountId = targetAccountId,
+        eventId = eventId ?: "ev_default",
+        amountCents = amountCents,
+        timestampEpochMs = timestampEpochMs,
+        timeOrDateLabel = timeOrDateLabel,
+        dateGroupLabel = dateGroupLabel,
+        isToday = isToday,
+        inCurrentMonth = inCurrentMonth,
+        note = note,
+        stickerKind = stickerKind,
+        stickerValue = stickerValue,
+    )
+}
 
 internal fun TransactionRecord.toEntity() = TransactionEntity(
     id = id,
     title = title,
     kind = kind.name,
-    categoryId = categoryId,
+    categoryId = categoryId.takeIf { it.isNotBlank() },
     categoryName = categoryName,
     statsGroup = statsGroup,
     glyphKey = glyphKey,
     toneKey = toneKey,
     accountId = accountId.takeIf { it.isNotBlank() },
     accountName = accountName,
-    targetAccountId = targetAccountId,
-    eventId = eventId,
+    targetAccountId = targetAccountId?.takeIf { it.isNotBlank() },
+    eventId = eventId.takeIf { it.isNotBlank() },
     amountCents = amountCents,
     timestampEpochMs = timestampEpochMs,
     timeOrDateLabel = timeOrDateLabel,

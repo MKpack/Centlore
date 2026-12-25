@@ -314,7 +314,11 @@ fun LedgerScreen(
 
                 uiState.dayGroups.forEach { group ->
                     item(key = "head_${group.dateLabel}") {
-                        val sign = if (group.dailySignedNetCents >= 0L) "+ ¥ " else "- ¥ "
+                        val sign = when {
+                            group.dailySignedNetCents > 0L -> "+ ¥ "
+                            group.dailySignedNetCents < 0L -> "- ¥ "
+                            else -> "¥ "
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -353,6 +357,7 @@ fun LedgerScreen(
                             TransactionRowItem(
                                 transaction = tx,
                                 shape = contiguousGroupItemShape(idx, group.items.size),
+                                showDateWithTime = true,
                                 onClick = { onTransactionClick(tx) },
                             )
                             Spacer(Modifier.height(if (isLast) 16.dp else 3.dp))
