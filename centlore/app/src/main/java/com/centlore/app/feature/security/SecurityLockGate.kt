@@ -260,10 +260,10 @@ fun ProtectedLockOverlay(
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
             shakeOffset.snapTo(0f)
-            listOf(-18f, 18f, -12f, 12f, -5f, 0f).forEach { target ->
-                shakeOffset.animateTo(target, animationSpec = tween(42))
+            listOf(-14f, 14f, -8f, 8f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, animationSpec = tween(28))
             }
-            delay(180)
+            delay(70)
             padlockVisualState = PadlockVisualState.NORMAL
             lockOverrideProgress = null
             isSnapReset = false
@@ -288,7 +288,8 @@ fun ProtectedLockOverlay(
                     lockOverrideProgress = 1f
                     padlockVisualState = PadlockVisualState.CONFIRMED
                     viewModel.unlockWithBiometric(destination)
-                    delay(340)
+                    // 等锁梁完整旋开至右侧并停顿约 80ms 再进入页面
+                    delay(360)
                     onUnlocked()
                 }
             },
@@ -428,14 +429,12 @@ fun ProtectedLockOverlay(
                                 if (next.length == targetPinLen) {
                                     isPinCompleting = true
                                     scope.launch {
-                                        // 先让末位密码点与锁钩上移右滑动效落地
-                                        delay(200)
+                                        // 立即校验：失败零延迟秒回原位；成功完整跑完旋开到最右侧动效并轻停数十毫秒再进入
                                         when (val res = viewModel.verifyWithPin(next, destination)) {
                                             PinVerificationResult.Success -> {
-                                                // 校验通过：锁钩完全滑至右侧打开 + 主题色高光定格缓冲后进入页面
                                                 lockOverrideProgress = 1f
                                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                                delay(420)
+                                                delay(360)
                                                 onUnlocked()
                                             }
                                             is PinVerificationResult.InvalidPin -> {

@@ -148,10 +148,10 @@ fun PinSetupRoute(
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
             shakeOffset.snapTo(0f)
-            listOf(-18f, 18f, -12f, 12f, -5f, 0f).forEach { target ->
-                shakeOffset.animateTo(target, animationSpec = tween(42))
+            listOf(-14f, 14f, -8f, 8f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, animationSpec = tween(28))
             }
-            delay(180)
+            delay(70)
             padlockVisualState = PadlockVisualState.NORMAL
             lockOverrideProgress = null
             isSnapReset = false
@@ -188,17 +188,15 @@ fun PinSetupRoute(
         isAdvancing = true
         isSnapReset = false
         scope.launch {
-            // 先让末位密码点与锁钩位移平稳落地
-            delay(200)
             when (stage) {
                 PinSetupStage.VERIFY_OLD -> {
                     if (mode == PinSetupMode.DISABLE) {
                         when (val res = viewModel.disablePin(completed)) {
                             PinVerificationResult.Success -> {
-                                // 验证成功：锁钩完全滑到右侧打开，定格缓冲后返回
+                                // 验证成功：锁钩完全旋开至右侧并停顿数十毫秒完成动效
                                 lockOverrideProgress = 1f
                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                delay(420)
+                                delay(360)
                                 onCompleted()
                             }
                             is PinVerificationResult.InvalidPin -> {
@@ -220,10 +218,10 @@ fun PinSetupRoute(
                     } else {
                         when (val res = viewModel.verifyOldPinOnly(completed)) {
                             PinVerificationResult.Success -> {
-                                // 修改密码第 1 步：原密码正确 → 完整播放「解锁滑至最右侧」动效，再无缝进入「上锁设置新密码」
+                                // 修改密码第 1 步：原密码正确 → 完整播放旋开到最右侧动效并轻停后进入设置新密码
                                 lockOverrideProgress = 1f
                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                delay(440)
+                                delay(380)
                                 verifiedOldPin = completed
                                 currentInput = ""
                                 errorMsg = null
@@ -252,8 +250,8 @@ fun PinSetupRoute(
                 }
 
                 PinSetupStage.ENTER_NEW -> {
-                    // 新密码第 1 次输完：锁钩已平滑滑至锁身正上方，切至确认步准备向下插入锁紧
-                    delay(140)
+                    // 新密码第 1 次输完：锁钩已旋回左孔正上方，短暂缓冲后切至确认步
+                    delay(200)
                     firstNewPin = completed
                     currentInput = ""
                     errorMsg = null
@@ -275,10 +273,10 @@ fun PinSetupRoute(
                     if (mode == PinSetupMode.ENABLE) {
                         val res = viewModel.enablePin(completed)
                         if (res.isSuccess) {
-                            // 确认成功：锁钩完全插紧上锁，主题色高亮定格后返回
+                            // 确认成功：锁钩完全插紧上锁，完整走完动效并轻停数十毫秒后返回
                             lockOverrideProgress = 0f
                             padlockVisualState = PadlockVisualState.CONFIRMED
-                            delay(420)
+                            delay(360)
                             onCompleted()
                         } else {
                             isAdvancing = false
@@ -290,10 +288,9 @@ fun PinSetupRoute(
                     } else {
                         when (val res = viewModel.changePin(verifiedOldPin, completed)) {
                             PinVerificationResult.Success -> {
-                                // 修改密码确认成功：锁钩完全插紧上锁，主题色高亮定格后返回
                                 lockOverrideProgress = 0f
                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                delay(420)
+                                delay(360)
                                 onCompleted()
                             }
                             is PinVerificationResult.InvalidPin -> {

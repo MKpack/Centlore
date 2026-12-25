@@ -1,11 +1,15 @@
 package com.centlore.app.feature.category
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
@@ -53,15 +59,22 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
+import com.centlore.app.core.designsystem.component.DownloadExportIcon
 import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
+import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
+import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.domain.model.CategoryImportMode
 import com.centlore.domain.model.CategoryNodeType
 import com.centlore.domain.model.MerchantProductRecord
+import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
@@ -84,11 +97,75 @@ fun CategoryManagementRoute(
 ) {
     val allCategories by viewModel.categories.collectAsState()
     val allMerchantProducts by viewModel.merchantProducts.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = 支出, 1 = 收入
     var showAddLevel1Sheet by remember { mutableStateOf(false) }
     var addingSubForParent by remember { mutableStateOf<CategoryRecord?>(null) }
     var editingCategory by remember { mutableStateOf<CategoryRecord?>(null) }
     var managingProductsForMerchant by remember { mutableStateOf<CategoryRecord?>(null) }
+    var showTransferSheet by remember { mutableStateOf(false) }
+    var pendingImportMode by remember { mutableStateOf(CategoryImportMode.MERGE) }
+    var transferStatusMessage by remember { mutableStateOf<String?>(null) }
+    var isTransferError by remember { mutableStateOf(false) }
+    var isTransferBusy by remember { mutableStateOf(false) }
+
+    val exportCategoriesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                isTransferBusy = true
+                transferStatusMessage = null
+                val res = viewModel.exportCategoriesToUri(uri)
+                isTransferBusy = false
+                if (res.isSuccess) {
+                    val sum = res.getOrThrow()
+                    isTransferError = false
+                    transferStatusMessage = context.getString(
+                        R.string.category_export_success_format,
+                        sum.level1Count,
+                        sum.subCategoryCount,
+                        sum.merchantProductCount,
+                    )
+                    showTransferSheet = false
+                } else {
+                    isTransferError = true
+                    transferStatusMessage = res.exceptionOrNull()?.message
+                        ?: context.getString(R.string.category_export_failed)
+                }
+            }
+        }
+    }
+
+    val importCategoriesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                isTransferBusy = true
+                transferStatusMessage = null
+                val res = viewModel.importCategoriesFromUri(uri, pendingImportMode)
+                isTransferBusy = false
+                if (res.isSuccess) {
+                    val sum = res.getOrThrow()
+                    isTransferError = false
+                    transferStatusMessage = context.getString(
+                        R.string.category_import_success_format,
+                        sum.addedCategoryCount,
+                        sum.updatedCategoryCount,
+                        sum.addedProductCount + sum.updatedProductCount,
+                    )
+                    showTransferSheet = false
+                } else {
+                    isTransferError = true
+                    transferStatusMessage = res.exceptionOrNull()?.message
+                        ?: context.getString(R.string.category_import_failed)
+                }
+            }
+        }
+    }
 
     val activeKind = if (selectedTab == 0) TransactionKind.EXPENSE else TransactionKind.INCOME
     val domainKind = if (selectedTab == 0) DomainTransactionKind.EXPENSE else DomainTransactionKind.INCOME
@@ -110,7 +187,14 @@ fun CategoryManagementRoute(
         level1Categories = level1List,
         subCategoriesByParent = subByParent,
         productsByMerchant = productsByMerchant,
+        transferStatusMessage = transferStatusMessage,
+        isTransferError = isTransferError,
+        onDismissTransferBanner = { transferStatusMessage = null },
         onBack = onBack,
+        onOpenTransferSheet = {
+            transferStatusMessage = null
+            showTransferSheet = true
+        },
         onSelectTab = { selectedTab = it },
         onAddLevel1Click = { showAddLevel1Sheet = true },
         onAddSubClick = { parent -> addingSubForParent = parent },
@@ -118,6 +202,29 @@ fun CategoryManagementRoute(
         onManageMerchantProducts = { merchant -> managingProductsForMerchant = merchant },
         onDeleteCategory = { viewModel.archiveCategory(it.id) },
     )
+
+    if (showTransferSheet) {
+        val totalLevel1 = allCategories.count { !it.isArchived && !it.isSubCategory }
+        val totalSub = allCategories.count { !it.isArchived && it.isSubCategory }
+        val totalProducts = allMerchantProducts.count { !it.isArchived }
+        CategoryTransferBottomSheet(
+            totalLevel1Count = totalLevel1,
+            totalSubCount = totalSub,
+            totalProductCount = totalProducts,
+            selectedImportMode = pendingImportMode,
+            isBusy = isTransferBusy,
+            errorMessage = if (isTransferError) transferStatusMessage else null,
+            onSelectImportMode = { pendingImportMode = it },
+            onExportClick = {
+                val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm"))
+                exportCategoriesLauncher.launch("Centlore_Categories_$stamp.json")
+            },
+            onImportClick = {
+                importCategoriesLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+            },
+            onDismiss = { if (!isTransferBusy) showTransferSheet = false },
+        )
+    }
 
     if (showAddLevel1Sheet) {
         AddCustomCategorySheet(
@@ -208,7 +315,11 @@ fun CategoryManagementScreen(
     level1Categories: List<CategoryRecord>,
     subCategoriesByParent: Map<String, List<CategoryRecord>>,
     productsByMerchant: Map<String, List<MerchantProductRecord>> = emptyMap(),
+    transferStatusMessage: String? = null,
+    isTransferError: Boolean = false,
+    onDismissTransferBanner: () -> Unit = {},
     onBack: () -> Unit,
+    onOpenTransferSheet: () -> Unit = {},
     onSelectTab: (Int) -> Unit,
     onAddLevel1Click: () -> Unit,
     onAddSubClick: (CategoryRecord) -> Unit,
@@ -229,7 +340,7 @@ fun CategoryManagementScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            // 顶栏
+            // 顶栏（左侧返回 + 标题 + 右侧 M3E 导入/导出胶囊按钮）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -249,7 +360,59 @@ fun CategoryManagementScreen(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                Spacer(Modifier.size(40.dp))
+                val transferBtnInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .centlorePressScale(transferBtnInteraction)
+                        .clip(CircleShape)
+                        .background(cs.primaryContainer)
+                        .clickable(
+                            interactionSource = transferBtnInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onOpenTransferSheet,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.category_transfer_entry_btn),
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onPrimaryContainer,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+            }
+
+            if (!transferStatusMessage.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isTransferError) cs.errorContainer else cs.secondaryContainer)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismissTransferBanner,
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = transferStatusMessage,
+                        modifier = Modifier.weight(1f),
+                        style = TextStyle(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isTransferError) cs.error else cs.onSecondaryContainer,
+                            lineHeight = 17.sp,
+                        ),
+                    )
+                }
             }
 
             ConnectedExpressiveFilterGroup(
@@ -751,5 +914,226 @@ private fun MerchantProductManagementSheet(
 
             Spacer(Modifier.height(4.dp))
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryTransferBottomSheet(
+    totalLevel1Count: Int,
+    totalSubCount: Int,
+    totalProductCount: Int,
+    selectedImportMode: CategoryImportMode,
+    isBusy: Boolean,
+    errorMessage: String?,
+    onSelectImportMode: (CategoryImportMode) -> Unit,
+    onExportClick: () -> Unit,
+    onImportClick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = null,
+        containerColor = cs.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.category_transfer_sheet_title),
+                    style = TextStyle(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(cs.primaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = ".json",
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.primary,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+            }
+
+            // 当前分类与门店商品体量概览
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cs.surfaceContainerLow)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                CategoryStatChip(stringResource(R.string.category_stat_level1), "$totalLevel1Count")
+                CategoryStatChip(stringResource(R.string.category_stat_sub), "$totalSubCount")
+                CategoryStatChip(stringResource(R.string.category_stat_products), "$totalProductCount")
+            }
+
+            if (!errorMessage.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cs.errorContainer)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                ) {
+                    Text(
+                        text = errorMessage,
+                        style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = cs.error),
+                    )
+                }
+            }
+
+            // 导出分类配置卡片
+            val exportInteraction = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .centlorePressScale(exportInteraction)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(cs.primaryContainer.copy(alpha = 0.62f))
+                    .clickable(
+                        enabled = !isBusy,
+                        interactionSource = exportInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onExportClick,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(centloreCookie8Shape())
+                        .background(cs.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DownloadExportIcon(tint = cs.onPrimary, size = 20.dp)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.category_export_card_title),
+                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = cs.onPrimaryContainer),
+                    )
+                    Text(
+                        text = stringResource(R.string.category_export_card_sub),
+                        style = TextStyle(fontSize = 12.sp, color = cs.onPrimaryContainer.copy(alpha = 0.78f)),
+                    )
+                }
+                Text(
+                    text = "›",
+                    style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                )
+            }
+
+            // 导入分类配置卡片（支持合并导入 / 覆盖导入切换）
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(cs.surfaceContainerLow)
+                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.category_import_card_title),
+                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = cs.onSurface),
+                    )
+                    Text(
+                        text = stringResource(
+                            if (selectedImportMode == CategoryImportMode.MERGE) {
+                                R.string.category_import_mode_merge_sub
+                            } else {
+                                R.string.category_import_mode_replace_sub
+                            },
+                        ),
+                        style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+                    )
+                }
+
+                ConnectedExpressiveFilterGroup(
+                    options = listOf(
+                        stringResource(R.string.category_import_mode_merge),
+                        stringResource(R.string.category_import_mode_replace),
+                    ),
+                    selectedIndex = if (selectedImportMode == CategoryImportMode.MERGE) 0 else 1,
+                    onSelect = { idx ->
+                        onSelectImportMode(if (idx == 0) CategoryImportMode.MERGE else CategoryImportMode.REPLACE)
+                    },
+                )
+
+                ExpressivePrimaryPillButton(
+                    text = stringResource(if (isBusy) R.string.backup_processing else R.string.category_import_pick_btn),
+                    enabled = !isBusy,
+                    heightDp = 48,
+                    onClick = onImportClick,
+                )
+            }
+
+            Spacer(Modifier.height(2.dp))
+        }
+    }
+}
+
+@Composable
+private fun CategoryStatChip(
+    label: String,
+    value: String,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            style = TextStyle(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                color = cs.onSurface,
+                fontFeatureSettings = TABULAR_NUMS,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        Text(
+            text = label,
+            style = TextStyle(
+                fontSize = 11.sp,
+                color = cs.onSurfaceVariant,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
     }
 }

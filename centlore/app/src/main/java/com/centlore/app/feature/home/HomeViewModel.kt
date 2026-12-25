@@ -46,6 +46,9 @@ data class HomeEventCardModel(
     val iconKind: String = "GLYPH",
     val iconValue: String = "",
     val spendCents: Long,
+    val dateRangeShort: String = "长期",
+    val txCount: Int = 0,
+    val hasDateRange: Boolean = false,
 )
 
 data class HomeUiState(
@@ -145,7 +148,6 @@ class HomeViewModel @Inject constructor(
             dailyPhotoStories = snap.memoryStories,
             recentEvents = events
                 .filter { !it.isDefault }
-                .take(3)
                 .map { ev ->
                     HomeEventCardModel(
                         id = ev.id,
@@ -155,6 +157,9 @@ class HomeViewModel @Inject constructor(
                         iconKind = ev.iconKind,
                         iconValue = ev.iconValue,
                         spendCents = ev.spendCents,
+                        dateRangeShort = ev.dateRangeShort,
+                        txCount = ev.displayTxCount,
+                        hasDateRange = ev.hasDateRange,
                     )
                 },
             quickTemplates = snap.quickTemplates,

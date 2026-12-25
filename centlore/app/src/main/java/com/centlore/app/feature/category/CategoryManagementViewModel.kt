@@ -1,28 +1,38 @@
 package com.centlore.app.feature.category
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.domain.model.CategoryExportResult
+import com.centlore.domain.model.CategoryImportMode
+import com.centlore.domain.model.CategoryImportResult
 import com.centlore.domain.model.CategoryNodeType
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
 import com.centlore.domain.model.MerchantProductRecord
+import com.centlore.domain.repository.BackupRepository
 import com.centlore.domain.repository.LedgerDataRepository
 import com.centlore.domain.repository.MediaRepository
 import com.centlore.domain.usecase.ManageCategoryAndProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class CategoryManagementViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     ledgerDataRepository: LedgerDataRepository,
+    private val backupRepository: BackupRepository,
     private val manageCategoryAndProductUseCase: ManageCategoryAndProductUseCase,
     private val mediaRepository: MediaRepository,
 ) : ViewModel() {
@@ -119,4 +129,24 @@ class CategoryManagementViewModel @Inject constructor(
 
     suspend fun persistStickerImage(uri: Uri): String? =
         mediaRepository.persistStickerImage(uri.toString())
+
+    suspend fun exportCategoriesToUri(targetUri: Uri): Result<CategoryExportResult> =
+        withContext(Dispatchers.IO) {
+            val out = appContext.contentResolver.openOutputStream(targetUri)
+                ?: return@withContext Result.failure(IllegalStateException("无法打开目标导出文件"))
+            out.use { stream ->
+                backupRepository.exportCategoriesJson(stream)
+            }
+        }
+
+    suspend fun importCategoriesFromUri(
+        sourceUri: Uri,
+        mode: CategoryImportMode,
+    ): Result<CategoryImportResult> = withContext(Dispatchers.IO) {
+        val input = appContext.contentResolver.openInputStream(sourceUri)
+            ?: return@withContext Result.failure(IllegalStateException("无法读取所选分类文件"))
+        input.use { stream ->
+            backupRepository.importCategoriesJson(stream, mode)
+        }
+    }
 }

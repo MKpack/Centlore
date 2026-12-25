@@ -202,6 +202,8 @@
     <string name="home_daily_photos_more">全部照片</string>
     <string name="home_album_empty_hint">记账时附上的生活照片将在这里展示</string>
     <string name="home_recent_events">最近事件</string>
+    <string name="home_recent_events_empty_title">新建专属事件</string>
+    <string name="home_recent_events_empty_sub">旅行、装修、健身等可独立归档账目与相册</string>
     <string name="home_ongoing_events_format">%1$d 个进行中</string>
     <string name="home_event_net_spend">事件累计净支出</string>
     <string name="home_event_date_range">起止日期</string>
@@ -804,4 +806,23 @@
     <string name="photo_editor_flip_h">水平翻转</string>
     <string name="photo_editor_apply">应用编辑</string>
     <string name="photo_editor_saving">正在保存…</string>
+
+    <!-- Category Import & Export -->
+    <string name="category_transfer_entry_btn">导入/导出</string>
+    <string name="category_transfer_sheet_title">分类导入与导出</string>
+    <string name="category_stat_level1">一级大类</string>
+    <string name="category_stat_sub">细分贴纸</string>
+    <string name="category_stat_products">门店商品</string>
+    <string name="category_export_card_title">导出分类配置</string>
+    <string name="category_export_card_sub">导出大类、细项贴纸与门店商品为 .json</string>
+    <string name="category_import_card_title">导入分类配置</string>
+    <string name="category_import_mode_merge">合并导入</string>
+    <string name="category_import_mode_replace">覆盖导入</string>
+    <string name="category_import_mode_merge_sub">保留现有分类，增量合并新增与修改</string>
+    <string name="category_import_mode_replace_sub">以导入文件为准，旧分类自动归档</string>
+    <string name="category_import_pick_btn">选择 .json 文件导入</string>
+    <string name="category_export_success_format">已导出 %1$d 个大类、%2$d 个细项与 %3$d 个门店商品</string>
+    <string name="category_export_failed">分类导出失败，请重试</string>
+    <string name="category_import_success_format">导入完成：新增 %1$d 个、更新 %2$d 个分类，同步 %3$d 个门店商品</string>
+    <string name="category_import_failed">分类导入失败，请核对文件格式</string>
 </resources>

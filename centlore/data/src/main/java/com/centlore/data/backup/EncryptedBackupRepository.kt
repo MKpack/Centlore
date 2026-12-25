@@ -1,6 +1,7 @@
 package com.centlore.data.backup
 
 import android.content.Context
+import android.util.Base64
 import androidx.room.withTransaction
 import com.centlore.data.local.db.CentloreDatabase
 import com.centlore.data.local.db.entity.AccountEntity
@@ -14,6 +15,9 @@ import com.centlore.data.local.db.entity.TransactionEntity
 import com.centlore.data.local.db.entity.TransactionItemEntity
 import com.centlore.domain.model.BackupLocalStats
 import com.centlore.domain.model.BackupSummary
+import com.centlore.domain.model.CategoryExportResult
+import com.centlore.domain.model.CategoryImportMode
+import com.centlore.domain.model.CategoryImportResult
 import com.centlore.domain.model.ThemeConfigData
 import com.centlore.domain.model.UserProfileData
 import com.centlore.domain.repository.BackupRepository
@@ -306,6 +310,299 @@ internal class EncryptedBackupRepository(
             } finally {
                 stagingDir.deleteRecursively()
             }
+        }
+    }
+
+    override suspend fun exportCategoriesJson(
+        outputStream: OutputStream,
+    ): Result<CategoryExportResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val activeCats = database.categoryDao().getAllSnapshot()
+                .filter { !it.isArchived }
+                .sortedWith(compareBy<CategoryEntity>({ !it.parentId.isNullOrBlank() }, { it.sortOrder }, { it.createdAtEpochMs }))
+            val activeCatIds = activeCats.map { it.id }.toSet()
+            val activeProducts = database.merchantProductDao().getAllSnapshot()
+                .filter { !it.isArchived && it.merchantCategoryId in activeCatIds }
+
+            val catsArr = JSONArray().apply {
+                activeCats.forEach { c ->
+                    put(
+                        JSONObject().apply {
+                            put("id", c.id)
+                            put("name", c.name)
+                            put("kind", c.kind)
+                            put("statsGroup", c.statsGroup)
+                            put("glyphKey", c.glyphKey)
+                            put("toneKey", c.toneKey)
+                            put("isPreset", c.isPreset)
+                            put("sortOrder", c.sortOrder)
+                            put("parentId", c.parentId ?: JSONObject.NULL)
+                            put("stickerKind", c.stickerKind)
+                            put("stickerValue", c.stickerValue)
+                            put("nodeType", c.nodeType)
+                            // 若使用自定义本地贴纸小图且体积 < 512KB，内联 Base64 以便跨设备无损迁移
+                            if (c.stickerKind == "IMAGE" && c.stickerValue.isNotBlank()) {
+                                val f = File(c.stickerValue).takeIf { it.exists() && it.isFile }
+                                    ?: File(context.filesDir, c.stickerValue).takeIf { it.exists() && it.isFile }
+                                if (f != null && f.length() in 1L..(512L * 1024L)) {
+                                    put("stickerImageBase64", Base64.encodeToString(f.readBytes(), Base64.NO_WRAP))
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+
+            val prodsArr = JSONArray().apply {
+                activeProducts.forEach { p ->
+                    put(
+                        JSONObject().apply {
+                            put("id", p.id)
+                            put("merchantCategoryId", p.merchantCategoryId)
+                            put("name", p.name)
+                            put("defaultPriceCents", p.defaultPriceCents ?: JSONObject.NULL)
+                            put("stickerKind", p.stickerKind)
+                            put("stickerValue", p.stickerValue)
+                            put("isPreset", p.isPreset)
+                        },
+                    )
+                }
+            }
+
+            val rootJson = JSONObject().apply {
+                put("format", CATEGORY_EXPORT_FORMAT)
+                put("version", CATEGORY_EXPORT_VERSION)
+                put("exportedAtEpochMs", System.currentTimeMillis())
+                put("categories", catsArr)
+                put("merchantProducts", prodsArr)
+            }
+            val bytes = rootJson.toString(2).toByteArray(Charsets.UTF_8)
+            outputStream.write(bytes)
+            outputStream.flush()
+
+            val level1Count = activeCats.count { it.parentId.isNullOrBlank() }
+            val subCount = activeCats.size - level1Count
+            CategoryExportResult(
+                level1Count = level1Count,
+                subCategoryCount = subCount,
+                merchantProductCount = activeProducts.size,
+                fileSizeBytes = bytes.size.toLong(),
+            )
+        }
+    }
+
+    override suspend fun importCategoriesJson(
+        inputStream: InputStream,
+        mode: CategoryImportMode,
+    ): Result<CategoryImportResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val rawText = inputStream.readBytes().toString(Charsets.UTF_8).trim()
+            if (rawText.isEmpty()) error("所选文件为空")
+            val root = JSONObject(rawText)
+            val format = root.optString("format", "")
+            if (format != CATEGORY_EXPORT_FORMAT) {
+                error("文件格式不匹配，请选择 Centlore 导出的分类 JSON 文件")
+            }
+            val catsArr = root.optJSONArray("categories") ?: error("文件中缺少 categories 数据")
+            val prodsArr = root.optJSONArray("merchantProducts") ?: JSONArray()
+
+            val existingCats = database.categoryDao().getAllSnapshot()
+            val existingById = existingCats.associateBy { it.id }.toMutableMap()
+            val existingProds = database.merchantProductDao().getAllSnapshot()
+            val existingProdById = existingProds.associateBy { it.id }.toMutableMap()
+
+            data class RawImportedCat(
+                val rawId: String,
+                val name: String,
+                val kind: String,
+                val statsGroup: String,
+                val glyphKey: String,
+                val toneKey: String,
+                val isPreset: Boolean,
+                val sortOrder: Int,
+                val rawParentId: String?,
+                val stickerKind: String,
+                val stickerValue: String,
+                val nodeType: String,
+                val stickerImageBase64: String?,
+            )
+
+            val importedRaw = (0 until catsArr.length()).mapNotNull { i ->
+                val o = catsArr.optJSONObject(i) ?: return@mapNotNull null
+                val name = o.optString("name", "").trim().take(12)
+                if (name.isEmpty()) return@mapNotNull null
+                val rawParent = o.optNullableString("parentId")
+                RawImportedCat(
+                    rawId = o.optString("id", "").ifBlank { "cat_imp_${System.currentTimeMillis()}_$i" },
+                    name = name,
+                    kind = o.optString("kind", "EXPENSE").let { if (it == "INCOME") "INCOME" else "EXPENSE" },
+                    statsGroup = o.optString("statsGroup", name).ifBlank { name },
+                    glyphKey = o.optString("glyphKey", "MORE_DOTS").ifBlank { "MORE_DOTS" },
+                    toneKey = o.optString("toneKey", "PRIMARY_CONTAINER").ifBlank { "PRIMARY_CONTAINER" },
+                    isPreset = o.optBoolean("isPreset", false),
+                    sortOrder = o.optInt("sortOrder", i),
+                    rawParentId = rawParent,
+                    stickerKind = o.optString("stickerKind", "GLYPH").ifBlank { "GLYPH" },
+                    stickerValue = o.optString("stickerValue", ""),
+                    nodeType = o.optString("nodeType", if (rawParent == null) "CATEGORY" else "GENERIC"),
+                    stickerImageBase64 = o.optNullableString("stickerImageBase64"),
+                )
+            }
+            if (importedRaw.isEmpty()) error("文件中没有有效的分类条目")
+
+            val idRemap = mutableMapOf<String, String>()
+            val resolvedEntities = mutableListOf<CategoryEntity>()
+            val importedFinalIds = mutableSetOf<String>()
+            var addedCatCount = 0
+            var updatedCatCount = 0
+            val now = System.currentTimeMillis()
+
+            fun restoreStickerImageIfPresent(raw: RawImportedCat, targetId: String): Pair<String, String> {
+                if (raw.stickerKind == "IMAGE" && !raw.stickerImageBase64.isNullOrBlank()) {
+                    val bytes = runCatching { Base64.decode(raw.stickerImageBase64, Base64.DEFAULT) }.getOrNull()
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        val stickersDir = File(context.filesDir, "stickers").apply { mkdirs() }
+                        val outFile = File(stickersDir, "imp_${targetId}_${System.currentTimeMillis()}.png")
+                        outFile.writeBytes(bytes)
+                        return "IMAGE" to outFile.absolutePath
+                    }
+                }
+                if (raw.stickerKind == "IMAGE") {
+                    val existsLocal = raw.stickerValue.isNotBlank() && File(raw.stickerValue).exists()
+                    if (!existsLocal) return "GLYPH" to ""
+                }
+                return raw.stickerKind to raw.stickerValue
+            }
+
+            // 第一轮：先处理所有一级大类（保障父节点先落盘，外键零冲突）
+            val level1Raw = importedRaw.filter { it.rawParentId == null }
+            val subRaw = importedRaw.filter { it.rawParentId != null }
+
+            level1Raw.forEach { raw ->
+                val matched = existingById[raw.rawId]
+                    ?: existingById.values.firstOrNull {
+                        it.parentId.isNullOrBlank() && it.kind == raw.kind && it.name == raw.name
+                    }
+                val finalId = matched?.id ?: raw.rawId
+                idRemap[raw.rawId] = finalId
+                importedFinalIds.add(finalId)
+                val (sKind, sVal) = restoreStickerImageIfPresent(raw, finalId)
+                val entity = CategoryEntity(
+                    id = finalId,
+                    name = raw.name,
+                    kind = raw.kind,
+                    statsGroup = raw.statsGroup,
+                    glyphKey = raw.glyphKey,
+                    toneKey = raw.toneKey,
+                    isPreset = matched?.isPreset ?: raw.isPreset,
+                    sortOrder = raw.sortOrder,
+                    isArchived = false,
+                    createdAtEpochMs = matched?.createdAtEpochMs ?: now,
+                    parentId = null,
+                    stickerKind = sKind,
+                    stickerValue = sVal,
+                    nodeType = "CATEGORY",
+                )
+                if (matched == null) addedCatCount++ else updatedCatCount++
+                existingById[finalId] = entity
+                resolvedEntities.add(entity)
+            }
+
+            // 第二轮：处理二级细项与连锁门店
+            subRaw.forEach { raw ->
+                val mappedParentId = idRemap[raw.rawParentId] ?: raw.rawParentId
+                if (mappedParentId.isNullOrBlank() || mappedParentId !in existingById) {
+                    return@forEach
+                }
+                val matched = existingById[raw.rawId]
+                    ?: existingById.values.firstOrNull {
+                        it.parentId == mappedParentId && it.kind == raw.kind && it.name == raw.name
+                    }
+                val finalId = matched?.id ?: raw.rawId
+                idRemap[raw.rawId] = finalId
+                importedFinalIds.add(finalId)
+                val (sKind, sVal) = restoreStickerImageIfPresent(raw, finalId)
+                val entity = CategoryEntity(
+                    id = finalId,
+                    name = raw.name,
+                    kind = raw.kind,
+                    statsGroup = raw.statsGroup,
+                    glyphKey = raw.glyphKey,
+                    toneKey = raw.toneKey,
+                    isPreset = matched?.isPreset ?: raw.isPreset,
+                    sortOrder = raw.sortOrder,
+                    isArchived = false,
+                    createdAtEpochMs = matched?.createdAtEpochMs ?: now,
+                    parentId = mappedParentId,
+                    stickerKind = sKind,
+                    stickerValue = sVal,
+                    nodeType = if (raw.nodeType == "MERCHANT") "MERCHANT" else "GENERIC",
+                )
+                if (matched == null) addedCatCount++ else updatedCatCount++
+                existingById[finalId] = entity
+                resolvedEntities.add(entity)
+            }
+
+            // 第三轮：处理门店商品菜单
+            val resolvedProducts = mutableListOf<MerchantProductEntity>()
+            val importedProdFinalIds = mutableSetOf<String>()
+            var addedProdCount = 0
+            var updatedProdCount = 0
+            for (i in 0 until prodsArr.length()) {
+                val o = prodsArr.optJSONObject(i) ?: continue
+                val name = o.optString("name", "").trim().take(20)
+                val rawMerchantId = o.optString("merchantCategoryId", "")
+                val mappedMerchantId = idRemap[rawMerchantId] ?: rawMerchantId
+                if (name.isEmpty() || mappedMerchantId.isBlank() || mappedMerchantId !in existingById) continue
+                val rawProdId = o.optString("id", "").ifBlank { "prod_imp_${now}_$i" }
+                val matched = existingProdById[rawProdId]
+                    ?: existingProdById.values.firstOrNull {
+                        it.merchantCategoryId == mappedMerchantId && it.name == name
+                    }
+                val finalProdId = matched?.id ?: rawProdId
+                importedProdFinalIds.add(finalProdId)
+                val priceCents = if (o.isNull("defaultPriceCents")) null else o.optLong("defaultPriceCents").takeIf { it > 0L }
+                val entity = MerchantProductEntity(
+                    id = finalProdId,
+                    merchantCategoryId = mappedMerchantId,
+                    name = name,
+                    defaultPriceCents = priceCents,
+                    stickerKind = o.optString("stickerKind", "EMOJI_TEXT").ifBlank { "EMOJI_TEXT" },
+                    stickerValue = o.optString("stickerValue", "🍽️"),
+                    usageCount = matched?.usageCount ?: 0,
+                    lastUsedAtEpochMs = matched?.lastUsedAtEpochMs ?: 0L,
+                    isPreset = matched?.isPreset ?: o.optBoolean("isPreset", false),
+                    isArchived = false,
+                    createdAtEpochMs = matched?.createdAtEpochMs ?: now,
+                )
+                if (matched == null) addedProdCount++ else updatedProdCount++
+                existingProdById[finalProdId] = entity
+                resolvedProducts.add(entity)
+            }
+
+            database.withTransaction {
+                if (mode == CategoryImportMode.REPLACE) {
+                    existingCats.filter { !it.isArchived && it.id !in importedFinalIds }.forEach { oldCat ->
+                        database.categoryDao().setArchived(oldCat.id, true)
+                    }
+                    existingProds.filter { !it.isArchived && it.id !in importedProdFinalIds }.forEach { oldProd ->
+                        database.merchantProductDao().setArchived(oldProd.id, true)
+                    }
+                }
+                if (resolvedEntities.isNotEmpty()) {
+                    database.categoryDao().upsertAll(resolvedEntities)
+                }
+                if (resolvedProducts.isNotEmpty()) {
+                    database.merchantProductDao().upsertAll(resolvedProducts)
+                }
+            }
+
+            CategoryImportResult(
+                addedCategoryCount = addedCatCount,
+                updatedCategoryCount = updatedCatCount,
+                addedProductCount = addedProdCount,
+                updatedProductCount = updatedProdCount,
+            )
         }
     }
 
@@ -841,6 +1138,8 @@ internal class EncryptedBackupRepository(
         private const val HEADER_LEN = 8 + 2 + 4 + SALT_LEN + IV_LEN // 58 bytes
         private const val GCM_TAG_BITS = 128
         private const val EMPTY_PASSWORD_KEY_MATERIAL = "centlore.no_passphrase.v1.static_key"
+        private const val CATEGORY_EXPORT_FORMAT = "centlore_categories"
+        private const val CATEGORY_EXPORT_VERSION = 1
         private val MEDIA_SUBDIRS = listOf("attachments", "event_photos", "stickers", "avatars")
     }
 }

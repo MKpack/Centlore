@@ -2,6 +2,9 @@ package com.centlore.domain.repository
 
 import com.centlore.domain.model.BackupLocalStats
 import com.centlore.domain.model.BackupSummary
+import com.centlore.domain.model.CategoryExportResult
+import com.centlore.domain.model.CategoryImportMode
+import com.centlore.domain.model.CategoryImportResult
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -24,4 +27,13 @@ interface BackupRepository {
         password: CharArray,
         onProgress: (Float, String) -> Unit = { _, _ -> },
     ): Result<BackupSummary>
+
+    suspend fun exportCategoriesJson(
+        outputStream: OutputStream,
+    ): Result<CategoryExportResult>
+
+    suspend fun importCategoriesJson(
+        inputStream: InputStream,
+        mode: CategoryImportMode = CategoryImportMode.MERGE,
+    ): Result<CategoryImportResult>
 }

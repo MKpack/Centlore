@@ -141,6 +141,7 @@ fun HomeRoute(
             showQuickMenu = false
         },
         onEventClick = onEventClick,
+        onOpenNewEventDialog = { showCreateEventDialog = true },
         onTransactionClick = onTransactionClick,
         onDeleteStandalonePhoto = viewModel::deleteStandaloneEventPhoto,
         onAvatarClick = onAvatarClick,
@@ -200,6 +201,7 @@ fun HomeScreen(
     onDismissQuickMenu: () -> Unit,
     onSelectQuickTemplate: (com.centlore.app.core.model.QuickTemplateItem) -> Unit,
     onEventClick: (String, Int) -> Unit,
+    onOpenNewEventDialog: () -> Unit = {},
     onTransactionClick: (String) -> Unit = {},
     onDeleteStandalonePhoto: (String, String) -> Unit = { _, _ -> },
     onAvatarClick: () -> Unit,
@@ -546,23 +548,42 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.home_recent_events),
-                        style = TextStyle(
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onSurface,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                    Text(
-                        text = stringResource(R.string.home_ongoing_events_format, uiState.recentEvents.size),
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = cs.onSurfaceVariant,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_recent_events),
+                            style = TextStyle(
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        if (uiState.recentEvents.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(cs.surfaceContainerLow)
+                                    .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.home_ongoing_events_format, uiState.recentEvents.size),
+                                    style = TextStyle(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = cs.onSurfaceVariant,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    HomeSectionActionPill(
+                        label = stringResource(R.string.memories_new_event),
+                        onClick = onOpenNewEventDialog,
                     )
                 }
 
@@ -572,6 +593,7 @@ fun HomeScreen(
                     events = uiState.recentEvents,
                     isAmountMasked = uiState.isAmountMasked,
                     onEventClick = { id -> onEventClick(id, 1) },
+                    onCreateEventClick = onOpenNewEventDialog,
                 )
 
                 Spacer(Modifier.height(20.dp))

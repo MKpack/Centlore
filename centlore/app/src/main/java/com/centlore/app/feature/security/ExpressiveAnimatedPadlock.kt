@@ -67,9 +67,10 @@ fun ExpressiveAnimatedPadlockBadge(
     val animProgress by animateFloatAsState(
         targetValue = clampedTarget,
         animationSpec = if (isSnapReset) {
-            spring(dampingRatio = 0.62f, stiffness = 620f)
+            // 错误时极速弹性落锁归位，干脆利落
+            spring(dampingRatio = 0.78f, stiffness = 1450f)
         } else {
-            spring(dampingRatio = 0.76f, stiffness = 230f)
+            spring(dampingRatio = 0.78f, stiffness = 320f)
         },
         label = "padlock_unlock_progress",
     )
