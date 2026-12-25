@@ -140,62 +140,28 @@ fun QuickRecordFabMenuOverlay(
                 }
             }
 
-            // 管理预设 + 打开完整记一笔操作行
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onManageTemplates != null) {
-                    val manageInteraction = remember { MutableInteractionSource() }
-                    Row(
-                        modifier = Modifier
-                            .centlorePressScale(manageInteraction)
-                            .shadow(6.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(cs.surface)
-                            .clickable(
-                                interactionSource = manageInteraction,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onManageTemplates,
-                            )
-                            .padding(horizontal = 15.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        SettingsGearIcon(tint = cs.onSurface, size = 15.dp)
-                        Text(
-                            text = stringResource(R.string.quick_menu_manage_templates),
-                            style = TextStyle(
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onSurface,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
-                }
-
-                val fullInteraction = remember { MutableInteractionSource() }
+            // 长按快捷菜单仅保留「管理预设」入口（轻点 + 本身即为完整记账）
+            if (onManageTemplates != null) {
+                val manageInteraction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
-                        .centlorePressScale(fullInteraction)
+                        .centlorePressScale(manageInteraction)
                         .shadow(8.dp, CircleShape)
                         .clip(CircleShape)
                         .background(cs.primaryContainer)
                         .clickable(
-                            interactionSource = fullInteraction,
+                            interactionSource = manageInteraction,
                             indication = null,
                             role = Role.Button,
-                            onClick = onOpenFullRecord,
+                            onClick = onManageTemplates,
                         )
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PencilEditIcon(tint = cs.onPrimaryContainer, size = 16.dp)
+                    SettingsGearIcon(tint = cs.onPrimaryContainer, size = 16.dp)
                     Text(
-                        text = stringResource(R.string.quick_menu_open_full),
+                        text = stringResource(R.string.quick_menu_manage_templates),
                         style = TextStyle(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,

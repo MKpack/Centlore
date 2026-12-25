@@ -1,5 +1,10 @@
 package com.centlore.app.feature.security
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,14 +20,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,7 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
@@ -45,9 +53,12 @@ import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
+import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
+import com.centlore.app.core.designsystem.component.LockShieldIcon
+import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.data.biometric.CentloreBiometricAuthenticator
-import com.centlore.domain.model.BiometricAvailability
+import com.centlore.domain.model.BiometricCapabilities
 import com.centlore.domain.model.PinVerificationResult
 import com.centlore.domain.model.ProtectedDestination
 import com.centlore.domain.model.SecurityLockSettings
@@ -69,6 +80,8 @@ class SecurityGateViewModel @Inject constructor(
     val unlockedDestinations: Flow<Set<ProtectedDestination>> =
         securityLockRepository.observeSessionUnlockedDestinations()
 
+    fun currentSettings(): SecurityLockSettings = securityLockRepository.currentLockSettings()
+
     suspend fun needsUnlock(destination: ProtectedDestination): Boolean =
         verifyPageAccessUseCase.needsUnlock(destination)
 
@@ -79,28 +92,37 @@ class SecurityGateViewModel @Inject constructor(
         verifyPageAccessUseCase.unlockWithBiometric(destination)
     }
 
-    fun checkBiometricAvailability(): BiometricAvailability = biometricAuthenticator.checkAvailability()
+    fun clearDestinationOnExitIfImmediate(destination: ProtectedDestination) {
+        if (securityLockRepository.currentLockSettings().autoLockTimeoutSeconds == 0) {
+            securityLockRepository.clearUnlockedDestination(destination)
+        }
+    }
+
+    fun checkCapabilities(): BiometricCapabilities = biometricAuthenticator.checkCapabilities()
 
     fun authenticateBiometric(
         activity: FragmentActivity,
         title: String,
-        subtitle: String,
+        negativeButtonText: String,
+        preferStrongOnly: Boolean,
         onSuccess: () -> Unit,
-        onFallbackToPin: () -> Unit,
+        onCanceled: () -> Unit,
         onError: (String) -> Unit,
     ) {
         biometricAuthenticator.authenticate(
             activity = activity,
             title = title,
-            subtitle = subtitle,
+            subtitle = "",
+            negativeButtonText = negativeButtonText,
+            preferStrongOnly = preferStrongOnly,
             onSuccess = onSuccess,
-            onFallbackToPin = onFallbackToPin,
+            onCanceled = onCanceled,
             onError = onError,
         )
     }
 }
 
-// 通用页面级安全锁守卫（Hilt 注入，支持自定义数字密码 + 生物识别验证）
+// 通用独立路由页安全锁守卫（用于 APP_LAUNCH / PROFILE_ACCOUNTS / EVENT_DETAIL）
 @Composable
 fun ProtectedPageGate(
     destination: ProtectedDestination,
@@ -108,7 +130,8 @@ fun ProtectedPageGate(
     viewModel: SecurityGateViewModel = hiltViewModel(),
     content: @Composable () -> Unit,
 ) {
-    val settings by viewModel.lockSettings.collectAsState(initial = SecurityLockSettings())
+    val initialSettings = remember { viewModel.currentSettings() }
+    val settings by viewModel.lockSettings.collectAsState(initial = initialSettings)
     val unlockedSet by viewModel.unlockedDestinations.collectAsState(initial = emptySet())
 
     var needsUnlock by remember(destination, settings, unlockedSet) {
@@ -119,200 +142,290 @@ fun ProtectedPageGate(
         needsUnlock = viewModel.needsUnlock(destination)
     }
 
+    DisposableEffect(destination) {
+        onDispose {
+            if (destination != ProtectedDestination.APP_LAUNCH) {
+                viewModel.clearDestinationOnExitIfImmediate(destination)
+            }
+        }
+    }
+
     if (!needsUnlock) {
         content()
         return
     }
 
+    ProtectedLockOverlay(
+        destination = destination,
+        settings = settings,
+        onUnlocked = { needsUnlock = false },
+        onCancel = onCancel,
+        viewModel = viewModel,
+    )
+}
+
+// 全屏安全锁遮罩层：
+// - 支持挂载于 MainTabsPagerShell 最顶层（盖住底部 Tab 栏与头像，彻底杜绝键盘与底部栏重合）
+// - 仅对当前前台活跃页面触发系统生物识别，切页时每次均可靠弹出指纹/面容
+// - 点击弹窗外部 / 取消绝不放行，停留在全屏锁屏页等待验证或点返回离开
+@Composable
+fun ProtectedLockOverlay(
+    destination: ProtectedDestination,
+    settings: SecurityLockSettings,
+    onUnlocked: () -> Unit,
+    onCancel: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    viewModel: SecurityGateViewModel = hiltViewModel(),
+) {
     val context = LocalContext.current
     val activity = context as? FragmentActivity
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+
+    val capabilities = remember { viewModel.checkCapabilities() }
+    val biometricEnabledForUser = (settings.isFingerprintEnabled && capabilities.fingerprintAvailable) ||
+        (settings.isFaceEnabled && capabilities.faceAvailable)
+    val preferStrongOnly = settings.isFingerprintEnabled && !settings.isFaceEnabled
+
+    val bioLabel = when {
+        settings.isFingerprintEnabled && capabilities.fingerprintAvailable &&
+            settings.isFaceEnabled && capabilities.faceAvailable -> stringResource(R.string.security_key_bio_both)
+        settings.isFaceEnabled && capabilities.faceAvailable -> stringResource(R.string.security_key_face)
+        else -> stringResource(R.string.security_key_fingerprint)
+    }
 
     var pinInput by remember(destination) { mutableStateOf("") }
     var errorMessage by remember(destination) { mutableStateOf<String?>(null) }
-
-    val biometricAvailable = remember(settings.isBiometricEnabled) {
-        settings.isBiometricEnabled &&
-            viewModel.checkBiometricAvailability() == BiometricAvailability.AVAILABLE
-    }
+    var biometricPromptActive by remember(destination) { mutableStateOf(false) }
+    var biometricAttemptSeq by remember(destination) { mutableIntStateOf(0) }
+    val shakeOffset = remember { Animatable(0f) }
 
     val bioTitle = stringResource(R.string.security_unlock_title_format, destination.displayName)
-    val bioSubtitle = stringResource(R.string.security_biometric_subtitle)
-    val keyBiometric = stringResource(R.string.security_key_biometric)
-    val keyDelete = stringResource(R.string.common_delete)
+    val negativeBtnText = if (settings.isPinEnabled) {
+        stringResource(R.string.security_bio_fallback_pin)
+    } else {
+        stringResource(R.string.common_cancel)
+    }
 
-    fun triggerBiometric() {
+    fun triggerPinShake(msg: String) {
+        errorMessage = msg
+        pinInput = ""
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            shakeOffset.snapTo(0f)
+            listOf(-18f, 18f, -12f, 12f, -5f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, animationSpec = tween(42))
+            }
+        }
+    }
+
+    fun launchBiometricPrompt() {
         val host = activity ?: return
+        if (!biometricEnabledForUser || biometricPromptActive) return
+        biometricPromptActive = true
+        errorMessage = null
         viewModel.authenticateBiometric(
             activity = host,
             title = bioTitle,
-            subtitle = bioSubtitle,
+            negativeButtonText = negativeBtnText,
+            preferStrongOnly = preferStrongOnly,
             onSuccess = {
+                biometricPromptActive = false
                 scope.launch {
                     viewModel.unlockWithBiometric(destination)
-                    needsUnlock = false
+                    onUnlocked()
                 }
             },
-            onFallbackToPin = { /* 保持在当前数字密码面板 */ },
-            onError = { msg -> errorMessage = msg },
+            onCanceled = {
+                // 关键修复：点击外部或取消绝不放行，停留在当前锁屏界面等待用户重新验证或改输密码
+                biometricPromptActive = false
+            },
+            onError = { msg ->
+                biometricPromptActive = false
+                errorMessage = msg
+            },
         )
     }
 
-    LaunchedEffect(biometricAvailable, destination) {
-        if (biometricAvailable) {
-            triggerBiometric()
+    // 每次进入未解锁目标页面（destination 或 attemptSeq 变化）可靠拉起一次生物识别
+    LaunchedEffect(destination, biometricEnabledForUser, biometricAttemptSeq) {
+        if (biometricEnabledForUser) {
+            launchBiometricPrompt()
         }
     }
 
     val cs = MaterialTheme.colorScheme
-    CentloreCanvas {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Start,
+    val heroRotation by animateFloatAsState(
+        targetValue = pinInput.length * 15f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+        label = "lock_hero_rotate",
+    )
+
+    // 最外层全屏拦截触摸，确保绝不穿透到底部 Tab 栏或页面内容
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
+    ) {
+        CentloreCanvas {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (onCancel != null) {
-                    CircleIconButton(onClick = onCancel, contentDescription = stringResource(R.string.common_back)) {
-                        ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    if (onCancel != null) {
+                        CircleIconButton(onClick = onCancel, contentDescription = stringResource(R.string.common_back)) {
+                            ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
+                        }
+                    } else {
+                        Spacer(Modifier.size(40.dp))
                     }
-                } else {
-                    Spacer(Modifier.size(40.dp))
                 }
-            }
 
-            Spacer(Modifier.height(36.dp))
+                Spacer(Modifier.height(if (settings.isPinEnabled) 24.dp else 72.dp))
 
-            Text(
-                text = stringResource(R.string.security_enter_pin),
-                style = TextStyle(
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = cs.onSurface,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.security_verify_access_format, destination.displayName),
-                style = TextStyle(fontSize = 13.5.sp, color = cs.onSurfaceVariant),
-            )
-
-            Spacer(Modifier.height(28.dp))
-
-            // 密码圆点指示器
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                repeat(settings.pinLength) { idx ->
-                    val filled = idx < pinInput.length
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(if (filled) cs.primary else cs.surfaceContainerHigh),
+                // M3E 主角花盘锁徽章
+                val heroInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(if (settings.isPinEnabled) 88.dp else 132.dp)
+                        .graphicsLayer {
+                            translationX = shakeOffset.value
+                            rotationZ = heroRotation
+                        }
+                        .centlorePressScale(heroInteraction)
+                        .clip(centloreCookie8Shape())
+                        .background(cs.primaryContainer)
+                        .then(
+                            if (biometricEnabledForUser) {
+                                Modifier.clickable(
+                                    interactionSource = heroInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { launchBiometricPrompt() },
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LockShieldIcon(
+                        tint = cs.primary,
+                        size = if (settings.isPinEnabled) 36.dp else 54.dp,
                     )
                 }
-            }
 
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(20.dp))
 
-            Text(
-                text = errorMessage.orEmpty(),
-                style = TextStyle(fontSize = 12.5.sp, color = cs.error),
-                modifier = Modifier.height(20.dp),
-            )
+                Text(
+                    text = if (settings.isPinEnabled) {
+                        stringResource(R.string.security_enter_pin)
+                    } else {
+                        stringResource(R.string.security_unlock_title_format, destination.displayName)
+                    },
+                    style = TextStyle(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
 
-            Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(6.dp))
 
-            // 3x4 数字键盘
-            val rows = listOf(
-                listOf("1", "2", "3"),
-                listOf("4", "5", "6"),
-                listOf("7", "8", "9"),
-                listOf(if (biometricAvailable) keyBiometric else "", "0", keyDelete),
-            )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                rows.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        row.forEach { key ->
-                            if (key.isEmpty()) {
-                                Spacer(Modifier.weight(1f).height(58.dp))
-                            } else {
-                                val interaction = remember { MutableInteractionSource() }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(58.dp)
-                                        .centlorePressScale(interaction)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(cs.surfaceContainerLow)
-                                        .clickable(
-                                            interactionSource = interaction,
-                                            indication = null,
-                                            role = Role.Button,
-                                            onClick = {
-                                                errorMessage = null
-                                                when (key) {
-                                                    keyBiometric -> triggerBiometric()
-                                                    keyDelete -> if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
-                                                    else -> {
-                                                        if (pinInput.length < settings.pinLength) {
-                                                            val next = pinInput + key
-                                                            pinInput = next
-                                                            if (next.length == settings.pinLength) {
-                                                                scope.launch {
-                                                                    when (val res = viewModel.verifyWithPin(next, destination)) {
-                                                                        PinVerificationResult.Success -> {
-                                                                            needsUnlock = false
-                                                                        }
-                                                                        is PinVerificationResult.InvalidPin -> {
-                                                                            pinInput = ""
-                                                                            errorMessage = context.getString(R.string.security_pin_wrong_format, res.remainingAttempts)
-                                                                        }
-                                                                        is PinVerificationResult.LockedOut -> {
-                                                                            pinInput = ""
-                                                                            errorMessage = context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds)
-                                                                        }
-                                                                        PinVerificationResult.PinNotConfigured -> {
-                                                                            needsUnlock = false
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = key,
-                                        style = TextStyle(
-                                            fontSize = if (key.length == 1) 22.sp else 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.onSurface,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
+                Text(
+                    text = if (settings.isPinEnabled) {
+                        stringResource(R.string.security_verify_access_format, destination.displayName)
+                    } else {
+                        stringResource(R.string.security_bio_only_hint_format, bioLabel)
+                    },
+                    style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
+                )
+
+                if (settings.isPinEnabled) {
+                    Spacer(Modifier.height(24.dp))
+                    PinDotIndicatorRow(
+                        totalLength = settings.pinLength.coerceIn(4, 6),
+                        filledCount = pinInput.length,
+                        shakeOffsetX = shakeOffset.value,
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Box(
+                    modifier = Modifier.height(22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!errorMessage.isNullOrBlank()) {
+                        Text(
+                            text = errorMessage!!,
+                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = cs.error),
+                        )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.weight(1f))
+
+                if (settings.isPinEnabled) {
+                    ExpressivePinKeypad(
+                        leftActionLabel = if (biometricEnabledForUser) bioLabel else null,
+                        onLeftActionClick = { launchBiometricPrompt() },
+                        onDigitClick = { digit ->
+                            errorMessage = null
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val targetLen = settings.pinLength.coerceIn(4, 6)
+                            if (pinInput.length < targetLen) {
+                                val next = pinInput + digit
+                                pinInput = next
+                                if (next.length == targetLen) {
+                                    scope.launch {
+                                        when (val res = viewModel.verifyWithPin(next, destination)) {
+                                            PinVerificationResult.Success -> onUnlocked()
+                                            is PinVerificationResult.InvalidPin ->
+                                                triggerPinShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
+                                            is PinVerificationResult.LockedOut ->
+                                                triggerPinShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
+                                            PinVerificationResult.PinNotConfigured -> onUnlocked()
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        onBackspaceClick = {
+                            errorMessage = null
+                            if (pinInput.isNotEmpty()) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                pinInput = pinInput.dropLast(1)
+                            }
+                        },
+                    )
+                } else {
+                    // 纯生物识别模式（跳过数字密码直接开启指纹/面容）：大胶囊重试按钮，点击外部绝不会跳过
+                    ExpressivePrimaryPillButton(
+                        text = stringResource(R.string.security_bio_verify_cta_format, bioLabel),
+                        heightDp = 54,
+                        onClick = { launchBiometricPrompt() },
+                    )
+                }
+
+                Spacer(Modifier.height(20.dp))
+            }
         }
     }
 }

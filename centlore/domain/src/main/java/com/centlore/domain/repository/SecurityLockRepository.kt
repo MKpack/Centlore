@@ -6,6 +6,7 @@ import com.centlore.domain.model.SecurityLockSettings
 import kotlinx.coroutines.flow.Flow
 
 interface SecurityLockRepository {
+    fun currentLockSettings(): SecurityLockSettings
     fun observeLockSettings(): Flow<SecurityLockSettings>
     fun observeSessionUnlockedDestinations(): Flow<Set<ProtectedDestination>>
 
@@ -20,7 +21,12 @@ interface SecurityLockRepository {
 
     suspend fun markUnlockedByBiometric(targetDestination: ProtectedDestination? = null)
     suspend fun setBiometricEnabled(enabled: Boolean)
+    suspend fun setFingerprintEnabled(enabled: Boolean)
+    suspend fun setFaceEnabled(enabled: Boolean)
     suspend fun setProtectedDestinations(destinations: Set<ProtectedDestination>)
     suspend fun setAutoLockTimeoutSeconds(seconds: Int)
+    fun clearUnlockedDestination(destination: ProtectedDestination)
+    fun onAppBackgrounded()
+    fun onAppForegrounded()
     fun lockAllSessions()
 }

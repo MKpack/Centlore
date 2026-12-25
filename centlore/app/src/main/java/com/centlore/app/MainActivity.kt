@@ -35,6 +35,16 @@ class MainActivity : FragmentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
 
+    override fun onStart() {
+        super.onStart()
+        mainViewModel.onAppForegrounded()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        mainViewModel.onAppBackgrounded()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),

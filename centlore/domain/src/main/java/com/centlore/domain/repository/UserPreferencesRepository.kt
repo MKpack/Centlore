@@ -15,5 +15,6 @@ interface UserPreferencesRepository {
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setHideAssetsByDefault(hidden: Boolean)
     suspend fun setHideMonthlyExpenseByDefault(hidden: Boolean)
+    suspend fun updateBackupExportDirectory(treeUri: String?, displayLabel: String)
     suspend fun replaceProfileAndTheme(profile: UserProfileData, theme: ThemeConfigData)
 }

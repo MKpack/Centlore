@@ -36,6 +36,8 @@ internal class DataStoreUserPreferencesRepository(
                 onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
                 hideAssetsByDefault = prefs[KEY_HIDE_ASSETS_BY_DEFAULT] ?: true,
                 hideMonthlyExpenseByDefault = prefs[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] ?: false,
+                backupExportDirUri = prefs[KEY_BACKUP_EXPORT_DIR_URI]?.takeIf { it.isNotBlank() },
+                backupExportDirLabel = prefs[KEY_BACKUP_EXPORT_DIR_LABEL] ?: "",
             )
         }.stateIn(
             scope = repoScope,
@@ -92,6 +94,18 @@ internal class DataStoreUserPreferencesRepository(
         context.centloreUserDataStore.edit { it[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] = hidden }
     }
 
+    override suspend fun updateBackupExportDirectory(treeUri: String?, displayLabel: String) {
+        context.centloreUserDataStore.edit { prefs ->
+            if (treeUri.isNullOrBlank()) {
+                prefs.remove(KEY_BACKUP_EXPORT_DIR_URI)
+                prefs.remove(KEY_BACKUP_EXPORT_DIR_LABEL)
+            } else {
+                prefs[KEY_BACKUP_EXPORT_DIR_URI] = treeUri
+                prefs[KEY_BACKUP_EXPORT_DIR_LABEL] = displayLabel.trim()
+            }
+        }
+    }
+
     override suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData) {
         context.centloreUserDataStore.edit { prefs ->
             val current = ThemeConfigData(
@@ -143,6 +157,8 @@ internal class DataStoreUserPreferencesRepository(
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val KEY_HIDE_ASSETS_BY_DEFAULT = booleanPreferencesKey("hide_assets_by_default")
         private val KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT = booleanPreferencesKey("hide_monthly_expense_by_default")
+        private val KEY_BACKUP_EXPORT_DIR_URI = stringPreferencesKey("backup_export_dir_uri")
+        private val KEY_BACKUP_EXPORT_DIR_LABEL = stringPreferencesKey("backup_export_dir_label")
 
         private val KEY_APPEARANCE_MODE = stringPreferencesKey("theme_appearance_mode")
         private val KEY_THEME_PRESET = stringPreferencesKey("theme_preset")

@@ -6,11 +6,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,7 +29,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,159 +39,153 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
-import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.LockShieldIcon
+import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.domain.model.BiometricAvailability
-import com.centlore.domain.model.PinVerificationResult
+import com.centlore.domain.model.BiometricCapabilities
 import com.centlore.domain.model.ProtectedDestination
 import com.centlore.domain.model.SecurityLockSettings
-import kotlinx.coroutines.launch
 
-private enum class PinDialogMode {
-    ENABLE,
-    CHANGE,
-    DISABLE,
-}
+private data class TimeoutOption(
+    val seconds: Int,
+    val labelRes: Int,
+)
+
+private val AUTO_LOCK_TIMEOUT_OPTIONS = listOf(
+    TimeoutOption(0, R.string.security_timeout_immediate),
+    TimeoutOption(60, R.string.security_timeout_1m),
+    TimeoutOption(300, R.string.security_timeout_5m),
+    TimeoutOption(900, R.string.security_timeout_15m),
+    TimeoutOption(1800, R.string.security_timeout_30m),
+    TimeoutOption(-1, R.string.security_timeout_session),
+)
 
 @Composable
 fun SecurityLockSettingsRoute(
     onBack: () -> Unit,
+    onOpenPinSetup: (PinSetupMode) -> Unit,
     viewModel: SecurityLockSettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsState()
-    val biometricAvailability = remember { viewModel.checkBiometricAvailability() }
-    val scope = rememberCoroutineScope()
+    val capabilities = remember { viewModel.checkBiometricCapabilities() }
     val context = LocalContext.current
-
-    var dialogMode by remember { mutableStateOf<PinDialogMode?>(null) }
+    val activity = context as? FragmentActivity
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
 
     SecurityLockSettingsScreen(
         settings = settings,
-        biometricAvailability = biometricAvailability,
+        capabilities = capabilities,
         feedbackBanner = feedbackBanner,
         onBack = onBack,
         onEnablePinClick = {
             feedbackBanner = null
-            dialogMode = PinDialogMode.ENABLE
+            onOpenPinSetup(PinSetupMode.ENABLE)
         },
         onChangePinClick = {
             feedbackBanner = null
-            dialogMode = PinDialogMode.CHANGE
+            onOpenPinSetup(PinSetupMode.CHANGE)
         },
         onDisablePinClick = {
             feedbackBanner = null
-            dialogMode = PinDialogMode.DISABLE
+            onOpenPinSetup(PinSetupMode.DISABLE)
         },
-        onToggleBiometric = viewModel::toggleBiometric,
+        onToggleFingerprint = { enable ->
+            feedbackBanner = null
+            if (!enable) {
+                viewModel.setFingerprintEnabled(false)
+            } else {
+                val host = activity
+                if (host != null && capabilities.fingerprintAvailable) {
+                    viewModel.confirmBiometricEnrollment(
+                        activity = host,
+                        title = context.getString(R.string.security_verify_fingerprint_enable),
+                        preferStrongOnly = true,
+                        onSuccess = {
+                            viewModel.setFingerprintEnabled(true)
+                            feedbackBanner = context.getString(R.string.security_fingerprint_enabled_toast)
+                        },
+                        onError = { msg -> feedbackBanner = msg },
+                    )
+                }
+            }
+        },
+        onToggleFace = { enable ->
+            feedbackBanner = null
+            if (!enable) {
+                viewModel.setFaceEnabled(false)
+            } else {
+                val host = activity
+                if (host != null && capabilities.faceAvailable) {
+                    viewModel.confirmBiometricEnrollment(
+                        activity = host,
+                        title = context.getString(R.string.security_verify_face_enable),
+                        preferStrongOnly = false,
+                        onSuccess = {
+                            viewModel.setFaceEnabled(true)
+                            feedbackBanner = context.getString(R.string.security_face_enabled_toast)
+                        },
+                        onError = { msg -> feedbackBanner = msg },
+                    )
+                }
+            }
+        },
         onToggleDestination = viewModel::toggleDestination,
+        onSelectTimeoutSeconds = viewModel::setAutoLockTimeoutSeconds,
         onLockAllNow = {
             viewModel.lockAllNow()
             feedbackBanner = context.getString(R.string.security_locked_now_toast)
         },
     )
-
-    dialogMode?.let { mode ->
-        PinConfigDialog(
-            mode = mode,
-            onDismiss = { dialogMode = null },
-            onSubmit = { oldPin, newPin, confirmPin, onError ->
-                scope.launch {
-                    when (mode) {
-                        PinDialogMode.ENABLE -> {
-                            if (!newPin.matches(Regex("^\\d{4,6}$"))) {
-                                onError(context.getString(R.string.security_pin_rule_error))
-                                return@launch
-                            }
-                            if (newPin != confirmPin) {
-                                onError(context.getString(R.string.security_pin_mismatch_error))
-                                return@launch
-                            }
-                            val res = viewModel.enablePin(newPin)
-                            if (res.isSuccess) {
-                                dialogMode = null
-                                feedbackBanner = context.getString(R.string.security_pin_enabled_toast)
-                            } else {
-                                onError(res.exceptionOrNull()?.message ?: context.getString(R.string.security_pin_rule_error))
-                            }
-                        }
-
-                        PinDialogMode.CHANGE -> {
-                            if (!newPin.matches(Regex("^\\d{4,6}$"))) {
-                                onError(context.getString(R.string.security_pin_rule_error))
-                                return@launch
-                            }
-                            if (newPin != confirmPin) {
-                                onError(context.getString(R.string.security_pin_mismatch_error))
-                                return@launch
-                            }
-                            when (val res = viewModel.changePin(oldPin, newPin)) {
-                                PinVerificationResult.Success -> {
-                                    dialogMode = null
-                                    feedbackBanner = context.getString(R.string.security_pin_changed_toast)
-                                }
-                                is PinVerificationResult.InvalidPin -> {
-                                    onError(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
-                                }
-                                is PinVerificationResult.LockedOut -> {
-                                    onError(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
-                                }
-                                PinVerificationResult.PinNotConfigured -> {
-                                    dialogMode = null
-                                }
-                            }
-                        }
-
-                        PinDialogMode.DISABLE -> {
-                            when (val res = viewModel.disablePin(oldPin)) {
-                                PinVerificationResult.Success -> {
-                                    dialogMode = null
-                                    feedbackBanner = context.getString(R.string.security_pin_disabled_toast)
-                                }
-                                is PinVerificationResult.InvalidPin -> {
-                                    onError(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
-                                }
-                                is PinVerificationResult.LockedOut -> {
-                                    onError(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
-                                }
-                                PinVerificationResult.PinNotConfigured -> {
-                                    dialogMode = null
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-        )
-    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SecurityLockSettingsScreen(
     settings: SecurityLockSettings,
-    biometricAvailability: BiometricAvailability,
+    capabilities: BiometricCapabilities,
     feedbackBanner: String? = null,
     onBack: () -> Unit,
     onEnablePinClick: () -> Unit,
     onChangePinClick: () -> Unit,
     onDisablePinClick: () -> Unit,
-    onToggleBiometric: (Boolean) -> Unit,
+    onToggleFingerprint: (Boolean) -> Unit,
+    onToggleFace: (Boolean) -> Unit,
     onToggleDestination: (ProtectedDestination, Boolean) -> Unit,
+    onSelectTimeoutSeconds: (Int) -> Unit,
     onLockAllNow: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val bioReady = biometricAvailability == BiometricAvailability.AVAILABLE
+    val anyEnabled = settings.isAnyLockEnabled
+
+    val fpSub = when (capabilities.fingerprint) {
+        BiometricAvailability.AVAILABLE -> if (settings.isFingerprintEnabled) {
+            stringResource(R.string.security_state_on)
+        } else {
+            stringResource(R.string.security_biometric_skip_pin_hint)
+        }
+        BiometricAvailability.NOT_ENROLLED -> stringResource(R.string.security_bio_not_enrolled)
+        else -> stringResource(R.string.security_bio_unsupported)
+    }
+
+    val faceSub = when (capabilities.face) {
+        BiometricAvailability.AVAILABLE -> if (settings.isFaceEnabled) {
+            stringResource(R.string.security_state_on)
+        } else {
+            stringResource(R.string.security_biometric_skip_pin_hint)
+        }
+        BiometricAvailability.NOT_ENROLLED -> stringResource(R.string.security_bio_not_enrolled)
+        else -> stringResource(R.string.security_bio_unsupported)
+    }
 
     CentloreCanvas {
         Column(
@@ -227,59 +221,56 @@ fun SecurityLockSettingsScreen(
                 Spacer(Modifier.size(40.dp))
             }
 
-            // 顶部状态大卡
+            // 极简顶部状态卡
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(26.dp))
-                    .background(if (settings.isPinEnabled) cs.primaryContainer else cs.surfaceContainerLow)
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                    .background(if (anyEnabled) cs.primaryContainer else cs.surfaceContainerLow)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(if (settings.isPinEnabled) cs.primary else cs.surfaceContainer),
+                        .size(46.dp)
+                        .clip(centloreCookie8Shape())
+                        .background(if (anyEnabled) cs.primary else cs.surfaceContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     LockShieldIcon(
-                        tint = if (settings.isPinEnabled) cs.onPrimary else cs.onSurfaceVariant,
-                        size = 24.dp,
+                        tint = if (anyEnabled) cs.onPrimary else cs.onSurfaceVariant,
+                        size = 22.dp,
                     )
                 }
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
                         text = stringResource(
-                            if (settings.isPinEnabled) R.string.security_status_enabled else R.string.security_status_disabled,
+                            if (anyEnabled) R.string.security_status_enabled else R.string.security_status_disabled,
                         ),
                         style = TextStyle(
-                            fontSize = 17.sp,
+                            fontSize = 16.5.sp,
                             fontWeight = FontWeight.Black,
-                            color = if (settings.isPinEnabled) cs.onPrimaryContainer else cs.onSurface,
+                            color = if (anyEnabled) cs.onPrimaryContainer else cs.onSurface,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
                     Text(
-                        text = stringResource(
-                            if (settings.isPinEnabled) {
-                                R.string.security_status_enabled_sub
-                            } else {
-                                R.string.security_status_disabled_sub
-                            },
-                        ),
+                        text = if (anyEnabled) {
+                            stringResource(R.string.security_status_enabled_count_format, settings.protectedDestinations.size)
+                        } else {
+                            stringResource(R.string.security_status_disabled_sub)
+                        },
                         style = TextStyle(
                             fontSize = 12.5.sp,
-                            color = if (settings.isPinEnabled) {
+                            color = if (anyEnabled) {
                                 cs.onPrimaryContainer.copy(alpha = 0.78f)
                             } else {
                                 cs.onSurfaceVariant
                             },
-                            lineHeight = 17.sp,
                         ),
                     )
                 }
@@ -304,88 +295,29 @@ fun SecurityLockSettingsScreen(
                 }
             }
 
-            // 数字密码与生物识别控制区
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                val totalTopRows = if (settings.isPinEnabled) 3 else 1
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(contiguousGroupItemShape(0, totalTopRows))
-                        .background(cs.surfaceContainerLow)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Switch,
-                            onClick = {
-                                if (settings.isPinEnabled) onDisablePinClick() else onEnablePinClick()
-                            },
-                        )
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.security_pin_toggle_title),
-                            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
-                        )
-                        Text(
-                            text = stringResource(R.string.security_pin_toggle_sub),
-                            style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
-                        )
-                    }
-                    Switch(
-                        checked = settings.isPinEnabled,
-                        onCheckedChange = { enable ->
-                            if (enable) onEnablePinClick() else onDisablePinClick()
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = cs.onPrimary,
-                            checkedTrackColor = cs.primary,
-                        ),
-                    )
-                }
-
-                if (settings.isPinEnabled) {
+            // 解锁方式（数字密码 / 指纹 / 面容 三项各自独立，可跳过密码直接开指纹或面容）
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.security_methods_section),
+                    modifier = Modifier.padding(start = 4.dp),
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                )
+                val methodRows = if (settings.isPinEnabled) 4 else 3
+                var rowIdx = 0
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    // 1) 数字密码
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(contiguousGroupItemShape(1, totalTopRows))
+                            .clip(contiguousGroupItemShape(rowIdx++, methodRows))
                             .background(cs.surfaceContainerLow)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onChangePinClick,
-                            )
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.security_change_pin_title),
-                            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
-                        )
-                        Text(
-                            text = "›",
-                            style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurfaceVariant),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(contiguousGroupItemShape(2, totalTopRows))
-                            .background(cs.surfaceContainerLow)
-                            .clickable(
-                                enabled = bioReady,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Switch,
-                                onClick = { onToggleBiometric(!settings.isBiometricEnabled) },
+                                onClick = {
+                                    if (settings.isPinEnabled) onDisablePinClick() else onEnablePinClick()
+                                },
                             )
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -393,27 +325,143 @@ fun SecurityLockSettingsScreen(
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.security_biometric_toggle_title),
-                                style = TextStyle(
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (bioReady) cs.onSurface else cs.onSurfaceVariant,
-                                ),
+                                text = stringResource(R.string.security_pin_toggle_title),
+                                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
                             )
                             Text(
-                                text = stringResource(
-                                    if (bioReady) R.string.security_biometric_ready_sub else R.string.security_biometric_unavailable_sub,
-                                ),
+                                text = if (settings.isPinEnabled) {
+                                    stringResource(R.string.security_pin_configured_format, settings.pinLength)
+                                } else {
+                                    stringResource(R.string.security_pin_toggle_sub)
+                                },
                                 style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
                             )
                         }
                         Switch(
-                            checked = settings.isBiometricEnabled && bioReady,
-                            enabled = bioReady,
-                            onCheckedChange = onToggleBiometric,
+                            checked = settings.isPinEnabled,
+                            onCheckedChange = { enable ->
+                                if (enable) onEnablePinClick() else onDisablePinClick()
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = cs.onPrimary,
+                                checkedTrackColor = cs.primary,
+                            ),
+                        )
+                    }
+
+                    if (settings.isPinEnabled) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(contiguousGroupItemShape(rowIdx++, methodRows))
+                                .background(cs.surfaceContainerLow)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onChangePinClick,
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.security_change_pin_title),
+                                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+                            )
+                            Text(
+                                text = "›",
+                                style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurfaceVariant),
+                            )
+                        }
+                    }
+
+                    // 2) 指纹解锁（独立选项，可不设密码直接开启）
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(contiguousGroupItemShape(rowIdx++, methodRows))
+                            .background(cs.surfaceContainerLow)
+                            .clickable(
+                                enabled = capabilities.fingerprintAvailable,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Switch,
+                                onClick = { onToggleFingerprint(!settings.isFingerprintEnabled) },
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.security_fingerprint_toggle_title),
+                                style = TextStyle(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (capabilities.fingerprintAvailable) cs.onSurface else cs.onSurfaceVariant,
+                                ),
+                            )
+                            Text(
+                                text = fpSub,
+                                style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+                            )
+                        }
+                        Switch(
+                            checked = settings.isFingerprintEnabled && capabilities.fingerprintAvailable,
+                            enabled = capabilities.fingerprintAvailable,
+                            onCheckedChange = onToggleFingerprint,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = cs.onPrimary,
+                                checkedTrackColor = cs.primary,
+                            ),
+                        )
+                    }
+
+                    // 3) 面容解锁（独立选项，如实检测硬件支持）
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(contiguousGroupItemShape(rowIdx, methodRows))
+                            .background(cs.surfaceContainerLow)
+                            .clickable(
+                                enabled = capabilities.faceAvailable,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Switch,
+                                onClick = { onToggleFace(!settings.isFaceEnabled) },
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.security_face_toggle_title),
+                                style = TextStyle(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (capabilities.faceAvailable) cs.onSurface else cs.onSurfaceVariant,
+                                ),
+                            )
+                            Text(
+                                text = faceSub,
+                                style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+                            )
+                        }
+                        Switch(
+                            checked = settings.isFaceEnabled && capabilities.faceAvailable,
+                            enabled = capabilities.faceAvailable,
+                            onCheckedChange = onToggleFace,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = cs.onPrimary,
                                 checkedTrackColor = cs.primary,
@@ -423,8 +471,56 @@ fun SecurityLockSettingsScreen(
                 }
             }
 
-            // 受保护页面粒度开关
-            if (settings.isPinEnabled) {
+            if (anyEnabled) {
+                // 重新验证间隔
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.security_timeout_section),
+                        modifier = Modifier.padding(start = 4.dp),
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(cs.surfaceContainerLow)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AUTO_LOCK_TIMEOUT_OPTIONS.forEach { opt ->
+                                val selected = settings.autoLockTimeoutSeconds == opt.seconds
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) cs.primary else cs.surface)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.RadioButton,
+                                            onClick = { onSelectTimeoutSeconds(opt.seconds) },
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(opt.labelRes),
+                                        style = TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) cs.onPrimary else cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 受保护页面粒度开关
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.security_protected_pages_section),
@@ -471,115 +567,6 @@ fun SecurityLockSettingsScreen(
                     text = stringResource(R.string.security_lock_all_now_btn),
                     heightDp = 50,
                     onClick = onLockAllNow,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PinConfigDialog(
-    mode: PinDialogMode,
-    onDismiss: () -> Unit,
-    onSubmit: (oldPin: String, newPin: String, confirmPin: String, onError: (String) -> Unit) -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    var oldPin by remember { mutableStateOf("") }
-    var newPin by remember { mutableStateOf("") }
-    var confirmPin by remember { mutableStateOf("") }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(cs.surface)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    when (mode) {
-                        PinDialogMode.ENABLE -> R.string.security_dialog_enable_title
-                        PinDialogMode.CHANGE -> R.string.security_dialog_change_title
-                        PinDialogMode.DISABLE -> R.string.security_dialog_disable_title
-                    },
-                ),
-                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Black, color = cs.onSurface),
-            )
-
-            if (mode == PinDialogMode.CHANGE || mode == PinDialogMode.DISABLE) {
-                LabeledExpressiveInputField(
-                    label = stringResource(R.string.security_dialog_old_pin_label),
-                    value = oldPin,
-                    onValueChange = {
-                        oldPin = it.filter { ch -> ch.isDigit() }.take(6)
-                        errorMsg = null
-                    },
-                    placeholder = "4~6 位数字",
-                    keyboardType = KeyboardType.NumberPassword,
-                )
-            }
-
-            if (mode == PinDialogMode.ENABLE || mode == PinDialogMode.CHANGE) {
-                LabeledExpressiveInputField(
-                    label = stringResource(R.string.security_dialog_new_pin_label),
-                    value = newPin,
-                    onValueChange = {
-                        newPin = it.filter { ch -> ch.isDigit() }.take(6)
-                        errorMsg = null
-                    },
-                    placeholder = "4~6 位数字",
-                    keyboardType = KeyboardType.NumberPassword,
-                )
-                LabeledExpressiveInputField(
-                    label = stringResource(R.string.security_dialog_confirm_pin_label),
-                    value = confirmPin,
-                    onValueChange = {
-                        confirmPin = it.filter { ch -> ch.isDigit() }.take(6)
-                        errorMsg = null
-                    },
-                    placeholder = "再次输入以确认",
-                    keyboardType = KeyboardType.NumberPassword,
-                )
-            }
-
-            if (!errorMsg.isNullOrBlank()) {
-                Text(
-                    text = errorMsg!!,
-                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = cs.error),
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(CircleShape)
-                        .background(cs.surfaceContainerLow)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onDismiss,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.common_cancel),
-                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
-                    )
-                }
-                ExpressivePrimaryPillButton(
-                    text = stringResource(R.string.common_confirm),
-                    heightDp = 48,
-                    modifier = Modifier.weight(1.3f),
-                    onClick = { onSubmit(oldPin, newPin, confirmPin) { err -> errorMsg = err } },
                 )
             }
         }

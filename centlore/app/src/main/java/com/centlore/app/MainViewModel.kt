@@ -6,6 +6,7 @@ import com.centlore.app.core.designsystem.theme.AppearanceMode
 import com.centlore.app.core.designsystem.theme.CentloreThemeSettings
 import com.centlore.app.core.model.toUiThemeSettings
 import com.centlore.domain.repository.LedgerDataRepository
+import com.centlore.domain.repository.SecurityLockRepository
 import com.centlore.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,7 @@ data class MainUiState(
 class MainViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val ledgerDataRepository: LedgerDataRepository,
+    private val securityLockRepository: SecurityLockRepository,
 ) : ViewModel() {
 
     init {
@@ -77,5 +79,13 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.updateThemeConfig { it.copy(appearanceModeKey = mode.name) }
         }
+    }
+
+    fun onAppBackgrounded() {
+        securityLockRepository.onAppBackgrounded()
+    }
+
+    fun onAppForegrounded() {
+        securityLockRepository.onAppForegrounded()
     }
 }

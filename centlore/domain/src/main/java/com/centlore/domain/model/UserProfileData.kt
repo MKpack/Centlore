@@ -10,4 +10,6 @@ data class UserProfileData(
     val onboardingCompleted: Boolean = false,           // 初始化设置是否完成
     val hideAssetsByDefault: Boolean = true,            // 默认隐藏资产
     val hideMonthlyExpenseByDefault: Boolean = false,   // 默认隐藏月支出
+    val backupExportDirUri: String? = null,             // 自定义备份导出目录 SAF Tree URI（空则使用默认 Download/Centlore）
+    val backupExportDirLabel: String = "",              // 自定义导出目录可读名称
 )

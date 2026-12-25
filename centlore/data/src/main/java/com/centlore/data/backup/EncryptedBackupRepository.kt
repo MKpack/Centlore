@@ -64,14 +64,12 @@ internal class EncryptedBackupRepository(
         outputStream: OutputStream,
         password: CharArray,
         includeMedia: Boolean,
+        onProgress: (Float, String) -> Unit,
     ): Result<BackupSummary> = withContext(Dispatchers.IO) {
-        val passCopy = password.copyOf()
+        val effectivePass = if (password.isEmpty()) EMPTY_PASSWORD_KEY_MATERIAL.toCharArray() else password.copyOf()
         var derivedKey: ByteArray? = null
         try {
-            if (passCopy.size < 6) {
-                return@withContext Result.failure(IllegalArgumentException("备份密钥至少需要 6 位字符"))
-            }
-
+            onProgress(0.12f, "正在读取账本数据…")
             val exportedAt = System.currentTimeMillis()
             val accounts = database.accountDao().getAllSnapshot()
             val events = database.lifeEventDao().getAllSnapshot()
@@ -87,6 +85,7 @@ internal class EncryptedBackupRepository(
             val theme = userPreferencesRepository.observeThemeConfig().first()
             val mediaFiles = if (includeMedia) collectMediaFiles() else emptyList()
 
+            onProgress(0.35f, "正在打包账单与设置…")
             val manifestJson = JSONObject().apply {
                 put("schemaVersion", SCHEMA_VERSION)
                 put("exportedAtEpochMs", exportedAt)
@@ -121,8 +120,13 @@ internal class EncryptedBackupRepository(
                     writeZipStringEntry(zos, "manifest.json", manifestJson.toString())
                     writeZipStringEntry(zos, "data/ledger_export.json", dataJson.toString())
                     writeZipStringEntry(zos, "prefs/user_prefs.json", prefsJson.toString())
-                    mediaFiles.forEach { (relPath, file) ->
+                    val totalMedia = mediaFiles.size.coerceAtLeast(1)
+                    mediaFiles.forEachIndexed { idx, (relPath, file) ->
                         if (file.exists() && file.isFile) {
+                            onProgress(
+                                0.40f + 0.35f * ((idx + 1).toFloat() / totalMedia.toFloat()),
+                                "正在打包影像（${idx + 1}/${mediaFiles.size}）…",
+                            )
                             zos.putNextEntry(ZipEntry("media/$relPath"))
                             file.inputStream().use { input -> input.copyTo(zos) }
                             zos.closeEntry()
@@ -132,12 +136,13 @@ internal class EncryptedBackupRepository(
                 baos.toByteArray()
             }
 
+            onProgress(0.84f, "正在加密并写入文件…")
             val random = SecureRandom()
             val salt = ByteArray(SALT_LEN).also(random::nextBytes)
             val iv = ByteArray(IV_LEN).also(random::nextBytes)
             val header = buildHeader(KDF_ITERATIONS, salt, iv)
 
-            derivedKey = deriveAesKey(passCopy, salt, KDF_ITERATIONS)
+            derivedKey = deriveAesKey(effectivePass, salt, KDF_ITERATIONS)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
                 init(Cipher.ENCRYPT_MODE, SecretKeySpec(derivedKey, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
                 updateAAD(header)
@@ -148,6 +153,7 @@ internal class EncryptedBackupRepository(
             outputStream.write(encryptedPayload)
             outputStream.flush()
 
+            onProgress(1.0f, "导出完成")
             Result.success(
                 BackupSummary(
                     schemaVersion = SCHEMA_VERSION,
@@ -165,7 +171,7 @@ internal class EncryptedBackupRepository(
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {
-            passCopy.fill('\u0000')
+            effectivePass.fill('\u0000')
             derivedKey?.fill(0)
         }
     }
@@ -194,10 +200,13 @@ internal class EncryptedBackupRepository(
     override suspend fun restoreEncryptedBackup(
         inputStream: InputStream,
         password: CharArray,
+        onProgress: (Float, String) -> Unit,
     ): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        onProgress(0.15f, "正在校验与解密备份…")
         decryptBackupZip(inputStream, password).mapCatching { (zipBytes, archiveSize) ->
             val stagingDir = File(context.cacheDir, "restore_staging_${System.currentTimeMillis()}").apply { mkdirs() }
             try {
+                onProgress(0.38f, "正在解包账本与影像…")
                 var manifestText: String? = null
                 var dataText: String? = null
                 var prefsText: String? = null
@@ -232,6 +241,7 @@ internal class EncryptedBackupRepository(
                 val dataObj = JSONObject(dataText ?: error("备份文件不完整：缺少账本数据"))
                 val prefsObj = prefsText?.let { JSONObject(it) }
 
+                onProgress(0.62f, "正在恢复账本数据库…")
                 val accounts = decodeAccounts(dataObj.optJSONArray("accounts") ?: JSONArray())
                 val events = decodeEvents(dataObj.optJSONArray("life_events") ?: JSONArray())
                 val categories = decodeCategories(dataObj.optJSONArray("categories") ?: JSONArray())
@@ -266,6 +276,7 @@ internal class EncryptedBackupRepository(
                 }
 
                 // 恢复媒体文件至 App 私有目录
+                onProgress(0.84f, "正在恢复本地影像…")
                 val filesRootCanonical = context.filesDir.canonicalFile
                 extractedMedia.forEach { (rel, stagedFile) ->
                     val dest = File(filesRootCanonical, rel).canonicalFile
@@ -276,6 +287,7 @@ internal class EncryptedBackupRepository(
                 }
 
                 // 恢复用户偏好与主题设置，并将 onboardingCompleted 置为 true 直达首页
+                onProgress(0.95f, "正在同步偏好设置…")
                 if (prefsObj != null) {
                     val rawProfile = decodeProfile(prefsObj.optJSONObject("profile"))
                     val normalizedAvatar = normalizeRestoredAvatarUri(rawProfile.avatarUri, filesRootCanonical)
@@ -289,6 +301,7 @@ internal class EncryptedBackupRepository(
                     userPreferencesRepository.setOnboardingCompleted(true)
                 }
 
+                onProgress(1.0f, "导入完成")
                 parseSummary(manifest, archiveSize)
             } finally {
                 stagingDir.deleteRecursively()
@@ -300,7 +313,7 @@ internal class EncryptedBackupRepository(
         inputStream: InputStream,
         password: CharArray,
     ): Result<Pair<ByteArray, Long>> {
-        val passCopy = password.copyOf()
+        val effectivePass = if (password.isEmpty()) EMPTY_PASSWORD_KEY_MATERIAL.toCharArray() else password.copyOf()
         var derivedKey: ByteArray? = null
         return try {
             val allBytes = inputStream.readBytes()
@@ -321,7 +334,7 @@ internal class EncryptedBackupRepository(
             val salt = ByteArray(SALT_LEN).also { buf.get(it) }
             val iv = ByteArray(IV_LEN).also { buf.get(it) }
 
-            derivedKey = deriveAesKey(passCopy, salt, iterations)
+            derivedKey = deriveAesKey(effectivePass, salt, iterations)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
                 init(Cipher.DECRYPT_MODE, SecretKeySpec(derivedKey, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
                 updateAAD(header)
@@ -336,7 +349,7 @@ internal class EncryptedBackupRepository(
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {
-            passCopy.fill('\u0000')
+            effectivePass.fill('\u0000')
             derivedKey?.fill(0)
         }
     }
@@ -827,6 +840,7 @@ internal class EncryptedBackupRepository(
         private const val IV_LEN = 12
         private const val HEADER_LEN = 8 + 2 + 4 + SALT_LEN + IV_LEN // 58 bytes
         private const val GCM_TAG_BITS = 128
+        private const val EMPTY_PASSWORD_KEY_MATERIAL = "centlore.no_passphrase.v1.static_key"
         private val MEDIA_SUBDIRS = listOf("attachments", "event_photos", "stickers", "avatars")
     }
 }

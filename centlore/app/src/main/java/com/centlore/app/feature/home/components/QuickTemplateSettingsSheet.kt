@@ -151,6 +151,43 @@ fun QuickTemplateSettingsSheet(
                 ),
             )
 
+            // 使用说明卡片
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cs.primaryContainer.copy(alpha = 0.55f))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FlowerDiscIcon(
+                    glyph = GlyphKind.SPARKLE_STAR,
+                    tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                    size = 30.dp,
+                    iconSize = 14.dp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = stringResource(R.string.home_quick_tpl_usage_title),
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onPrimaryContainer,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.home_quick_tpl_usage_desc),
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = cs.onPrimaryContainer.copy(alpha = 0.80f),
+                        ),
+                    )
+                }
+            }
+
             // 已有快捷模板（带品牌贴纸）
             if (templates.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

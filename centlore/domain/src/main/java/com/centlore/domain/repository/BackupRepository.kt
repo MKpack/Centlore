@@ -11,6 +11,7 @@ interface BackupRepository {
         outputStream: OutputStream,
         password: CharArray,
         includeMedia: Boolean = true,
+        onProgress: (Float, String) -> Unit = { _, _ -> },
     ): Result<BackupSummary>
 
     suspend fun inspectEncryptedBackup(
@@ -21,5 +22,6 @@ interface BackupRepository {
     suspend fun restoreEncryptedBackup(
         inputStream: InputStream,
         password: CharArray,
+        onProgress: (Float, String) -> Unit = { _, _ -> },
     ): Result<BackupSummary>
 }

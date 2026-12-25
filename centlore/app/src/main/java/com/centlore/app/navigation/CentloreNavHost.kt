@@ -54,14 +54,16 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.centlore.app.core.designsystem.component.AvatarFrameKind
 import com.centlore.app.core.designsystem.component.CentloreBottomBar
+import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.QuickRecordFabMenuOverlay
 import com.centlore.app.core.designsystem.theme.CentloreMotion
 import com.centlore.app.core.designsystem.theme.LocalNavAnimatedVisibilityScope
 import com.centlore.app.core.designsystem.theme.LocalSharedTransitionScope
+import com.centlore.app.feature.backup.BackupExportFlowRoute
+import com.centlore.app.feature.backup.BackupImportFlowRoute
 import com.centlore.app.feature.backup.BackupRestoreRoute
-import com.centlore.app.feature.backup.RestoreBackupDialog
 import com.centlore.app.feature.category.CategoryManagementRoute
 import com.centlore.app.feature.event.detail.EventDetailRoute
 import com.centlore.app.feature.home.HomeRoute
@@ -77,7 +79,11 @@ import com.centlore.app.feature.onboarding.profile.ProfileSetupStandaloneRoute
 import com.centlore.app.feature.profile.ProfileRoute
 import com.centlore.app.feature.profile.ProfileSettingsRoute
 import com.centlore.app.feature.record.AddTransactionRoute
+import com.centlore.app.feature.security.PinSetupMode
+import com.centlore.app.feature.security.PinSetupRoute
+import com.centlore.app.feature.security.ProtectedLockOverlay
 import com.centlore.app.feature.security.ProtectedPageGate
+import com.centlore.app.feature.security.SecurityGateViewModel
 import com.centlore.app.feature.security.SecurityLockSettingsRoute
 import com.centlore.app.feature.statistics.StatisticsRoute
 import com.centlore.app.feature.theme.ThemeSettingsRoute
@@ -256,21 +262,11 @@ fun CentloreNavHost(
                             exitTransition = { CentloreMotion.pushExit() },
                             popEnterTransition = { CentloreMotion.pushPopEnter() },
                         ) {
-                            var showWelcomeRestoreDialog by remember { mutableStateOf(false) }
                             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                                 WelcomeScreen(
                                     onStartRecord = { navController.navigate(CentloreDestinations.ONBOARDING_FLOW) },
-                                    onRestoreBackup = { showWelcomeRestoreDialog = true },
-                                )
-                            }
-                            if (showWelcomeRestoreDialog) {
-                                RestoreBackupDialog(
-                                    onDismiss = { showWelcomeRestoreDialog = false },
-                                    onRestored = {
-                                        showWelcomeRestoreDialog = false
-                                        navController.navigate(CentloreDestinations.HOME) {
-                                            popUpTo(CentloreDestinations.WELCOME) { inclusive = true }
-                                        }
+                                    onRestoreBackup = {
+                                        navController.navigate(CentloreDestinations.backupImport(fromWelcome = true))
                                     },
                                 )
                             }
@@ -340,7 +336,7 @@ fun CentloreNavHost(
                             ),
                         ) { entry ->
                             ProtectedPageGate(
-                                destination = ProtectedDestination.EVENT_DETAIL,
+                                destination = ProtectedDestination.ALBUM,
                                 onCancel = { navController.popBackStack() },
                             ) {
                                 CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
@@ -402,12 +398,60 @@ fun CentloreNavHost(
                         composable(route = CentloreDestinations.SECURITY_LOCK_SETTINGS) {
                             SecurityLockSettingsRoute(
                                 onBack = { navController.popBackStack() },
+                                onOpenPinSetup = { mode ->
+                                    navController.navigate(CentloreDestinations.securityPinSetup(mode.name))
+                                },
+                            )
+                        }
+
+                        composable(
+                            route = CentloreDestinations.SECURITY_PIN_SETUP,
+                            arguments = listOf(navArgument("mode") { type = NavType.StringType }),
+                        ) { entry ->
+                            val rawMode = entry.arguments?.getString("mode").orEmpty()
+                            val mode = runCatching { PinSetupMode.valueOf(rawMode) }.getOrDefault(PinSetupMode.ENABLE)
+                            PinSetupRoute(
+                                mode = mode,
+                                onBack = { navController.popBackStack() },
+                                onCompleted = { navController.popBackStack() },
                             )
                         }
 
                         composable(route = CentloreDestinations.BACKUP_RESTORE) {
                             BackupRestoreRoute(
                                 onBack = { navController.popBackStack() },
+                                onOpenExportFlow = { navController.navigate(CentloreDestinations.BACKUP_EXPORT) },
+                                onOpenImportFlow = {
+                                    navController.navigate(CentloreDestinations.backupImport(fromWelcome = false))
+                                },
+                            )
+                        }
+
+                        composable(route = CentloreDestinations.BACKUP_EXPORT) {
+                            BackupExportFlowRoute(
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+
+                        composable(
+                            route = CentloreDestinations.BACKUP_IMPORT,
+                            arguments = listOf(
+                                navArgument("fromWelcome") {
+                                    type = NavType.BoolType
+                                    defaultValue = false
+                                },
+                            ),
+                        ) { entry ->
+                            val fromWelcome = entry.arguments?.getBoolean("fromWelcome") ?: false
+                            BackupImportFlowRoute(
+                                fromWelcome = fromWelcome,
+                                onBack = { navController.popBackStack() },
+                                onEnterApp = {
+                                    navController.navigate(CentloreDestinations.HOME) {
+                                        popUpTo(0) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
                             )
                         }
 
@@ -567,6 +611,7 @@ private fun MainTabsPagerShell(
     onTransactionClick: (String) -> Unit,
     onAvatarClick: () -> Unit,
     tabsViewModel: MainTabsViewModel = hiltViewModel(),
+    securityGateViewModel: SecurityGateViewModel = hiltViewModel(),
 ) {
     val pagerState = rememberPagerState(
         initialPage = initialPage.coerceIn(0, MainTab.entries.lastIndex),
@@ -576,7 +621,40 @@ private fun MainTabsPagerShell(
     val globalSnapshot by tabsViewModel.snapshot.collectAsState()
     var activeHomeScopeEventId by remember { mutableStateOf(initialHomeEventScope) }
 
+    val initialLockSettings = remember { securityGateViewModel.currentSettings() }
+    val lockSettings by securityGateViewModel.lockSettings.collectAsState(initial = initialLockSettings)
+    val unlockedDestinations by securityGateViewModel.unlockedDestinations.collectAsState(initial = emptySet())
+
     val activeTab = MainTab.entries[pagerState.currentPage]
+    val activeTabDestination = when (activeTab) {
+        MainTab.LEDGER -> ProtectedDestination.LEDGER
+        MainTab.STATS -> ProtectedDestination.STATISTICS
+        MainTab.MEMORIES -> ProtectedDestination.ALBUM
+        MainTab.HOME -> null
+    }
+
+    var previousTabDestination by remember { mutableStateOf<ProtectedDestination?>(null) }
+    var activeTabLocked by remember(activeTabDestination, lockSettings, unlockedDestinations) {
+        mutableStateOf(
+            activeTabDestination != null &&
+                lockSettings.requiresUnlockFor(activeTabDestination) &&
+                activeTabDestination !in unlockedDestinations,
+        )
+    }
+
+    LaunchedEffect(activeTabDestination, lockSettings, unlockedDestinations) {
+        val prev = previousTabDestination
+        if (prev != null && prev != activeTabDestination) {
+            securityGateViewModel.clearDestinationOnExitIfImmediate(prev)
+        }
+        previousTabDestination = activeTabDestination
+        activeTabLocked = if (activeTabDestination != null) {
+            securityGateViewModel.needsUnlock(activeTabDestination)
+        } else {
+            false
+        }
+    }
+
     fun selectTab(tab: MainTab) {
         if (pagerState.currentPage == tab.ordinal) return
         coroutineScope.launch {
@@ -597,6 +675,7 @@ private fun MainTabsPagerShell(
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
+                userScrollEnabled = !activeTabLocked,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 when (page) {
@@ -613,46 +692,60 @@ private fun MainTabsPagerShell(
                         showTopAvatar = false,
                     )
 
-                    MainTab.LEDGER.ordinal -> ProtectedPageGate(
-                        destination = ProtectedDestination.LEDGER,
-                        onCancel = { selectTab(MainTab.HOME) },
-                    ) {
-                        LedgerRoute(
-                            onSelectTab = ::selectTab,
-                            onAddTransactionClick = { onAddTransactionClick(null) },
-                            onAddTransactionForEvent = { evId -> onAddTransactionClick(evId) },
-                            onEventClick = { id -> onEventClick(id, 1) },
-                            onTransactionClick = onTransactionClick,
-                            onAvatarClick = onAvatarClick,
-                            showBottomBar = false,
-                            showTopAvatar = false,
-                        )
+                    MainTab.LEDGER.ordinal -> {
+                        val isLedgerLocked = lockSettings.requiresUnlockFor(ProtectedDestination.LEDGER) &&
+                            ProtectedDestination.LEDGER !in unlockedDestinations
+                        if (isLedgerLocked) {
+                            CentloreCanvas {}
+                        } else {
+                            LedgerRoute(
+                                onSelectTab = ::selectTab,
+                                onAddTransactionClick = { onAddTransactionClick(null) },
+                                onAddTransactionForEvent = { evId -> onAddTransactionClick(evId) },
+                                onEventClick = { id -> onEventClick(id, 1) },
+                                onTransactionClick = onTransactionClick,
+                                onAvatarClick = onAvatarClick,
+                                showBottomBar = false,
+                                showTopAvatar = false,
+                            )
+                        }
                     }
 
-                    MainTab.STATS.ordinal -> ProtectedPageGate(
-                        destination = ProtectedDestination.STATISTICS,
-                        onCancel = { selectTab(MainTab.HOME) },
-                    ) {
-                        StatisticsRoute(
-                            onSelectTab = ::selectTab,
-                            onAddTransactionClick = { onAddTransactionClick(null) },
-                            onTransactionClick = onTransactionClick,
-                            onAvatarClick = onAvatarClick,
-                            showBottomBar = false,
-                            showTopAvatar = false,
-                        )
+                    MainTab.STATS.ordinal -> {
+                        val isStatsLocked = lockSettings.requiresUnlockFor(ProtectedDestination.STATISTICS) &&
+                            ProtectedDestination.STATISTICS !in unlockedDestinations
+                        if (isStatsLocked) {
+                            CentloreCanvas {}
+                        } else {
+                            StatisticsRoute(
+                                onSelectTab = ::selectTab,
+                                onAddTransactionClick = { onAddTransactionClick(null) },
+                                onTransactionClick = onTransactionClick,
+                                onAvatarClick = onAvatarClick,
+                                showBottomBar = false,
+                                showTopAvatar = false,
+                            )
+                        }
                     }
 
-                    else -> MemoriesRoute(
-                        onSelectTab = ::selectTab,
-                        onAddTransactionClick = { onAddTransactionClick(null) },
-                        onEventClick = { id -> onEventClick(id, 0) },
-                        onTransactionClick = onTransactionClick,
-                        onAvatarClick = onAvatarClick,
-                        initialMode = initialMemoriesMode,
-                        showBottomBar = false,
-                        showTopAvatar = false,
-                    )
+                    else -> {
+                        val isAlbumLocked = lockSettings.requiresUnlockFor(ProtectedDestination.ALBUM) &&
+                            ProtectedDestination.ALBUM !in unlockedDestinations
+                        if (isAlbumLocked) {
+                            CentloreCanvas {}
+                        } else {
+                            MemoriesRoute(
+                                onSelectTab = ::selectTab,
+                                onAddTransactionClick = { onAddTransactionClick(null) },
+                                onEventClick = { id -> onEventClick(id, 0) },
+                                onTransactionClick = onTransactionClick,
+                                onAvatarClick = onAvatarClick,
+                                initialMode = initialMemoriesMode,
+                                showBottomBar = false,
+                                showTopAvatar = false,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -682,6 +775,17 @@ private fun MainTabsPagerShell(
                 onAddLongPress = { onShowQuickMenuChange(true) },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+
+            // 顶层全屏安全锁遮罩：严格覆盖在底部 Tab 栏与右上角头像之上，杜绝键盘与底部栏重合及离屏抢弹指纹
+            if (activeTabLocked && activeTabDestination != null) {
+                ProtectedLockOverlay(
+                    destination = activeTabDestination,
+                    settings = lockSettings,
+                    onUnlocked = { activeTabLocked = false },
+                    onCancel = { selectTab(MainTab.HOME) },
+                    viewModel = securityGateViewModel,
+                )
+            }
         }
 
         var showQuickTemplateSheet by remember { mutableStateOf(false) }

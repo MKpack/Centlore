@@ -20,7 +20,10 @@ object CentloreDestinations {
     const val PROFILE_ACCOUNTS = "profile/accounts"
     const val PROFILE_SETTINGS = "profile/settings"
     const val SECURITY_LOCK_SETTINGS = "profile/security"
+    const val SECURITY_PIN_SETUP = "profile/security/pin-setup/{mode}"
     const val BACKUP_RESTORE = "profile/backup"
+    const val BACKUP_EXPORT = "profile/backup/export"
+    const val BACKUP_IMPORT = "profile/backup/import?fromWelcome={fromWelcome}"
     const val THEME_SETTINGS = "profile/theme"
     const val CATEGORY_MANAGEMENT = "profile/categories"
 
@@ -37,4 +40,8 @@ object CentloreDestinations {
     fun transactionDetail(txId: String): String = "transaction/detail/$txId"
 
     fun shoppingList(txId: String): String = "transaction/shopping-list/$txId"
+
+    fun securityPinSetup(mode: String): String = "profile/security/pin-setup/$mode"
+
+    fun backupImport(fromWelcome: Boolean = false): String = "profile/backup/import?fromWelcome=$fromWelcome"
 }
