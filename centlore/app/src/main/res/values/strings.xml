@@ -826,4 +826,36 @@
     <string name="category_export_failed">分类导出失败，请重试</string>
     <string name="category_import_success_format">导入完成：新增 %1$d 个、更新 %2$d 个分类，同步 %3$d 个门店商品</string>
     <string name="category_import_failed">分类导入失败，请核对文件格式</string>
+
+    <!-- Receipt Split Transaction Detail -->
+    <string name="tx_detail_receipt_shopping_title">商品小票</string>
+    <string name="tx_detail_receipt_merchant_title">点单小票</string>
+    <string name="tx_detail_receipt_generic_title">商品明细</string>
+    <string name="tx_detail_receipt_count_format">%1$d 项</string>
+    <string name="tx_detail_receipt_full_list_btn">清单页 ›</string>
+    <string name="tx_detail_receipt_add_item_btn">+ 添加商品</string>
+    <string name="tx_detail_receipt_empty_hint">暂未填写商品，点击右上角添加购买或点单内容（未填金额自动计入下方优惠/差额）</string>
+    <string name="tx_detail_receipt_items_subtotal">已填商品小计</string>
+    <string name="tx_detail_receipt_discount_label">优惠</string>
+    <string name="tx_detail_receipt_discount_saved_label">优惠减免</string>
+    <string name="tx_detail_receipt_discount_extra_label">优惠 / 差额</string>
+    <string name="tx_detail_receipt_discount_no_items_label">优惠 / 未填商品金额</string>
+    <string name="tx_detail_receipt_discount_with_note_format">优惠（%1$s）</string>
+    <string name="tx_detail_receipt_discount_edit_tag">备注 ›</string>
+    <string name="tx_detail_receipt_total_label">实付总金额</string>
+    <string name="tx_detail_receipt_formula_hint">总金额 = 已填商品 + 优惠</string>
+    <string name="tx_detail_receipt_add_item_title">添加商品到小票</string>
+    <string name="tx_detail_receipt_edit_item_title">编辑商品条目</string>
+    <string name="tx_detail_receipt_merchant_quick_pick">门店常点菜单</string>
+    <string name="tx_detail_receipt_item_name_label">商品名称</string>
+    <string name="tx_detail_receipt_item_name_placeholder">例如：牛奶、洗衣液、苹果</string>
+    <string name="tx_detail_receipt_item_price_label_format">单价（%1$s）</string>
+    <string name="tx_detail_receipt_item_qty_label">数量</string>
+    <string name="tx_detail_receipt_item_category_label">商品种类</string>
+    <string name="tx_detail_receipt_save_to_menu">同步保存到门店常点菜单</string>
+    <string name="tx_detail_receipt_discount_sheet_title">优惠与差额说明</string>
+    <string name="tx_detail_receipt_discount_calc_format">总金额 %1$s = 商品 %2$s + 优惠 %3$s</string>
+    <string name="tx_detail_receipt_discount_calc_hint">优惠金额由实付总金额与已填商品小计自动平衡计算</string>
+    <string name="tx_detail_receipt_discount_note_label">优惠备注（选填）</string>
+    <string name="tx_detail_receipt_discount_note_placeholder">例如：疯狂星期四、满30减10、平台红包</string>
 </resources>

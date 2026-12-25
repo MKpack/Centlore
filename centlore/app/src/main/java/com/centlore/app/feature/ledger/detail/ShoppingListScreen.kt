@@ -90,11 +90,17 @@ fun ShoppingListRoute(
     vm: TransactionDetailViewModel = hiltViewModel(),
 ) {
     val uiState by vm.uiState.collectAsState()
+    val discountMeta = uiState.items.firstOrNull { it.categoryId == "__DISCOUNT__" }
+    val filteredState = remember(uiState) {
+        uiState.copy(items = uiState.items.filterNot { it.categoryId == "__DISCOUNT__" })
+    }
 
     ShoppingListScreen(
-        uiState = uiState,
+        uiState = filteredState,
         onBack = onBack,
-        onUpdateItems = vm::replaceItems,
+        onUpdateItems = { updated ->
+            vm.replaceItems(if (discountMeta != null) updated + discountMeta else updated)
+        },
     )
 }
 

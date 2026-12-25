@@ -627,7 +627,9 @@ private fun MainTabsPagerShell(
     val unlockedDestinations by securityGateViewModel.unlockedDestinations.collectAsState(initial = initialUnlocked)
 
     val activeTab = MainTab.entries[pagerState.currentPage]
-    val activeTabDestination = when (activeTab) {
+    // 关键修复：安全锁仅基于已落定的 settledPage 判定，防止从首页点相册时动画扫过中间受保护 Tab（如统计）误弹 PIN
+    val settledTab = MainTab.entries[pagerState.settledPage]
+    val activeTabDestination = when (settledTab) {
         MainTab.LEDGER -> ProtectedDestination.LEDGER
         MainTab.STATS -> ProtectedDestination.STATISTICS
         MainTab.MEMORIES -> ProtectedDestination.ALBUM
@@ -655,9 +657,14 @@ private fun MainTabsPagerShell(
     }
 
     fun selectTab(tab: MainTab) {
-        if (pagerState.currentPage == tab.ordinal) return
+        if (pagerState.currentPage == tab.ordinal && pagerState.settledPage == tab.ordinal) return
         coroutineScope.launch {
-            pagerState.animateScrollToPage(tab.ordinal)
+            // 跨 Tab 点击（如首页直达相册）直接切页，不扫过中间受保护 Tab，避免误触发中间页门禁与闪屏
+            if (kotlin.math.abs(tab.ordinal - pagerState.currentPage) > 1) {
+                pagerState.scrollToPage(tab.ordinal)
+            } else {
+                pagerState.animateScrollToPage(tab.ordinal)
+            }
         }
     }
 

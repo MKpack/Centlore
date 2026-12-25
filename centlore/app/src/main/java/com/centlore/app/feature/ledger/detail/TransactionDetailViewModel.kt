@@ -7,10 +7,12 @@ import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.toUiSnapshot
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.MerchantProductRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionItemRecord
 import com.centlore.domain.repository.LedgerDataRepository
 import com.centlore.domain.repository.MediaRepository
+import com.centlore.domain.usecase.ManageCategoryAndProductUseCase
 import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
 import com.centlore.domain.usecase.SubmitTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +29,7 @@ data class TransactionDetailUiState(
     val items: List<TransactionItemRecord> = emptyList(),
     val attachments: List<TransactionAttachmentRecord> = emptyList(),
     val categories: List<CategoryRecord> = emptyList(),
+    val merchantProducts: List<MerchantProductRecord> = emptyList(),
     val currencyCode: String = "CNY",
 )
 
@@ -37,6 +40,7 @@ class TransactionDetailViewModel @Inject constructor(
     ledgerDataRepository: LedgerDataRepository,
     private val mediaRepository: MediaRepository,
     private val submitTransactionUseCase: SubmitTransactionUseCase,
+    private val manageCategoryAndProductUseCase: ManageCategoryAndProductUseCase,
 ) : ViewModel() {
 
     private val txId: String = savedStateHandle["txId"] ?: ""
@@ -47,18 +51,23 @@ class TransactionDetailViewModel @Inject constructor(
         items: List<TransactionItemRecord>,
         attachments: List<TransactionAttachmentRecord>,
         cats: List<CategoryRecord>,
+        allMerchantProducts: List<MerchantProductRecord>,
         currCode: String,
     ): TransactionDetailUiState {
         val tx = snap.transactions.firstOrNull { it.id == txId }
         val eventName = tx?.let { t ->
             snap.resolvedEvents.firstOrNull { it.id == t.eventId }?.name
         } ?: snap.defaultEventName
+        val scopedMerchantProducts = tx?.categoryId?.takeIf { it.isNotBlank() }?.let { cid ->
+            allMerchantProducts.filter { !it.isArchived && it.merchantCategoryId == cid }
+        }.orEmpty()
         return TransactionDetailUiState(
             transaction = tx,
             eventName = eventName,
             items = items,
             attachments = attachments,
             categories = cats,
+            merchantProducts = scopedMerchantProducts,
             currencyCode = currCode,
         )
     }
@@ -73,6 +82,7 @@ class TransactionDetailViewModel @Inject constructor(
             items = items,
             attachments = attachments,
             cats = domainSnap.categories,
+            allMerchantProducts = domainSnap.merchantProducts,
             currCode = domainSnap.userProfile.currencyCode,
         )
     }.stateIn(
@@ -87,6 +97,7 @@ class TransactionDetailViewModel @Inject constructor(
                 items = tx?.items.orEmpty(),
                 attachments = initialAttachments,
                 cats = initialDomain.categories,
+                allMerchantProducts = initialDomain.merchantProducts,
                 currCode = initialDomain.userProfile.currencyCode,
             )
         },
@@ -98,6 +109,20 @@ class TransactionDetailViewModel @Inject constructor(
 
     suspend fun replaceItemsSuspend(items: List<TransactionItemRecord>) {
         submitTransactionUseCase.replaceTransactionItems(txId, items)
+    }
+
+    fun addMerchantProductToMenu(
+        merchantCategoryId: String,
+        name: String,
+        defaultPriceCents: Long?,
+    ) {
+        viewModelScope.launch {
+            manageCategoryAndProductUseCase.addMerchantProduct(
+                merchantCategoryId = merchantCategoryId,
+                name = name,
+                defaultPriceCents = defaultPriceCents,
+            )
+        }
     }
 
     fun deleteTransactionAttachment(attachmentId: String, relativePath: String?) {
