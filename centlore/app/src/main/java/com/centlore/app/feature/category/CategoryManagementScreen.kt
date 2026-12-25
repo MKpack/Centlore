@@ -331,6 +331,7 @@ fun CategoryManagementScreen(
     onDeleteCategory: (CategoryRecord) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    var isEditing by remember { mutableStateOf(false) }
     var expandedParentIds by remember(selectedTab) {
         mutableStateOf(setOf("cat_drink", "cat_dining"))
     }
@@ -364,10 +365,14 @@ fun CategoryManagementScreen(
                     ),
                 )
                 ExpressiveActionChip(
-                    label = stringResource(R.string.category_transfer_entry_btn),
-                    style = ExpressiveActionChipStyle.TOP_BAR_TONAL,
-                    leadingIcon = { tint -> DownloadExportIcon(tint = tint, size = 14.dp) },
-                    onClick = onOpenTransferSheet,
+                    label = stringResource(if (isEditing) R.string.common_done_short else R.string.common_edit_short),
+                    style = if (isEditing) ExpressiveActionChipStyle.TOP_BAR_PRIMARY else ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                    leadingIcon = if (!isEditing) {
+                        { tint -> PencilEditIcon(tint = tint, size = 14.dp) }
+                    } else {
+                        null
+                    },
+                    onClick = { isEditing = !isEditing },
                 )
             }
 
@@ -411,15 +416,30 @@ fun CategoryManagementScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            Text(
-                text = stringResource(R.string.category_mgmt_count_format, level1Categories.size),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                style = TextStyle(
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.onSurfaceVariant,
-                ),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.category_mgmt_count_format, level1Categories.size),
+                    style = TextStyle(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurfaceVariant,
+                    ),
+                )
+                AnimatedVisibility(visible = isEditing) {
+                    ExpressiveActionChip(
+                        label = stringResource(R.string.category_transfer_entry_btn),
+                        style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                        leadingIcon = { tint -> DownloadExportIcon(tint = tint, size = 13.dp) },
+                        onClick = onOpenTransferSheet,
+                    )
+                }
+            }
 
             Column(
                 modifier = Modifier
@@ -521,7 +541,7 @@ fun CategoryManagementScreen(
                                 )
                             }
 
-                            if (!cat.isPreset) {
+                            if (isEditing && !cat.isPreset) {
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
@@ -627,7 +647,7 @@ fun CategoryManagementScreen(
                                                     )
                                                 }
                                             }
-                                            if (sub.isMerchant) {
+                                            if (isEditing && sub.isMerchant) {
                                                 val pCount = productsByMerchant[sub.id].orEmpty().size
                                                 Spacer(Modifier.height(4.dp))
                                                 ExpressiveActionChip(
@@ -640,73 +660,77 @@ fun CategoryManagementScreen(
                                                 )
                                             }
                                         }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .background(cs.surfaceContainerLow)
-                                                .clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    role = Role.Button,
-                                                    onClick = { onEditCategory(sub) },
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            PencilEditIcon(tint = cs.onSurfaceVariant, size = 13.dp)
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .background(cs.errorContainer.copy(alpha = 0.65f))
-                                                .clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    role = Role.Button,
-                                                    onClick = { onDeleteCategory(sub) },
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            TrashCanIcon(tint = cs.error, size = 14.dp)
+                                        if (isEditing) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(CircleShape)
+                                                    .background(cs.surfaceContainerLow)
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        role = Role.Button,
+                                                        onClick = { onEditCategory(sub) },
+                                                    ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                PencilEditIcon(tint = cs.onSurfaceVariant, size = 13.dp)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(CircleShape)
+                                                    .background(cs.errorContainer.copy(alpha = 0.65f))
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        role = Role.Button,
+                                                        onClick = { onDeleteCategory(sub) },
+                                                    ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                TrashCanIcon(tint = cs.error, size = 14.dp)
+                                            }
                                         }
                                     }
                                 }
 
-                                val dashColor = cs.primary.copy(alpha = 0.45f)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(cs.primaryContainer.copy(alpha = 0.32f))
-                                        .drawBehind {
-                                            drawRoundRect(
-                                                color = dashColor,
-                                                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                                                style = Stroke(
-                                                    width = 1.2.dp.toPx(),
-                                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
-                                                ),
+                                if (isEditing) {
+                                    val dashColor = cs.primary.copy(alpha = 0.45f)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(cs.primaryContainer.copy(alpha = 0.32f))
+                                            .drawBehind {
+                                                drawRoundRect(
+                                                    color = dashColor,
+                                                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                                                    style = Stroke(
+                                                        width = 1.2.dp.toPx(),
+                                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+                                                    ),
+                                                )
+                                            }
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClick = { onAddSubClick(cat) },
                                             )
-                                        }
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            role = Role.Button,
-                                            onClick = { onAddSubClick(cat) },
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.category_mgmt_add_sub_btn),
+                                            style = TextStyle(
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = cs.primary,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
                                         )
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.category_mgmt_add_sub_btn),
-                                        style = TextStyle(
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.primary,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -714,13 +738,15 @@ fun CategoryManagementScreen(
                 }
             }
 
-            ExpressivePrimaryPillButton(
-                text = stringResource(R.string.category_mgmt_add_cta),
-                leadingPlus = true,
-                heightDp = 56,
-                modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
-                onClick = onAddLevel1Click,
-            )
+            AnimatedVisibility(visible = isEditing) {
+                ExpressivePrimaryPillButton(
+                    text = stringResource(R.string.category_mgmt_add_cta),
+                    leadingPlus = true,
+                    heightDp = 56,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
+                    onClick = onAddLevel1Click,
+                )
+            }
         }
     }
 }

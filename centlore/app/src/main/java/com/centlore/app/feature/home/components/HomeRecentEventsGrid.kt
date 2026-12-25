@@ -44,6 +44,7 @@ import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.EventScheduleStatus
 import com.centlore.app.feature.home.HomeEventCardModel
 import java.io.File
 
@@ -165,38 +166,32 @@ private fun RecentEventSplitMediaCard(
 ) {
     val cs = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val cardShape = RoundedCornerShape(24.dp)
+    val leftShape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp, topEnd = 4.dp, bottomEnd = 4.dp)
+    val rightShape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 22.dp, bottomEnd = 22.dp)
 
+    // M3E 连接分体双栏卡：外圆角 22dp、内侧贴缝 4dp、中间 4dp 竖向缝隙
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(116.dp)
+            .height(118.dp)
             .centlorePressScale(interaction, pressedScale = 0.985f)
-            .clip(cardShape)
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        cs.surfaceContainerLow,
-                        cs.primaryContainer.copy(alpha = 0.18f),
-                    ),
-                ),
-            )
-            .border(1.dp, cs.outlineVariant.copy(alpha = 0.34f), cardShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // 左侧超窄纵轴信息栏（固定 82dp，每行仅展示 1 个信息位并严格水平居中，把 ~76% 宽度让给右侧照片）
+        // 左侧独立纵轴信息块（窄栏水平居中，每行仅 1 个信息位）
         Column(
             modifier = Modifier
-                .width(82.dp)
-                .fillMaxHeight(),
+                .width(92.dp)
+                .fillMaxHeight()
+                .clip(leftShape)
+                .background(cs.primaryContainer.copy(alpha = 0.62f))
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -205,8 +200,8 @@ private fun RecentEventSplitMediaCard(
                 tone = event.tone,
                 stickerKind = event.iconKind,
                 stickerValue = event.iconValue,
-                size = 34.dp,
-                iconSize = 15.dp,
+                size = 32.dp,
+                iconSize = 14.dp,
                 onClick = onClick,
             )
 
@@ -217,15 +212,20 @@ private fun RecentEventSplitMediaCard(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
                 style = TextStyle(
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = cs.onSurface,
+                    color = cs.onPrimaryContainer,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
 
+            val subLabel = when (event.scheduleStatus) {
+                EventScheduleStatus.UPCOMING -> stringResource(R.string.event_status_upcoming)
+                EventScheduleStatus.ENDED -> stringResource(R.string.event_status_ended)
+                EventScheduleStatus.ONGOING -> event.dateRangeShort
+            }
             Text(
-                text = event.dateRangeShort,
+                text = subLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -233,7 +233,7 @@ private fun RecentEventSplitMediaCard(
                 style = TextStyle(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
-                    color = cs.onSurfaceVariant,
+                    color = cs.onPrimaryContainer.copy(alpha = 0.72f),
                     fontFeatureSettings = TABULAR_NUMS,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
@@ -246,7 +246,7 @@ private fun RecentEventSplitMediaCard(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
                 style = TextStyle(
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                     color = cs.primary,
                     fontFeatureSettings = TABULAR_NUMS,
@@ -255,13 +255,15 @@ private fun RecentEventSplitMediaCard(
             )
         }
 
-        // 右侧主照片展示区（占据 ~76% 宽度，按照片张数等比例铺满）
+        // 右侧独立主照片展示块（占据主体宽度，与左侧同轮廓衔接）
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .clip(rightShape)
+                .background(cs.primaryContainer.copy(alpha = 0.36f)),
         ) {
-            EventCardRightPhotoMosaic(media = media)
+            EventCardRightPhotoMosaic(media = media, outerShape = rightShape)
         }
     }
 }
@@ -269,17 +271,15 @@ private fun RecentEventSplitMediaCard(
 @Composable
 private fun EventCardRightPhotoMosaic(
     media: List<Pair<File, Boolean>>,
+    outerShape: RoundedCornerShape,
 ) {
     val cs = MaterialTheme.colorScheme
-    val outerShape = RoundedCornerShape(16.dp)
 
     if (media.isEmpty()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(outerShape)
-                .background(cs.surface.copy(alpha = 0.72f))
-                .border(1.dp, cs.outlineVariant.copy(alpha = 0.35f), outerShape),
+                .clip(outerShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -287,7 +287,7 @@ private fun EventCardRightPhotoMosaic(
                 style = TextStyle(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = cs.onSurfaceVariant.copy(alpha = 0.78f),
+                    color = cs.onPrimaryContainer.copy(alpha = 0.65f),
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
@@ -301,15 +301,14 @@ private fun EventCardRightPhotoMosaic(
         modifier = Modifier
             .fillMaxSize()
             .clip(outerShape),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         media.take(shownCount).forEachIndexed { idx, (file, isVideo) ->
             val isLastWithMore = idx == shownCount - 1 && remaining > 0
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(if (shownCount == 1) 16.dp else 11.dp)),
+                    .fillMaxHeight(),
             ) {
                 LocalMediaThumbnail(
                     file = file,

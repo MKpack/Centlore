@@ -151,6 +151,12 @@ val BuiltInEventIconPresets: List<BuiltInEventIconPreset> = listOf(
     BuiltInEventIconPreset(GlyphKind.GIFT_SOCIAL, FlowerSemanticTone.FITNESS_BANK, "礼遇"),
 )
 
+enum class EventScheduleStatus {
+    UPCOMING,
+    ONGOING,
+    ENDED,
+}
+
 data class LifeEvent(
     val id: String,
     val name: String,
@@ -181,6 +187,20 @@ data class LifeEvent(
 
     val hasDateRange: Boolean
         get() = startLocalDate != null && endLocalDate != null
+
+    val scheduleStatus: EventScheduleStatus
+        get() {
+            if (isDefault) return EventScheduleStatus.ONGOING
+            val s = startLocalDate
+            val e = endLocalDate
+            if (s == null || e == null) return EventScheduleStatus.ONGOING
+            val today = java.time.LocalDate.now()
+            return when {
+                today.isBefore(s) -> EventScheduleStatus.UPCOMING
+                today.isAfter(e) -> EventScheduleStatus.ENDED
+                else -> EventScheduleStatus.ONGOING
+            }
+        }
 
     fun containsDate(date: java.time.LocalDate): Boolean {
         val s = startLocalDate ?: return false

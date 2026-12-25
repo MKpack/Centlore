@@ -76,6 +76,7 @@ import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.LocalCentloreSemanticPalettes
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.model.EventScheduleStatus
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
@@ -563,7 +564,19 @@ fun HomeScreen(
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
-                        if (uiState.recentEvents.isNotEmpty()) {
+                        val ongoingCount = uiState.recentEvents.count {
+                            it.scheduleStatus == EventScheduleStatus.ONGOING
+                        }
+                        val upcomingCount = uiState.recentEvents.count {
+                            it.scheduleStatus == EventScheduleStatus.UPCOMING
+                        }
+                        val statusBadgeText = when {
+                            ongoingCount > 0 -> stringResource(R.string.home_ongoing_events_format, ongoingCount)
+                            upcomingCount > 0 -> stringResource(R.string.home_upcoming_events_format, upcomingCount)
+                            uiState.recentEvents.isNotEmpty() -> stringResource(R.string.home_ended_events_format, uiState.recentEvents.size)
+                            else -> null
+                        }
+                        if (statusBadgeText != null) {
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -571,7 +584,7 @@ fun HomeScreen(
                                     .padding(horizontal = 8.dp, vertical = 2.5.dp),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.home_ongoing_events_format, uiState.recentEvents.size),
+                                    text = statusBadgeText,
                                     style = TextStyle(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -585,7 +598,7 @@ fun HomeScreen(
                     }
                     ExpressiveActionChip(
                         label = stringResource(R.string.memories_new_event),
-                        style = ExpressiveActionChipStyle.PRIMARY_CREATE,
+                        style = ExpressiveActionChipStyle.SECONDARY_NAV,
                         leadingPlus = true,
                         onClick = onOpenNewEventDialog,
                     )
@@ -738,8 +751,17 @@ private fun HomeEventScopeContent(
                         .background(pillBg)
                         .padding(horizontal = 11.dp, vertical = 4.dp),
                 ) {
+                    val progressPillText = when (event.scheduleStatus) {
+                        EventScheduleStatus.UPCOMING -> stringResource(R.string.event_status_upcoming)
+                        EventScheduleStatus.ENDED -> stringResource(R.string.event_status_ended)
+                        EventScheduleStatus.ONGOING -> stringResource(
+                            R.string.common_day_progress_format,
+                            event.elapsedDays,
+                            event.durationDays,
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.common_day_progress_format, event.elapsedDays, event.durationDays),
+                        text = progressPillText,
                         style = TextStyle(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,

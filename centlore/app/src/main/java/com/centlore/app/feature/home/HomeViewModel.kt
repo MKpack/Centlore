@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.model.Account
 import com.centlore.app.core.model.CustomEventIconItem
+import com.centlore.app.core.model.EventScheduleStatus
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LedgerSnapshot
@@ -49,6 +50,7 @@ data class HomeEventCardModel(
     val dateRangeShort: String = "长期",
     val txCount: Int = 0,
     val hasDateRange: Boolean = false,
+    val scheduleStatus: EventScheduleStatus = EventScheduleStatus.ONGOING,
 )
 
 data class HomeUiState(
@@ -160,6 +162,7 @@ class HomeViewModel @Inject constructor(
                         dateRangeShort = ev.dateRangeShort,
                         txCount = ev.displayTxCount,
                         hasDateRange = ev.hasDateRange,
+                        scheduleStatus = ev.scheduleStatus,
                     )
                 },
             quickTemplates = snap.quickTemplates,

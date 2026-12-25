@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -170,6 +171,7 @@ fun EventDetailScreen(
     val isDark = LocalCentloreSemanticPalettes.current.isDark
     val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.62f)
     var selectedSubTab by rememberSaveable(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
+    var isEditing by remember { mutableStateOf(false) }
 
     val standalonePhotos = remember(standalonePhotosByEvent, uiState.eventId) {
         standalonePhotosByEvent[uiState.eventId].orEmpty().sortedByDescending { it.createdAtEpochMs }
@@ -306,11 +308,47 @@ fun EventDetailScreen(
                         ),
                     )
                     ExpressiveActionChip(
-                        label = stringResource(R.string.common_edit_short),
-                        style = ExpressiveActionChipStyle.TOP_BAR_TONAL,
-                        leadingIcon = { tint -> PencilEditIcon(tint = tint, size = 14.dp) },
-                        onClick = onEditEventClick,
+                        label = stringResource(if (isEditing) R.string.common_done_short else R.string.common_edit_short),
+                        style = if (isEditing) ExpressiveActionChipStyle.TOP_BAR_PRIMARY else ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                        leadingIcon = if (!isEditing) {
+                            { tint -> PencilEditIcon(tint = tint, size = 14.dp) }
+                        } else {
+                            null
+                        },
+                        onClick = { isEditing = !isEditing },
                     )
+                }
+
+                // 进入编辑态后才按需展开事件信息修改与拍照/添图操作
+                AnimatedVisibility(visible = isEditing) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ExpressiveActionChip(
+                            label = stringResource(R.string.event_dialog_edit_title),
+                            style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                            leadingIcon = { tint -> PencilEditIcon(tint = tint, size = 13.dp) },
+                            onClick = onEditEventClick,
+                        )
+                        ExpressiveActionChip(
+                            label = stringResource(R.string.event_album_take_photo_btn),
+                            style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                            onClick = ::launchPrivateCamera,
+                        )
+                        ExpressiveActionChip(
+                            label = stringResource(R.string.event_album_add_photo_btn),
+                            style = ExpressiveActionChipStyle.PRIMARY_CREATE,
+                            leadingPlus = true,
+                            onClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                                )
+                            },
+                        )
+                    }
                 }
 
                 // 精简物理票根卡（支持内置矢量与自定义 Emoji/图片图标，支持编辑改名与调整日期区间）
@@ -550,7 +588,7 @@ fun EventDetailScreen(
                 Spacer(Modifier.height(14.dp))
 
                 if (selectedSubTab == 0) {
-                    // 相册视图：支持「+」随时添加无消费风景/生活照，且无消费照片排在账单备注照片之前
+                    // 相册视图：默认仅清爽浏览；点顶栏「编辑」后展开拍照/添图
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -567,59 +605,6 @@ fun EventDetailScreen(
                                 fontFeatureSettings = TABULAR_NUMS,
                             ),
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(cs.primaryContainer)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = ::launchPrivateCamera,
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.event_album_take_photo_btn),
-                                    style = TextStyle(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.primary,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(cs.primaryContainer)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = {
-                                            photoPickerLauncher.launch(
-                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                                            )
-                                        },
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                PlusGlyphIcon(tint = cs.primary, size = 13.dp, strokeWidthDp = 2.4.dp)
-                                Text(
-                                    text = stringResource(R.string.event_album_add_photo_btn),
-                                    style = TextStyle(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.primary,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
                     }
 
                     Spacer(Modifier.height(10.dp))

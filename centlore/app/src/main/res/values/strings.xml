@@ -61,7 +61,7 @@
     <string name="profile_setup_subtitle">设置你的昵称与头像，开启专属的日常账本。</string>
     <string name="profile_setup_avatar_hint">点击头像从相册选取并裁剪</string>
     <string name="profile_setup_nickname_label">你的昵称</string>
-    <string name="profile_setup_nickname_placeholder">请输入你的昵称（最多 50 字）</string>
+    <string name="profile_setup_nickname_placeholder"></string>
     <string name="profile_setup_nickname_required_hint">填写昵称后即可继续（不可跳过）</string>
     <string name="profile_setup_nickname_allowed_hint">支持中英文与符号</string>
     <string name="profile_setup_nickname_counter">%1$d / %2$d</string>
@@ -110,15 +110,15 @@
     <string name="account_sheet_section_bank">选择所属银行（未列出可选「其他银行」自填）</string>
     <string name="account_sheet_section_info">账户信息</string>
     <string name="account_sheet_field_name">账户名称</string>
-    <string name="account_sheet_field_name_placeholder_other">如：Apple Pay / 校园卡</string>
-    <string name="account_sheet_field_name_placeholder_bank">输入银行名称</string>
-    <string name="account_sheet_field_name_placeholder">输入账户名称</string>
+    <string name="account_sheet_field_name_placeholder_other"></string>
+    <string name="account_sheet_field_name_placeholder_bank"></string>
+    <string name="account_sheet_field_name_placeholder"></string>
     <string name="account_sheet_field_remark">备注 / 尾号</string>
-    <string name="account_sheet_field_remark_placeholder">如：工资卡 · 尾号 4821（选填）</string>
+    <string name="account_sheet_field_remark_placeholder"></string>
     <string name="account_sheet_field_balance">当前余额</string>
     <string name="account_sheet_field_credit_debt">当前待还欠款</string>
-    <string name="account_sheet_field_balance_placeholder">请输入当前余额（必填）</string>
-    <string name="account_sheet_field_credit_debt_placeholder">无欠款填 0（记为负余额）</string>
+    <string name="account_sheet_field_balance_placeholder">0.00</string>
+    <string name="account_sheet_field_credit_debt_placeholder">0.00</string>
     <string name="account_sheet_confirm_add">确认添加</string>
 
     <string name="account_type_debit">银行卡</string>
@@ -189,7 +189,7 @@
     <string name="home_quick_tpl_default_acc">默认账户</string>
     <string name="home_quick_tpl_add_section">新增快捷模板</string>
     <string name="home_quick_tpl_name_label">模板名称</string>
-    <string name="home_quick_tpl_name_hint">如：地铁、早咖</string>
+    <string name="home_quick_tpl_name_hint"></string>
     <string name="home_quick_tpl_amount_label">金额 (元)</string>
     <string name="home_quick_tpl_add_btn">添加到快捷模板</string>
     <string name="home_switch_scope_title">切换首页视角</string>
@@ -206,6 +206,10 @@
     <string name="home_recent_events_empty_sub">旅行、装修、健身等可独立归档账目与相册</string>
     <string name="home_recent_event_no_photos">暂无照片</string>
     <string name="home_ongoing_events_format">%1$d 个进行中</string>
+    <string name="home_upcoming_events_format">%1$d 个未开始</string>
+    <string name="home_ended_events_format">共 %1$d 个</string>
+    <string name="event_status_upcoming">未开始</string>
+    <string name="event_status_ended">已结束</string>
     <string name="home_event_net_spend">事件累计净支出</string>
     <string name="home_event_date_range">起止日期</string>
     <string name="home_event_daily_avg">日均支出</string>
@@ -231,7 +235,7 @@
     <string name="ledger_title">账目</string>
     <string name="ledger_search_desc">搜索账目</string>
     <string name="ledger_batch_desc">批量归集</string>
-    <string name="ledger_search_placeholder">搜索账目标题或分类…</string>
+    <string name="ledger_search_placeholder">搜索</string>
     <string name="ledger_summary_expense">月支出</string>
     <string name="ledger_summary_income">月收入</string>
     <string name="ledger_summary_count_label">共记录</string>
@@ -308,7 +312,7 @@
     <string name="memories_mode_timeline">按时间线</string>
     <string name="memories_new_event">新建事件</string>
     <string name="memories_new_event_dialog_title">新建事件</string>
-    <string name="memories_new_event_hint">请输入事件名称</string>
+    <string name="memories_new_event_hint"></string>
     <string name="memories_total_tx_format">共 %1$d 笔账目</string>
     <string name="memories_expand_cta">展开回忆 →</string>
     <string name="memories_open_event_cta">进入相册与账目 ›</string>
@@ -342,7 +346,7 @@
 
     <string name="event_list_title">事件</string>
     <string name="event_list_subtitle_count_format">%1$s · %2$d 笔</string>
-    <string name="event_list_new_placeholder">例如：川西自驾、猫咪领养</string>
+    <string name="event_list_new_placeholder"></string>
 
     <string name="select_event_default_title">记到哪个事件</string>
     <string name="select_event_count_format">%1$d 个事件</string>
@@ -351,12 +355,14 @@
     <string name="select_event_default_sub_format">默认事件 · 本月 ¥ %1$s</string>
     <string name="select_event_photos_sub_format">¥ %1$s · %2$d 张影像</string>
     <string name="select_event_ongoing_sub_format">¥ %1$s · 进行中</string>
-    <string name="select_event_new_placeholder">请输入事件名称</string>
+    <string name="select_event_upcoming_sub_format">¥ %1$s · 未开始</string>
+    <string name="select_event_ended_sub_format">¥ %1$s · 已结束</string>
+    <string name="select_event_new_placeholder"></string>
 
     <!-- ========================================================= -->
     <!-- 09 Add Record                                             -->
     <!-- ========================================================= -->
-    <string name="record_note_placeholder">添加备注…</string>
+    <string name="record_note_placeholder">备注</string>
     <string name="record_quick_subway_label">地铁 ¥4</string>
     <string name="record_quick_subway_note">地铁通勤</string>
     <string name="record_quick_coffee_label">早咖 ¥15</string>
@@ -477,7 +483,7 @@
     <string name="category_sheet_title_expense">新增支出分类</string>
     <string name="category_sheet_title_income">新增收入分类</string>
     <string name="category_sheet_name_label">分类名称</string>
-    <string name="category_sheet_name_placeholder">如：宠物、咖啡、副业…</string>
+    <string name="category_sheet_name_placeholder"></string>
     <string name="category_sheet_icon_label">选择图标</string>
     <string name="category_sheet_color_label">选择色系</string>
     <string name="category_sheet_confirm">添加分类</string>
@@ -507,7 +513,7 @@
     <string name="category_sheet_mode_photo">相册小图</string>
     <string name="category_sheet_mode_glyph">极简线稿</string>
     <string name="category_sheet_emoji_label">输入 1 个 Emoji 或汉字</string>
-    <string name="category_sheet_emoji_placeholder">如：🧋、☕、茶、猫</string>
+    <string name="category_sheet_emoji_placeholder"></string>
     <string name="category_sheet_photo_pick">从相册选取并自动裁切</string>
     <string name="category_sheet_photo_change">重新选择照片</string>
     <string name="category_mgmt_sub_count_format">%1$d 个细项贴纸</string>
@@ -541,7 +547,7 @@
     <string name="shopping_itemize_status_discount_format">清单小计超出实付 %1$s（满减/优惠），统计将自动按比例分摊</string>
     <string name="shopping_itemize_add_header">添加商品并二次分类</string>
     <string name="shopping_itemize_item_name_label">商品名称（可选）</string>
-    <string name="shopping_itemize_item_name_hint">如：牛奶、洗衣液</string>
+    <string name="shopping_itemize_item_name_hint"></string>
     <string name="shopping_itemize_item_price_label">金额 (元)</string>
     <string name="shopping_itemize_add_btn">+ 加入购物清单</string>
     <string name="shopping_itemize_save_empty_btn">清空清单并返回</string>
@@ -628,7 +634,7 @@
     <!-- Event Editor, Custom Event Icons, NFC Deck & Date Pre-Occupation -->
     <string name="event_dialog_create_title">新建事件</string>
     <string name="event_dialog_edit_title">编辑事件</string>
-    <string name="event_dialog_name_placeholder">请输入事件名称</string>
+    <string name="event_dialog_name_placeholder"></string>
     <string name="event_dialog_icon_section">选择图标</string>
     <string name="event_dialog_date_section">事件日期</string>
     <string name="event_dialog_date_long_term">长期事件</string>
@@ -669,7 +675,7 @@
     <string name="record_merchant_add_product_chip">添加新品</string>
     <string name="record_merchant_add_product_title_format">为「%1$s」添加商品</string>
     <string name="merchant_product_name_label">商品 / 菜品名称</string>
-    <string name="merchant_product_name_placeholder">例如：香辣鸡腿堡、生椰拿铁</string>
+    <string name="merchant_product_name_placeholder"></string>
     <string name="merchant_product_price_optional_label">参考单价（可选，%1$s）</string>
     <string name="merchant_product_price_short_label">参考价（可选）</string>
     <string name="merchant_product_add_confirm">添加到菜单</string>
@@ -754,9 +760,9 @@
     <string name="backup_export_key_title">填写加密密钥</string>
     <string name="backup_export_key_optional_sub">可选，留空则不设密码直接导出</string>
     <string name="backup_password_optional_label">加密密钥（选填）</string>
-    <string name="backup_password_optional_placeholder">留空则不加密保护</string>
+    <string name="backup_password_optional_placeholder"></string>
     <string name="backup_password_confirm_label">确认密钥</string>
-    <string name="backup_password_confirm_placeholder">再次输入密钥</string>
+    <string name="backup_password_confirm_placeholder"></string>
     <string name="backup_password_mismatch">两次输入的密钥不一致</string>
     <string name="backup_export_target_dir_label">保存位置</string>
     <string name="backup_export_start_btn">开始导出</string>
@@ -778,7 +784,7 @@
     <string name="backup_import_selected_file_label">已选文件</string>
     <string name="backup_import_repick_btn">重选</string>
     <string name="backup_import_password_label">备份密钥（无密码可留空）</string>
-    <string name="backup_import_password_placeholder">输入导出时设置的密钥</string>
+    <string name="backup_import_password_placeholder"></string>
     <string name="backup_import_start_btn">开始导入</string>
     <string name="backup_import_running_title">正在导入数据</string>
     <string name="backup_import_done_title">导入完成</string>
@@ -848,7 +854,7 @@
     <string name="tx_detail_receipt_edit_item_title">编辑商品条目</string>
     <string name="tx_detail_receipt_merchant_quick_pick">门店常点菜单</string>
     <string name="tx_detail_receipt_item_name_label">商品名称</string>
-    <string name="tx_detail_receipt_item_name_placeholder">例如：牛奶、洗衣液、苹果</string>
+    <string name="tx_detail_receipt_item_name_placeholder"></string>
     <string name="tx_detail_receipt_item_price_label_format">单价（%1$s）</string>
     <string name="tx_detail_receipt_item_qty_label">数量</string>
     <string name="tx_detail_receipt_item_category_label">商品种类</string>
@@ -857,7 +863,7 @@
     <string name="tx_detail_receipt_discount_calc_format">总金额 %1$s = 商品 %2$s + 优惠 %3$s</string>
     <string name="tx_detail_receipt_discount_calc_hint">优惠金额由实付总金额与已填商品小计自动平衡计算</string>
     <string name="tx_detail_receipt_discount_note_label">优惠备注（选填）</string>
-    <string name="tx_detail_receipt_discount_note_placeholder">例如：疯狂星期四、满30减10、平台红包</string>
+    <string name="tx_detail_receipt_discount_note_placeholder"></string>
     <string name="common_new_short">新建</string>
     <string name="common_edit_short">编辑</string>
     <string name="common_settings_short">设置</string>
@@ -871,4 +877,6 @@
     <string name="tx_detail_receipt_sort_added">按添加</string>
     <string name="tx_detail_receipt_sort_price">按价格</string>
     <string name="tx_detail_receipt_subtotal_formula_format">小计 %1$s  ·  优惠 %2$s</string>
+    <string name="common_done_short">完成</string>
+    <string name="tx_detail_delete_bill_btn">删除此账单</string>
 </resources>

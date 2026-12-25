@@ -1,5 +1,6 @@
 package com.centlore.app.feature.profile
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,6 +62,7 @@ import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LockShieldIcon
 import com.centlore.app.core.designsystem.component.PaletteBrushIcon
+import com.centlore.app.core.designsystem.component.PencilEditIcon
 import com.centlore.app.core.designsystem.component.ReorderableAccountColumn
 import com.centlore.app.core.designsystem.component.SettingsGearIcon
 import com.centlore.app.core.designsystem.component.SplitAmountText
@@ -175,6 +177,7 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
+    var isEditing by remember { mutableStateOf(false) }
     var isMasked by remember(defaultHideAssets) { mutableStateOf(defaultHideAssets) }
     var revealedAccountIds by remember(defaultHideAssets) { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -207,12 +210,24 @@ fun ProfileScreen(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                ExpressiveActionChip(
-                    label = stringResource(R.string.common_settings_short),
-                    style = ExpressiveActionChipStyle.TOP_BAR_TONAL,
-                    leadingIcon = { tint -> SettingsGearIcon(tint = tint, size = 15.dp) },
-                    onClick = onOpenSettings,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ExpressiveActionChip(
+                        label = stringResource(if (isEditing) R.string.common_done_short else R.string.common_edit_short),
+                        style = if (isEditing) ExpressiveActionChipStyle.TOP_BAR_PRIMARY else ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                        leadingIcon = if (!isEditing) {
+                            { tint -> PencilEditIcon(tint = tint, size = 14.dp) }
+                        } else {
+                            null
+                        },
+                        onClick = { isEditing = !isEditing },
+                    )
+                    CircleIconButton(onClick = onOpenSettings, contentDescription = stringResource(R.string.profile_settings_title)) {
+                        SettingsGearIcon(tint = cs.onSurface, size = 18.dp)
+                    }
+                }
             }
 
             // 个人资料横条
@@ -250,12 +265,14 @@ fun ProfileScreen(
                     }
                 }
 
-                ExpressiveActionChip(
-                    label = stringResource(R.string.profile_edit_btn),
-                    style = ExpressiveActionChipStyle.SECONDARY_NAV,
-                    trailingChevron = true,
-                    onClick = onEditProfile,
-                )
+                AnimatedVisibility(visible = isEditing) {
+                    ExpressiveActionChip(
+                        label = stringResource(R.string.profile_edit_btn),
+                        style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                        trailingChevron = true,
+                        onClick = onEditProfile,
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -307,12 +324,14 @@ fun ProfileScreen(
                         )
                     }
 
-                    ExpressiveActionChip(
-                        label = stringResource(R.string.profile_add_account_label),
-                        style = ExpressiveActionChipStyle.PRIMARY_CREATE,
-                        leadingPlus = true,
-                        onClick = onAddNewAccountClick,
-                    )
+                    AnimatedVisibility(visible = isEditing) {
+                        ExpressiveActionChip(
+                            label = stringResource(R.string.profile_add_account_label),
+                            style = ExpressiveActionChipStyle.PRIMARY_CREATE,
+                            leadingPlus = true,
+                            onClick = onAddNewAccountClick,
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(6.dp))
@@ -535,7 +554,7 @@ fun ProfileScreen(
                                     revealedAccountIds + account.id
                                 }
                             },
-                            onClick = { guardTap { onAccountClick(account) } },
+                            onClick = { if (isEditing) guardTap { onAccountClick(account) } },
                         )
                     }
                 }

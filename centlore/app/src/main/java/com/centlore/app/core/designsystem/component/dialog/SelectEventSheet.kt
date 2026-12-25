@@ -52,6 +52,7 @@ import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatWholeGrouped
+import com.centlore.app.core.model.EventScheduleStatus
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LifeEvent
@@ -138,12 +139,14 @@ fun SelectEventBottomSheet(
             events.forEach { ev ->
                 val isSelected = selectedEventId == ev.id
                 val formattedWhole = formatWholeGrouped(ev.spendCents / 100L)
-                val sub = if (ev.isDefault) {
-                    stringResource(R.string.select_event_default_sub_format, formattedWhole)
-                } else if (ev.photoCount > 0) {
-                    stringResource(R.string.select_event_photos_sub_format, formattedWhole, ev.photoCount)
-                } else {
-                    stringResource(R.string.select_event_ongoing_sub_format, formattedWhole)
+                val sub = when {
+                    ev.isDefault -> stringResource(R.string.select_event_default_sub_format, formattedWhole)
+                    ev.scheduleStatus == EventScheduleStatus.UPCOMING ->
+                        stringResource(R.string.select_event_upcoming_sub_format, formattedWhole)
+                    ev.scheduleStatus == EventScheduleStatus.ENDED ->
+                        stringResource(R.string.select_event_ended_sub_format, formattedWhole)
+                    ev.photoCount > 0 -> stringResource(R.string.select_event_photos_sub_format, formattedWhole, ev.photoCount)
+                    else -> stringResource(R.string.select_event_ongoing_sub_format, formattedWhole)
                 }
                 EventSheetRow(
                     glyph = ev.glyph,
