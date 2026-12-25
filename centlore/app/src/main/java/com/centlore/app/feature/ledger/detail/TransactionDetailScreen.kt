@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +64,8 @@ import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
+import com.centlore.app.core.designsystem.component.ExpressiveActionChip
+import com.centlore.app.core.designsystem.component.ExpressiveActionChipStyle
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.GalleryPhotoIcon
 import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
@@ -73,7 +74,6 @@ import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.TrashCanIcon
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
-import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.component.dialog.DeleteConfirmDialog
 import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.centlorePressScale
@@ -97,6 +97,21 @@ import java.util.UUID
 import kotlin.math.abs
 
 private const val DISCOUNT_ITEM_KEY = "__DISCOUNT__"
+
+// 预留给后期「自定义账单卡片模板」的结构配置：
+// 未来允许用户按账单类型/全局自定义显示哪些字段、是否默认展开小票清单、排序偏好及卡片风格
+private data class ReceiptCardTemplateSpec(
+    val showAccountTag: Boolean = true,
+    val showCategoryTag: Boolean = true,
+    val showEventTag: Boolean = true,
+    val showNoteTag: Boolean = true,
+    val expandItemsListByDefault: Boolean = false,
+)
+
+private enum class ReceiptItemsSortMode {
+    ADDED_ORDER,
+    PRICE_DESC,
+}
 
 @Composable
 fun TransactionDetailRoute(
@@ -182,28 +197,12 @@ fun TransactionDetailScreen(
                     ),
                 )
                 if (tx != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.errorContainer.copy(alpha = 0.85f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onRequestDelete,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.common_delete),
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.error,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
+                    ExpressiveActionChip(
+                        label = stringResource(R.string.common_delete),
+                        style = ExpressiveActionChipStyle.TOP_BAR_DANGER,
+                        leadingIcon = { tint -> TrashCanIcon(tint = tint, size = 14.dp) },
+                        onClick = onRequestDelete,
+                    )
                 } else {
                     Spacer(Modifier.size(40.dp))
                 }
@@ -241,9 +240,20 @@ fun TransactionDetailScreen(
                 val discountMetaItem = remember(uiState.items) {
                     uiState.items.firstOrNull { it.categoryId == DISCOUNT_ITEM_KEY }
                 }
+                var sortMode by remember { mutableStateOf(ReceiptItemsSortMode.ADDED_ORDER) }
+                val sortedNormalItems = remember(normalItems, sortMode) {
+                    when (sortMode) {
+                        ReceiptItemsSortMode.ADDED_ORDER -> normalItems
+                        ReceiptItemsSortMode.PRICE_DESC -> normalItems.sortedByDescending { it.subtotalCents }
+                    }
+                }
 
-                // 购物类、连锁门店类（如 KFC/麦当劳/瑞幸等）或已有商品明细的账单采用「双卡并排 + 物理小票」布局；其余保持经典单笔布局
-                val useReceiptSplitLayout = isShoppingBill || isMerchantBill || normalItems.isNotEmpty()
+                // 购物类、连锁门店类（KFC/麦当劳/瑞幸等）或已有明细的账单默认直接展开内嵌商品清单
+                val templateSpec = remember(isShoppingBill, isMerchantBill, normalItems.size) {
+                    ReceiptCardTemplateSpec(
+                        expandItemsListByDefault = isShoppingBill || isMerchantBill || normalItems.isNotEmpty(),
+                    )
+                }
 
                 val signedPrefix = when (tx.kind) {
                     TransactionKind.INCOME -> "+"
@@ -275,256 +285,42 @@ fun TransactionDetailScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (useReceiptSplitLayout) {
-                        // =========================================================
-                        // 模式 B：一行双独立 Component（左：价格+图标卡 | 间距 | 右：账单信息卡）
-                        // =========================================================
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            // 左侧独立组件：Icon + 分类名 + 实付总金额
-                            Column(
-                                modifier = Modifier
-                                    .weight(0.42f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(cs.primaryContainer)
-                                    .padding(horizontal = 12.dp, vertical = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                CategoryStickerBadge(
-                                    glyph = tx.glyph,
-                                    tone = tx.tone,
-                                    stickerKind = tx.stickerKind,
-                                    stickerValue = tx.stickerValue,
-                                    size = 50.dp,
-                                    iconSize = 22.dp,
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    text = tx.categoryName.ifBlank { tx.title },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    style = TextStyle(
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = cs.onPrimaryContainer,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = amountText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    style = TextStyle(
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = (-0.5).sp,
-                                        color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(cs.surface.copy(alpha = 0.72f))
-                                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(tx.kind.labelRes),
-                                        style = TextStyle(
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cs.primary,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
-                                }
+                    // =========================================================
+                    // 一体化紧凑账单大组件：
+                    // - 顶部：低高度、小字号的金额 + 基础信息区（不臃肿）
+                    // - 虚线分割后直接内嵌「商品 | 数量 | 价格」清单，最后一行自动核算「优惠」
+                    // =========================================================
+                    UnifiedTransactionReceiptCard(
+                        tx = tx,
+                        amountText = amountText,
+                        categoryDisplay = categoryDisplay,
+                        eventName = uiState.eventName,
+                        detailTimeText = detailTimeText,
+                        currencySymbol = currencySymbol,
+                        isShoppingBill = isShoppingBill,
+                        isMerchantBill = isMerchantBill,
+                        templateSpec = templateSpec,
+                        normalItems = sortedNormalItems,
+                        sortMode = sortMode,
+                        discountNote = discountMetaItem?.note.orEmpty(),
+                        onToggleSortMode = {
+                            sortMode = if (sortMode == ReceiptItemsSortMode.ADDED_ORDER) {
+                                ReceiptItemsSortMode.PRICE_DESC
+                            } else {
+                                ReceiptItemsSortMode.ADDED_ORDER
                             }
-
-                            // 右侧独立组件：账单基础信息卡
-                            Column(
-                                modifier = Modifier
-                                    .weight(0.58f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(cs.surfaceContainerLow)
-                                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
-                                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(9.dp),
-                            ) {
-                                CompactDetailMetaRow(
-                                    label = stringResource(R.string.tx_detail_field_account),
-                                    value = tx.accountName,
-                                )
-                                CompactDetailMetaRow(
-                                    label = stringResource(R.string.tx_detail_field_category),
-                                    value = categoryDisplay,
-                                )
-                                CompactDetailMetaRow(
-                                    label = stringResource(R.string.tx_detail_field_event),
-                                    value = "${uiState.eventName} ›",
-                                    isAccent = true,
-                                    onClick = { onOpenEvent(tx.eventId) },
-                                )
-                                CompactDetailMetaRow(
-                                    label = stringResource(R.string.tx_detail_field_time),
-                                    value = detailTimeText,
-                                )
-                                CompactDetailMetaRow(
-                                    label = stringResource(R.string.tx_detail_field_note),
-                                    value = tx.note.ifBlank { stringResource(R.string.tx_detail_no_note) },
-                                )
-                            }
-                        }
-
-                        // =========================================================
-                        // 紧接其下：商品清单 / 门店点单物理小票卡片（含自动优惠核算）
-                        // 公式恒等：总金额 = 已填商品小计 + 优惠/差额（未填商品直接归入优惠/差额）
-                        // =========================================================
-                        ReceiptItemsAndDiscountCard(
-                            tx = tx,
-                            isShoppingBill = isShoppingBill,
-                            isMerchantBill = isMerchantBill,
-                            currencySymbol = currencySymbol,
-                            normalItems = normalItems,
-                            discountNote = discountMetaItem?.note.orEmpty(),
-                            onAddItemClick = { showAddItemSheet = true },
-                            onEditItemClick = { editingItem = it },
-                            onDeleteItemClick = { itemToDelete ->
-                                val next = uiState.items.filterNot { it.id == itemToDelete.id }
-                                onSaveItems(next)
-                            },
-                            onEditDiscountClick = { showDiscountNoteSheet = true },
-                            onOpenFullShoppingList = if (isShoppingBill) onOpenShoppingList else null,
-                        )
-                    } else {
-                        // =========================================================
-                        // 模式 A：经典单笔账单布局（上：价格+图标大卡，下：详细账单信息）
-                        // =========================================================
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(cs.primaryContainer)
-                                .padding(horizontal = 22.dp, vertical = 22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            CategoryStickerBadge(
-                                glyph = tx.glyph,
-                                tone = tx.tone,
-                                stickerKind = tx.stickerKind,
-                                stickerValue = tx.stickerValue,
-                                size = 58.dp,
-                                iconSize = 24.dp,
-                            )
-                            Text(
-                                text = tx.categoryName.ifBlank { tx.title },
-                                style = TextStyle(
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = cs.onPrimaryContainer,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                            Text(
-                                text = amountText,
-                                style = TextStyle(
-                                    fontSize = 36.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-1.0).sp,
-                                    color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
-                                    fontFeatureSettings = TABULAR_NUMS,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(cs.surface.copy(alpha = 0.72f))
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(tx.kind.labelRes),
-                                    style = TextStyle(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.primary,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
-
-                        // 账单基础元数据（连续分组）
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = stringResource(R.string.tx_detail_section_info),
-                                modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
-                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
-                            )
-                            val rows = listOf(
-                                Triple(stringResource(R.string.tx_detail_field_account), tx.accountName, null as (() -> Unit)?),
-                                Triple(stringResource(R.string.tx_detail_field_category), categoryDisplay, null),
-                                Triple(stringResource(R.string.tx_detail_field_event), uiState.eventName, { onOpenEvent(tx.eventId) }),
-                                Triple(stringResource(R.string.tx_detail_field_time), detailTimeText, null),
-                                Triple(
-                                    stringResource(R.string.tx_detail_field_note),
-                                    tx.note.ifBlank { stringResource(R.string.tx_detail_no_note) },
-                                    null,
-                                ),
-                            )
-                            rows.forEachIndexed { idx, (label, value, clickAction) ->
-                                val rowShape = contiguousGroupItemShape(idx, rows.size)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(rowShape)
-                                        .background(cs.surfaceContainerLow)
-                                        .then(
-                                            if (clickAction != null) {
-                                                Modifier.clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    role = Role.Button,
-                                                    onClick = clickAction,
-                                                )
-                                            } else {
-                                                Modifier
-                                            },
-                                        )
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
-                                    )
-                                    Text(
-                                        text = if (clickAction != null) "$value ›" else value,
-                                        style = TextStyle(
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (clickAction != null) cs.primary else cs.onSurface,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
-                    }
+                        },
+                        onOpenEvent = { onOpenEvent(tx.eventId) },
+                        onAddItemClick = { showAddItemSheet = true },
+                        onEditItemClick = { editingItem = it },
+                        onDeleteItemClick = { itemToDelete ->
+                            val next = uiState.items.filterNot { it.id == itemToDelete.id }
+                            onSaveItems(next)
+                        },
+                        onEditDiscountClick = { showDiscountNoteSheet = true },
+                    )
 
                     // 关联影像 / 照片记录（表 6 transaction_attachments）
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -727,8 +523,573 @@ fun TransactionDetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CompactDetailMetaRow(
+private fun UnifiedTransactionReceiptCard(
+    tx: Transaction,
+    amountText: String,
+    categoryDisplay: String,
+    eventName: String,
+    detailTimeText: String,
+    currencySymbol: String,
+    isShoppingBill: Boolean,
+    isMerchantBill: Boolean,
+    templateSpec: ReceiptCardTemplateSpec,
+    normalItems: List<TransactionItemRecord>,
+    sortMode: ReceiptItemsSortMode,
+    discountNote: String,
+    onToggleSortMode: () -> Unit,
+    onOpenEvent: () -> Unit,
+    onAddItemClick: () -> Unit,
+    onEditItemClick: (TransactionItemRecord) -> Unit,
+    onDeleteItemClick: (TransactionItemRecord) -> Unit,
+    onEditDiscountClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sym = currencySymbol.ifEmpty { "¥" }
+    val itemsSumCents = normalItems.sumOf { it.subtotalCents }
+    // 恒等核算：总金额 = 已填商品小计 + 优惠（未填任何商品时直接算在优惠行）
+    val discountOrDiffCents = tx.amountCents - itemsSumCents
+
+    val listTitle = when {
+        isMerchantBill -> stringResource(R.string.tx_detail_receipt_merchant_title)
+        isShoppingBill -> stringResource(R.string.tx_detail_receipt_shopping_title)
+        else -> stringResource(R.string.tx_detail_receipt_generic_title)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(cs.surfaceContainerLow)
+            .border(1.dp, cs.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(24.dp)),
+    ) {
+        // =============================================================
+        // 1) 顶部紧凑区：金额 + 基础信息（压缩高度与字号，杜绝臃肿）
+        // =============================================================
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(cs.primaryContainer.copy(alpha = 0.52f))
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    CategoryStickerBadge(
+                        glyph = tx.glyph,
+                        tone = tx.tone,
+                        stickerKind = tx.stickerKind,
+                        stickerValue = tx.stickerValue,
+                        size = 34.dp,
+                        iconSize = 15.dp,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                text = tx.categoryName.ifBlank { tx.title },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = cs.onPrimaryContainer,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(cs.surface.copy(alpha = 0.78f))
+                                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(tx.kind.labelRes),
+                                    style = TextStyle(
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+                        Text(
+                            text = detailTimeText,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontSize = 10.5.sp,
+                                color = cs.onPrimaryContainer.copy(alpha = 0.72f),
+                                fontFeatureSettings = TABULAR_NUMS,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+                    text = amountText,
+                    maxLines = 1,
+                    style = TextStyle(
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp,
+                        color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
+                        fontFeatureSettings = TABULAR_NUMS,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
+
+            // 精简基础信息胶囊条（账户 / 分类 / 事件 / 备注）
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (templateSpec.showAccountTag && tx.accountName.isNotBlank()) {
+                    CompactReceiptMetaPill(
+                        label = stringResource(R.string.tx_detail_field_account),
+                        value = tx.accountName,
+                    )
+                }
+                if (templateSpec.showCategoryTag && categoryDisplay.isNotBlank()) {
+                    CompactReceiptMetaPill(
+                        label = stringResource(R.string.tx_detail_field_category),
+                        value = categoryDisplay,
+                    )
+                }
+                if (templateSpec.showEventTag && eventName.isNotBlank()) {
+                    CompactReceiptMetaPill(
+                        label = stringResource(R.string.tx_detail_field_event),
+                        value = "$eventName ›",
+                        isAccent = true,
+                        onClick = onOpenEvent,
+                    )
+                }
+                if (templateSpec.showNoteTag && tx.note.isNotBlank()) {
+                    CompactReceiptMetaPill(
+                        label = stringResource(R.string.tx_detail_field_note),
+                        value = tx.note,
+                    )
+                }
+            }
+        }
+
+        // 小票虚线裁切分隔线
+        val dashColor = cs.outlineVariant.copy(alpha = 0.72f)
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp),
+        ) {
+            drawLine(
+                color = dashColor,
+                start = Offset(0f, 0.5f),
+                end = Offset(size.width, 0.5f),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+            )
+        }
+
+        // =============================================================
+        // 2) 直接挂载的内嵌商品清单区：表头「商品 | 数量 | 价格」，末行「优惠」
+        // =============================================================
+        if (!templateSpec.expandItemsListByDefault) {
+            // 普通单笔账单默认收起清单区，仅留轻巧入口，随时可按需展开拆小票
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.tx_detail_receipt_generic_title),
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurfaceVariant,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                ExpressiveActionChip(
+                    label = stringResource(R.string.tx_detail_receipt_expand_items_btn),
+                    style = ExpressiveActionChipStyle.PRIMARY_CREATE,
+                    leadingPlus = true,
+                    onClick = onAddItemClick,
+                )
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // 清单操作条：标题 + 件数 + 排序切换 + 主色「+ 添加」胶囊
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = listTitle,
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = cs.onSurface,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(cs.surface)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tx_detail_receipt_count_format, normalItems.size),
+                                style = TextStyle(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurfaceVariant,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (normalItems.size > 1) {
+                            ExpressiveActionChip(
+                                label = stringResource(
+                                    if (sortMode == ReceiptItemsSortMode.ADDED_ORDER) {
+                                        R.string.tx_detail_receipt_sort_added
+                                    } else {
+                                        R.string.tx_detail_receipt_sort_price
+                                    },
+                                ),
+                                style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                                onClick = onToggleSortMode,
+                            )
+                        }
+                        ExpressiveActionChip(
+                            label = stringResource(R.string.tx_detail_receipt_add_short),
+                            style = ExpressiveActionChipStyle.PRIMARY_CREATE,
+                            leadingPlus = true,
+                            onClick = onAddItemClick,
+                        )
+                    }
+                }
+
+                // 3 列表头：商品 | 数量 | 价格
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cs.surface.copy(alpha = 0.62f))
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.tx_detail_receipt_col_item),
+                        modifier = Modifier.weight(1f),
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.tx_detail_receipt_col_qty),
+                        modifier = Modifier.width(44.dp),
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.tx_detail_receipt_col_price),
+                        modifier = Modifier.width(78.dp),
+                        textAlign = TextAlign.End,
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Spacer(Modifier.width(26.dp))
+                }
+
+                // 商品列表项（逐行对齐 商品 | 数量 | 价格）
+                if (normalItems.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onAddItemClick,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.tx_detail_receipt_empty_hint),
+                            style = TextStyle(
+                                fontSize = 11.5.sp,
+                                color = cs.onSurfaceVariant,
+                                lineHeight = 16.sp,
+                            ),
+                        )
+                    }
+                } else {
+                    normalItems.forEachIndexed { idx, item ->
+                        if (idx > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp)
+                                    .height(0.6.dp)
+                                    .background(cs.outlineVariant.copy(alpha = 0.4f)),
+                            )
+                        }
+                        val itemGlyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(GlyphKind.SHOPPING_BAG)
+                        val itemTone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }
+                            .getOrDefault(FlowerSemanticTone.SHOPPING_AMBER)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { onEditItemClick(item) },
+                                )
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                CategoryStickerBadge(
+                                    glyph = itemGlyph,
+                                    tone = itemTone,
+                                    stickerKind = item.stickerKind,
+                                    stickerValue = item.stickerValue,
+                                    size = 24.dp,
+                                    iconSize = 11.dp,
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = item.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = cs.onSurface,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    if (item.categoryName.isNotBlank() && item.categoryName != tx.categoryName) {
+                                        Text(
+                                            text = item.categoryName,
+                                            maxLines = 1,
+                                            style = TextStyle(
+                                                fontSize = 9.5.sp,
+                                                color = cs.onSurfaceVariant,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "×${item.quantity}",
+                                modifier = Modifier.width(44.dp),
+                                textAlign = TextAlign.Center,
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.primary,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Text(
+                                text = "$sym${formatCentsGrouped(item.subtotalCents)}",
+                                modifier = Modifier.width(78.dp),
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                style = TextStyle(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurface,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(cs.errorContainer.copy(alpha = 0.65f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { onDeleteItemClick(item) },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                TrashCanIcon(tint = cs.error, size = 10.dp)
+                            }
+                        }
+                    }
+                }
+
+                // 清单最后一项：优惠行（未填商品直接全额落入优惠；点击可写优惠备注）
+                val discountTitle = when {
+                    discountNote.isNotBlank() -> stringResource(R.string.tx_detail_receipt_discount_with_note_format, discountNote)
+                    else -> stringResource(R.string.tx_detail_receipt_discount_short)
+                }
+                val discountSign = when {
+                    discountOrDiffCents < 0L -> "-"
+                    discountOrDiffCents > 0L -> "+"
+                    else -> ""
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(cs.primaryContainer.copy(alpha = 0.34f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onEditDiscountClick,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = discountTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onPrimaryContainer,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                        Text(
+                            text = stringResource(R.string.tx_detail_receipt_discount_edit_tag),
+                            style = TextStyle(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.primary,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                    Text(
+                        text = "—",
+                        modifier = Modifier.width(44.dp),
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = "$discountSign$sym${formatCentsGrouped(abs(discountOrDiffCents))}",
+                        modifier = Modifier.width(78.dp),
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cs.primary,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Spacer(Modifier.width(22.dp))
+                }
+
+                // 底部精简合计公式行
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.tx_detail_receipt_subtotal_formula_format,
+                            "$sym${formatCentsGrouped(itemsSumCents)}",
+                            "$discountSign$sym${formatCentsGrouped(abs(discountOrDiffCents))}",
+                        ),
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            color = cs.onSurfaceVariant,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    Text(
+                        text = "${stringResource(R.string.tx_detail_receipt_total_label)} $sym${formatCentsGrouped(tx.amountCents)}",
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            color = cs.onSurface,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactReceiptMetaPill(
     label: String,
     value: String,
     isAccent: Boolean = false,
@@ -737,7 +1098,8 @@ private fun CompactDetailMetaRow(
     val cs = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(cs.surface.copy(alpha = 0.72f))
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -749,424 +1111,30 @@ private fun CompactDetailMetaRow(
                 } else {
                     Modifier
                 },
-            ),
+            )
+            .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
             text = label,
             style = TextStyle(
-                fontSize = 11.5.sp,
+                fontSize = 10.sp,
                 color = cs.onSurfaceVariant,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
-        Spacer(Modifier.size(8.dp))
         Text(
             text = value,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
             style = TextStyle(
-                fontSize = 12.sp,
+                fontSize = 10.5.sp,
                 fontWeight = if (isAccent) FontWeight.Bold else FontWeight.SemiBold,
                 color = if (isAccent) cs.primary else cs.onSurface,
-                fontFeatureSettings = TABULAR_NUMS,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
-    }
-}
-
-@Composable
-private fun ReceiptItemsAndDiscountCard(
-    tx: Transaction,
-    isShoppingBill: Boolean,
-    isMerchantBill: Boolean,
-    currencySymbol: String,
-    normalItems: List<TransactionItemRecord>,
-    discountNote: String,
-    onAddItemClick: () -> Unit,
-    onEditItemClick: (TransactionItemRecord) -> Unit,
-    onDeleteItemClick: (TransactionItemRecord) -> Unit,
-    onEditDiscountClick: () -> Unit,
-    onOpenFullShoppingList: (() -> Unit)?,
-) {
-    val cs = MaterialTheme.colorScheme
-    val sym = currencySymbol.ifEmpty { "¥" }
-    val itemsSumCents = normalItems.sumOf { it.subtotalCents }
-    // 严格恒等：总金额 = 已填商品 + 优惠/差额（未填 item 时全部计入优惠/差额）
-    val discountOrDiffCents = tx.amountCents - itemsSumCents
-
-    val receiptTitle = when {
-        isMerchantBill -> stringResource(R.string.tx_detail_receipt_merchant_title)
-        isShoppingBill -> stringResource(R.string.tx_detail_receipt_shopping_title)
-        else -> stringResource(R.string.tx_detail_receipt_generic_title)
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(cs.surfaceContainerLow)
-            .border(1.dp, cs.outlineVariant.copy(alpha = 0.36f), RoundedCornerShape(26.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // 小票标题栏 + 醒目「+ 添加商品」主色胶囊按钮
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = receiptTitle,
-                    style = TextStyle(
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Black,
-                        color = cs.onSurface,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(cs.surface)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.tx_detail_receipt_count_format, normalItems.size),
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onSurfaceVariant,
-                            fontFeatureSettings = TABULAR_NUMS,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (onOpenFullShoppingList != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.surface)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onOpenFullShoppingList,
-                            )
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.tx_detail_receipt_full_list_btn),
-                            style = TextStyle(
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onSurfaceVariant,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
-                }
-                val addInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .centlorePressScale(addInteraction)
-                        .clip(CircleShape)
-                        .background(cs.primary)
-                        .clickable(
-                            interactionSource = addInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onAddItemClick,
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.tx_detail_receipt_add_item_btn),
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onPrimary,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-            }
-        }
-
-        // 商品明细列表或空态
-        if (normalItems.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(cs.surface.copy(alpha = 0.72f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onAddItemClick,
-                    )
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.tx_detail_receipt_empty_hint),
-                    style = TextStyle(
-                        fontSize = 12.5.sp,
-                        color = cs.onSurfaceVariant,
-                        lineHeight = 18.sp,
-                    ),
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                normalItems.forEach { item ->
-                    val itemGlyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(GlyphKind.SHOPPING_BAG)
-                    val itemTone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }
-                        .getOrDefault(FlowerSemanticTone.SHOPPING_AMBER)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cs.surface)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = { onEditItemClick(item) },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        CategoryStickerBadge(
-                            glyph = itemGlyph,
-                            tone = itemTone,
-                            stickerKind = item.stickerKind,
-                            stickerValue = item.stickerValue,
-                            size = 34.dp,
-                            iconSize = 15.dp,
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = item.name,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.onSurface,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Text(
-                                    text = "×${item.quantity}",
-                                    style = TextStyle(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.primary,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                            if (item.categoryName.isNotBlank() && item.categoryName != tx.categoryName) {
-                                Text(
-                                    text = item.categoryName,
-                                    style = TextStyle(
-                                        fontSize = 11.sp,
-                                        color = cs.onSurfaceVariant,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
-                        Text(
-                            text = "$sym ${formatCentsGrouped(item.subtotalCents)}",
-                            style = TextStyle(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = cs.onSurface,
-                                fontFeatureSettings = TABULAR_NUMS,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(cs.errorContainer.copy(alpha = 0.65f))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { onDeleteItemClick(item) },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            TrashCanIcon(tint = cs.error, size = 12.dp)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 小票虚线分隔
-        val dashColor = cs.outlineVariant.copy(alpha = 0.7f)
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp),
-        ) {
-            drawLine(
-                color = dashColor,
-                start = Offset(0f, 0.5f),
-                end = Offset(size.width, 0.5f),
-                strokeWidth = 1.2.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
-            )
-        }
-
-        // 小票核算区：已填商品小计 + 优惠/差额 = 实付总金额
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.tx_detail_receipt_items_subtotal),
-                    style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
-                )
-                Text(
-                    text = "$sym ${formatCentsGrouped(itemsSumCents)}",
-                    style = TextStyle(
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = cs.onSurface,
-                        fontFeatureSettings = TABULAR_NUMS,
-                    ),
-                )
-            }
-
-            // 优惠 / 差额行（未填商品时自动汇总至优惠项，点击可填写优惠备注）
-            val discountLabel = when {
-                discountNote.isNotBlank() -> stringResource(R.string.tx_detail_receipt_discount_with_note_format, discountNote)
-                normalItems.isEmpty() -> stringResource(R.string.tx_detail_receipt_discount_no_items_label)
-                discountOrDiffCents < 0L -> stringResource(R.string.tx_detail_receipt_discount_saved_label)
-                discountOrDiffCents > 0L -> stringResource(R.string.tx_detail_receipt_discount_extra_label)
-                else -> stringResource(R.string.tx_detail_receipt_discount_label)
-            }
-            val discountSign = when {
-                discountOrDiffCents < 0L -> "- "
-                discountOrDiffCents > 0L -> "+ "
-                else -> ""
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(cs.primaryContainer.copy(alpha = 0.36f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onEditDiscountClick,
-                    )
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = discountLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onPrimaryContainer,
-                        ),
-                    )
-                    Text(
-                        text = stringResource(R.string.tx_detail_receipt_discount_edit_tag),
-                        style = TextStyle(
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.primary,
-                        ),
-                    )
-                }
-                Text(
-                    text = "$discountSign$sym ${formatCentsGrouped(abs(discountOrDiffCents))}",
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = cs.primary,
-                        fontFeatureSettings = TABULAR_NUMS,
-                    ),
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.tx_detail_receipt_total_label),
-                        style = TextStyle(
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = cs.onSurface,
-                        ),
-                    )
-                    Text(
-                        text = stringResource(R.string.tx_detail_receipt_formula_hint),
-                        style = TextStyle(
-                            fontSize = 10.5.sp,
-                            color = cs.onSurfaceVariant,
-                        ),
-                    )
-                }
-                Text(
-                    text = "$sym ${formatCentsGrouped(tx.amountCents)}",
-                    style = TextStyle(
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Black,
-                        color = cs.onSurface,
-                        fontFeatureSettings = TABULAR_NUMS,
-                    ),
-                )
-            }
-        }
     }
 }
 

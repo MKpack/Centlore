@@ -858,4 +858,17 @@
     <string name="tx_detail_receipt_discount_calc_hint">优惠金额由实付总金额与已填商品小计自动平衡计算</string>
     <string name="tx_detail_receipt_discount_note_label">优惠备注（选填）</string>
     <string name="tx_detail_receipt_discount_note_placeholder">例如：疯狂星期四、满30减10、平台红包</string>
+    <string name="common_new_short">新建</string>
+    <string name="common_edit_short">编辑</string>
+    <string name="common_settings_short">设置</string>
+    <string name="profile_add_account_label">添加账户</string>
+    <string name="tx_detail_receipt_col_item">商品</string>
+    <string name="tx_detail_receipt_col_qty">数量</string>
+    <string name="tx_detail_receipt_col_price">价格</string>
+    <string name="tx_detail_receipt_add_short">添加</string>
+    <string name="tx_detail_receipt_discount_short">优惠</string>
+    <string name="tx_detail_receipt_expand_items_btn">添加商品明细</string>
+    <string name="tx_detail_receipt_sort_added">按添加</string>
+    <string name="tx_detail_receipt_sort_price">按价格</string>
+    <string name="tx_detail_receipt_subtotal_formula_format">小计 %1$s  ·  优惠 %2$s</string>
 </resources>

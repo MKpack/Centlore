@@ -60,6 +60,8 @@ import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.CentloreWavyProgress
 import com.centlore.app.core.designsystem.component.ChevronDownSmallIcon
+import com.centlore.app.core.designsystem.component.ExpressiveActionChip
+import com.centlore.app.core.designsystem.component.ExpressiveActionChipStyle
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
@@ -581,8 +583,10 @@ fun HomeScreen(
                             }
                         }
                     }
-                    HomeSectionActionPill(
+                    ExpressiveActionChip(
                         label = stringResource(R.string.memories_new_event),
+                        style = ExpressiveActionChipStyle.PRIMARY_CREATE,
+                        leadingPlus = true,
                         onClick = onOpenNewEventDialog,
                     )
                 }
@@ -812,15 +816,9 @@ private fun HomeEventScopeContent(
             text = stringResource(R.string.home_event_recent_records),
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
         )
-        Text(
-            text = stringResource(R.string.home_view_all_records),
-            modifier = Modifier.clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onOpenEventRecords,
-            ),
-            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cs.primary),
+        HomeSectionActionPill(
+            label = stringResource(R.string.home_view_all_records),
+            onClick = onOpenEventRecords,
         )
     }
 
@@ -853,15 +851,9 @@ private fun HomeEventScopeContent(
             text = stringResource(R.string.home_event_featured_photos),
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
         )
-        Text(
-            text = stringResource(R.string.home_daily_photos_more),
-            modifier = Modifier.clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onOpenEventPhotos,
-            ),
-            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cs.primary),
+        HomeSectionActionPill(
+            label = stringResource(R.string.home_daily_photos_more),
+            onClick = onOpenEventPhotos,
         )
     }
 
@@ -1037,41 +1029,12 @@ private fun HomeSectionActionPill(
     label: String,
     onClick: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(cs.primaryContainer.copy(alpha = 0.55f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(start = 11.dp, end = 9.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Text(
-            text = label,
-            maxLines = 1,
-            style = TextStyle(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.primary,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-            ),
-        )
-        Text(
-            text = "›",
-            style = TextStyle(
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = cs.primary,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-            ),
-        )
-    }
+    ExpressiveActionChip(
+        label = label,
+        style = ExpressiveActionChipStyle.SECONDARY_NAV,
+        trailingChevron = true,
+        onClick = onClick,
+    )
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.centlore.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -18,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
@@ -46,11 +48,21 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 防止通过安装器/调试打开后切后台再点桌面图标时系统叠起第二个 MainActivity 导致“回到首页”
+        if (!isTaskRoot &&
+            intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true &&
+            intent?.action == Intent.ACTION_MAIN
+        ) {
+            finish()
+            return
+        }
+
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        val isRestoringFromBackground = savedInstanceState != null
 
         // 调试用
         val onboardingStep: Int
@@ -86,24 +98,28 @@ class MainActivity : FragmentActivity() {
                         initialOnboardingStep = onboardingStep,
                     )
                 } else {
-                    // 冷启动开屏最小展示节拍，让 SQLCipher + DataStore 加载与品牌入场动画无缝衔接，避免白屏闪切
-                    var minSplashBeatDone by remember { mutableStateOf(false) }
+                    // 冷启动开屏最小展示节拍；若是后台被系统回收后的恢复重建，则跳过开屏并首帧直挂 NavHost 以完整恢复原页面栈
+                    var minSplashBeatDone by rememberSaveable { mutableStateOf(isRestoringFromBackground) }
                     LaunchedEffect(Unit) {
-                        delay(0.56.seconds)
-                        minSplashBeatDone = true
+                        if (!minSplashBeatDone) {
+                            delay(0.56.seconds)
+                            minSplashBeatDone = true
+                        }
                     }
 
                     val dataHydrated = uiState.dataHydrated
+                    // 使用 rememberSaveable 持久化起始路由：进程回收后首帧即有值，保证 rememberNavController() 同步还原后台前所在页面与 Tab
+                    var savedStartRoute by rememberSaveable { mutableStateOf<String?>(null) }
+                    if (savedStartRoute == null && dataHydrated) {
+                        savedStartRoute = if (uiState.onboardingCompleted == true) {
+                            CentloreDestinations.HOME
+                        } else {
+                            CentloreDestinations.WELCOME
+                        }
+                    }
+
                     Box(modifier = Modifier.fillMaxSize()) {
-                        if (dataHydrated) {
-                            // 锁定本次会话起始路由，防止首登完成写回 true 时 NavHost 重置起始目的地
-                            val resolvedStart = remember {
-                                if (uiState.onboardingCompleted == true) {
-                                    CentloreDestinations.HOME
-                                } else {
-                                    CentloreDestinations.WELCOME
-                                }
-                            }
+                        savedStartRoute?.let { resolvedStart ->
                             CentloreNavHost(
                                 startDestination = resolvedStart,
                                 initialOnboardingStep = onboardingStep,
@@ -111,7 +127,7 @@ class MainActivity : FragmentActivity() {
                         }
 
                         AnimatedVisibility(
-                            visible = !dataHydrated || !minSplashBeatDone,
+                            visible = savedStartRoute == null || (!isRestoringFromBackground && (!dataHydrated || !minSplashBeatDone)),
                             exit = fadeOut(tween(300, easing = FastOutSlowInEasing)) +
                                 scaleOut(
                                     targetScale = 1.04f,

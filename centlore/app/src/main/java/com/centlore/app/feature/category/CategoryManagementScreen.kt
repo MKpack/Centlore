@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.DownloadExportIcon
+import com.centlore.app.core.designsystem.component.ExpressiveActionChip
+import com.centlore.app.core.designsystem.component.ExpressiveActionChipStyle
 import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
@@ -100,7 +103,7 @@ fun CategoryManagementRoute(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = 支出, 1 = 收入
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = 支出, 1 = 收入
     var showAddLevel1Sheet by remember { mutableStateOf(false) }
     var addingSubForParent by remember { mutableStateOf<CategoryRecord?>(null) }
     var editingCategory by remember { mutableStateOf<CategoryRecord?>(null) }
@@ -360,30 +363,12 @@ fun CategoryManagementScreen(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                val transferBtnInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .centlorePressScale(transferBtnInteraction)
-                        .clip(CircleShape)
-                        .background(cs.primaryContainer)
-                        .clickable(
-                            interactionSource = transferBtnInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onOpenTransferSheet,
-                        )
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.category_transfer_entry_btn),
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onPrimaryContainer,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
+                ExpressiveActionChip(
+                    label = stringResource(R.string.category_transfer_entry_btn),
+                    style = ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                    leadingIcon = { tint -> DownloadExportIcon(tint = tint, size = 14.dp) },
+                    onClick = onOpenTransferSheet,
+                )
             }
 
             if (!transferStatusMessage.isNullOrBlank()) {
@@ -644,19 +629,14 @@ fun CategoryManagementScreen(
                                             }
                                             if (sub.isMerchant) {
                                                 val pCount = productsByMerchant[sub.id].orEmpty().size
-                                                Text(
-                                                    text = stringResource(R.string.category_merchant_products_entry_format, pCount),
-                                                    modifier = Modifier.clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = null,
-                                                        role = Role.Button,
-                                                        onClick = { onManageMerchantProducts(sub) },
-                                                    ),
-                                                    style = TextStyle(
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = cs.primary,
-                                                    ),
+                                                Spacer(Modifier.height(4.dp))
+                                                ExpressiveActionChip(
+                                                    label = stringResource(R.string.category_merchant_products_entry_format, pCount)
+                                                        .removeSuffix(" ›")
+                                                        .removeSuffix("›"),
+                                                    style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                                                    trailingChevron = true,
+                                                    onClick = { onManageMerchantProducts(sub) },
                                                 )
                                             }
                                         }

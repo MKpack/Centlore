@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -206,6 +207,10 @@ fun CentloreNavHost(
     }
 
     var showQuickMenu by remember { mutableStateOf(startDestination == CentloreDestinations.HOME_QUICK_MENU) }
+    // 提升主 Tab 页码与首页事件视角至 ProtectedPageGate 之外并持久化：
+    // 即使后台恢复触发 APP_LAUNCH 安全锁短暂遮蔽主内容，解锁后仍精准回到原 Tab 与原视角，不会重置回首页
+    var persistedMainTabOrdinal by rememberSaveable { mutableIntStateOf(initialTabPage) }
+    var persistedHomeScopeEventId by rememberSaveable { mutableStateOf(initialHomeEventScope) }
 
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
@@ -306,8 +311,10 @@ fun CentloreNavHost(
                             ) {
                                 CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                                     MainTabsPagerShell(
-                                        initialPage = initialTabPage,
-                                        initialHomeEventScope = initialHomeEventScope,
+                                        initialPage = persistedMainTabOrdinal,
+                                        onSettledPageChanged = { persistedMainTabOrdinal = it },
+                                        initialHomeEventScope = persistedHomeScopeEventId,
+                                        onHomeScopeChanged = { persistedHomeScopeEventId = it },
                                         initialMemoriesMode = initialMemoriesMode,
                                         showQuickMenu = showQuickMenu,
                                         isRecordSheetOpen = activeRecordSheet != null,
@@ -601,7 +608,9 @@ fun CentloreNavHost(
 @Composable
 private fun MainTabsPagerShell(
     initialPage: Int,
+    onSettledPageChanged: (Int) -> Unit,
     initialHomeEventScope: String?,
+    onHomeScopeChanged: (String?) -> Unit,
     initialMemoriesMode: MemoriesMode,
     showQuickMenu: Boolean,
     isRecordSheetOpen: Boolean,
@@ -619,7 +628,11 @@ private fun MainTabsPagerShell(
     )
     val coroutineScope = rememberCoroutineScope()
     val globalSnapshot by tabsViewModel.snapshot.collectAsState()
-    var activeHomeScopeEventId by remember { mutableStateOf(initialHomeEventScope) }
+    var activeHomeScopeEventId by rememberSaveable { mutableStateOf(initialHomeEventScope) }
+
+    LaunchedEffect(pagerState.settledPage) {
+        onSettledPageChanged(pagerState.settledPage)
+    }
 
     val initialLockSettings = remember { securityGateViewModel.currentSettings() }
     val initialUnlocked = remember { securityGateViewModel.currentUnlockedDestinations() }
@@ -691,9 +704,12 @@ private fun MainTabsPagerShell(
                         onEventClick = onEventClick,
                         onTransactionClick = onTransactionClick,
                         onAvatarClick = onAvatarClick,
-                        initialEventScopeId = initialHomeEventScope,
+                        initialEventScopeId = activeHomeScopeEventId,
                         initialShowQuickMenu = false,
-                        onScopeEventChanged = { activeHomeScopeEventId = it },
+                        onScopeEventChanged = {
+                            activeHomeScopeEventId = it
+                            onHomeScopeChanged(it)
+                        },
                         showBottomBar = false,
                         showTopAvatar = false,
                     )

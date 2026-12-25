@@ -55,6 +55,8 @@ import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.DownloadExportIcon
+import com.centlore.app.core.designsystem.component.ExpressiveActionChip
+import com.centlore.app.core.designsystem.component.ExpressiveActionChipStyle
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.FlowerDiscIcon
 import com.centlore.app.core.designsystem.component.LockShieldIcon
@@ -205,9 +207,12 @@ fun ProfileScreen(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                CircleIconButton(onClick = onOpenSettings, contentDescription = stringResource(R.string.profile_settings_title)) {
-                    SettingsGearIcon(tint = cs.onSurface, size = 18.dp)
-                }
+                ExpressiveActionChip(
+                    label = stringResource(R.string.common_settings_short),
+                    style = ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                    leadingIcon = { tint -> SettingsGearIcon(tint = tint, size = 15.dp) },
+                    onClick = onOpenSettings,
+                )
             }
 
             // 个人资料横条
@@ -245,23 +250,12 @@ fun ProfileScreen(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(cs.surfaceContainer)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onEditProfile,
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_edit_btn),
-                        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface),
-                    )
-                }
+                ExpressiveActionChip(
+                    label = stringResource(R.string.profile_edit_btn),
+                    style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                    trailingChevron = true,
+                    onClick = onEditProfile,
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -313,19 +307,11 @@ fun ProfileScreen(
                         )
                     }
 
-                    Text(
-                        text = stringResource(R.string.profile_add_account_btn),
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onAddNewAccountClick,
-                        ),
-                        style = TextStyle(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.primary,
-                        ),
+                    ExpressiveActionChip(
+                        label = stringResource(R.string.profile_add_account_label),
+                        style = ExpressiveActionChipStyle.PRIMARY_CREATE,
+                        leadingPlus = true,
+                        onClick = onAddNewAccountClick,
                     )
                 }
 

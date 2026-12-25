@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,8 @@ import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGroup
+import com.centlore.app.core.designsystem.component.ExpressiveActionChip
+import com.centlore.app.core.designsystem.component.ExpressiveActionChipStyle
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MediaViewerItem
@@ -166,7 +169,7 @@ fun EventDetailScreen(
     val scope = rememberCoroutineScope()
     val isDark = LocalCentloreSemanticPalettes.current.isDark
     val stubBg = if (isDark) cs.surface.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.62f)
-    var selectedSubTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
+    var selectedSubTab by rememberSaveable(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
 
     val standalonePhotos = remember(standalonePhotosByEvent, uiState.eventId) {
         standalonePhotosByEvent[uiState.eventId].orEmpty().sortedByDescending { it.createdAtEpochMs }
@@ -302,12 +305,12 @@ fun EventDetailScreen(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    CircleIconButton(
+                    ExpressiveActionChip(
+                        label = stringResource(R.string.common_edit_short),
+                        style = ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                        leadingIcon = { tint -> PencilEditIcon(tint = tint, size = 14.dp) },
                         onClick = onEditEventClick,
-                        contentDescription = stringResource(R.string.event_dialog_edit_title),
-                    ) {
-                        PencilEditIcon(tint = cs.onSurface, size = 18.dp)
-                    }
+                    )
                 }
 
                 // 精简物理票根卡（支持内置矢量与自定义 Emoji/图片图标，支持编辑改名与调整日期区间）

@@ -76,6 +76,8 @@ import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
 import com.centlore.app.core.designsystem.component.CentloreUserAvatar
 import com.centlore.app.core.designsystem.component.CircleIconButton
+import com.centlore.app.core.designsystem.component.ExpressiveActionChip
+import com.centlore.app.core.designsystem.component.ExpressiveActionChipStyle
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.MediaViewerItem
@@ -264,12 +266,12 @@ fun MemoriesScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (uiState.mode == MemoriesMode.BY_EVENT) {
-                            CircleIconButton(
+                            ExpressiveActionChip(
+                                label = stringResource(R.string.common_new_short),
+                                style = ExpressiveActionChipStyle.TOP_BAR_PRIMARY,
+                                leadingPlus = true,
                                 onClick = onOpenCreateEvent,
-                                contentDescription = stringResource(R.string.memories_new_event),
-                            ) {
-                                PlusGlyphIcon(tint = cs.primary, size = 18.dp, strokeWidthDp = 2.4.dp)
-                            }
+                            )
                         }
                         if (showTopAvatar) {
                             CentloreUserAvatar(
@@ -508,28 +510,11 @@ private fun CleanRealEventsView(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.surfaceContainerLow)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = { focusedEventId = null },
-                            )
-                            .padding(horizontal = 11.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.memories_nfc_collapse_all),
-                            style = TextStyle(
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.primary,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
+                    ExpressiveActionChip(
+                        label = stringResource(R.string.memories_nfc_collapse_all),
+                        style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                        onClick = { focusedEventId = null },
+                    )
                 }
             }
 

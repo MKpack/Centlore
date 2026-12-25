@@ -679,3 +679,148 @@ fun ConnectedExpressiveFilterGroup(
         }
     }
 }
+
+// =========================================================================
+// M3 Expressive 方案 A + C 统一分级操作胶囊（彻底消除边角小字/低存在感按钮）
+// - PRIMARY_CREATE：创建/新增类主动作（实心 primary + 柔影 + 清晰图标，高度 34dp）
+// - SECONDARY_NAV：查看全部/编辑/次级跳转（surfaceContainerHigh 实底 + 精细描边 + 箭头，高度 32dp）
+// - TOP_BAR_PRIMARY：顶栏右侧核心新建动作（实心 primary 图标+短字胶囊，高度 38dp，与左侧中性返回钮清晰区隔）
+// - TOP_BAR_TONAL：顶栏右侧功能操作（primaryContainer + 描边 + 图标+短字胶囊，高度 38dp）
+// - TOP_BAR_DANGER：顶栏右侧危险操作（errorContainer + 描边 + 图标+短字，高度 38dp）
+// =========================================================================
+enum class ExpressiveActionChipStyle {
+    PRIMARY_CREATE,
+    SECONDARY_NAV,
+    TOP_BAR_PRIMARY,
+    TOP_BAR_TONAL,
+    TOP_BAR_DANGER,
+}
+
+@Composable
+fun ExpressiveActionChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: ExpressiveActionChipStyle = ExpressiveActionChipStyle.SECONDARY_NAV,
+    leadingPlus: Boolean = false,
+    trailingChevron: Boolean = false,
+    leadingIcon: (@Composable (tint: Color) -> Unit)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+
+    val heightDp = when (style) {
+        ExpressiveActionChipStyle.TOP_BAR_PRIMARY,
+        ExpressiveActionChipStyle.TOP_BAR_TONAL,
+        ExpressiveActionChipStyle.TOP_BAR_DANGER,
+        -> 38.dp
+        ExpressiveActionChipStyle.PRIMARY_CREATE -> 34.dp
+        ExpressiveActionChipStyle.SECONDARY_NAV -> 32.dp
+    }
+    val containerColor = when (style) {
+        ExpressiveActionChipStyle.PRIMARY_CREATE,
+        ExpressiveActionChipStyle.TOP_BAR_PRIMARY,
+        -> cs.primary
+        ExpressiveActionChipStyle.TOP_BAR_TONAL -> cs.primaryContainer
+        ExpressiveActionChipStyle.TOP_BAR_DANGER -> cs.errorContainer
+        ExpressiveActionChipStyle.SECONDARY_NAV -> cs.surfaceContainerHigh
+    }
+    val contentColor = when (style) {
+        ExpressiveActionChipStyle.PRIMARY_CREATE,
+        ExpressiveActionChipStyle.TOP_BAR_PRIMARY,
+        -> cs.onPrimary
+        ExpressiveActionChipStyle.TOP_BAR_TONAL -> cs.onPrimaryContainer
+        ExpressiveActionChipStyle.TOP_BAR_DANGER -> cs.error
+        ExpressiveActionChipStyle.SECONDARY_NAV -> cs.onSurface
+    }
+    val borderColor = when (style) {
+        ExpressiveActionChipStyle.PRIMARY_CREATE,
+        ExpressiveActionChipStyle.TOP_BAR_PRIMARY,
+        -> Color.Transparent
+        ExpressiveActionChipStyle.TOP_BAR_TONAL -> cs.primary.copy(alpha = 0.28f)
+        ExpressiveActionChipStyle.TOP_BAR_DANGER -> cs.error.copy(alpha = 0.24f)
+        ExpressiveActionChipStyle.SECONDARY_NAV -> cs.outlineVariant.copy(alpha = 0.65f)
+    }
+    val shadowElevation = when (style) {
+        ExpressiveActionChipStyle.PRIMARY_CREATE,
+        ExpressiveActionChipStyle.TOP_BAR_PRIMARY,
+        -> 4.dp
+        else -> 0.dp
+    }
+    val textSizeSp = when (style) {
+        ExpressiveActionChipStyle.TOP_BAR_PRIMARY,
+        ExpressiveActionChipStyle.TOP_BAR_TONAL,
+        ExpressiveActionChipStyle.TOP_BAR_DANGER,
+        -> 13.sp
+        ExpressiveActionChipStyle.PRIMARY_CREATE -> 12.5.sp
+        ExpressiveActionChipStyle.SECONDARY_NAV -> 12.sp
+    }
+
+    Row(
+        modifier = modifier
+            .height(heightDp)
+            .centlorePressScale(interaction)
+            .then(
+                if (shadowElevation > 0.dp) {
+                    Modifier.shadow(
+                        elevation = shadowElevation,
+                        shape = CircleShape,
+                        ambientColor = cs.primary.copy(alpha = 0.28f),
+                        spotColor = cs.primary.copy(alpha = 0.34f),
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clip(CircleShape)
+            .background(containerColor)
+            .then(
+                if (borderColor != Color.Transparent) {
+                    Modifier.border(1.dp, borderColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(
+                start = if (leadingPlus || leadingIcon != null) 11.dp else 12.dp,
+                end = if (trailingChevron) 9.dp else 12.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (leadingPlus) {
+            PlusGlyphIcon(tint = contentColor, size = 13.dp, strokeWidthDp = 2.4.dp)
+        } else if (leadingIcon != null) {
+            leadingIcon(contentColor)
+        }
+
+        Text(
+            text = label,
+            maxLines = 1,
+            style = TextStyle(
+                fontSize = textSizeSp,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+
+        if (trailingChevron) {
+            Text(
+                text = "›",
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (style == ExpressiveActionChipStyle.SECONDARY_NAV) cs.primary else contentColor,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+    }
+}
