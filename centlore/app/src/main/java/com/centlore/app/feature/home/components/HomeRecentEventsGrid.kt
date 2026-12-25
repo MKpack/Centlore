@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -168,14 +169,14 @@ private fun RecentEventSplitMediaCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(106.dp)
+            .height(108.dp)
             .centlorePressScale(interaction, pressedScale = 0.985f)
             .clip(cardShape)
             .background(
                 Brush.horizontalGradient(
                     colors = listOf(
                         cs.surfaceContainerLow,
-                        cs.primaryContainer.copy(alpha = 0.22f),
+                        cs.primaryContainer.copy(alpha = 0.18f),
                     ),
                 ),
             )
@@ -186,100 +187,82 @@ private fun RecentEventSplitMediaCard(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 13.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 左侧：事件信息主体（图标 + 名称 + 日期胶囊 + 消费金额）
+        // 左侧紧凑信息栏（固定窄宽 108dp，约占整体 1/3，把主要展示空间让给右侧照片）
         Column(
             modifier = Modifier
-                .weight(1.05f)
+                .width(108.dp)
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 CategoryStickerBadge(
                     glyph = event.glyph,
                     tone = event.tone,
                     stickerKind = event.iconKind,
                     stickerValue = event.iconValue,
-                    size = 42.dp,
-                    iconSize = 18.dp,
+                    size = 34.dp,
+                    iconSize = 15.dp,
                     onClick = onClick,
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(cs.surface.copy(alpha = 0.85f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = event.name,
+                        text = event.dateRangeShort,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = cs.onSurface,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant,
+                            fontFeatureSettings = TABULAR_NUMS,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.surface.copy(alpha = 0.85f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = event.dateRangeShort,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = cs.onSurfaceVariant,
-                                fontFeatureSettings = TABULAR_NUMS,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = event.name,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
                 Text(
                     text = if (isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(event.spendCents)}",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
-                        fontSize = 16.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Black,
-                        color = cs.onSurface,
+                        color = cs.primary,
                         fontFeatureSettings = TABULAR_NUMS,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-                Text(
-                    text = "›",
-                    style = TextStyle(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onSurfaceVariant.copy(alpha = 0.72f),
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
             }
         }
 
-        // 右侧：按比例填满照片（1 张铺满 / 2 张平分 / 3 张三格填满；无照片显示「暂无照片」）
+        // 右侧主照片展示区（占据 ~2/3 宽度，按照片张数等比例铺满）
         Box(
             modifier = Modifier
-                .weight(0.95f)
+                .weight(1f)
                 .fillMaxHeight(),
         ) {
             EventCardRightPhotoMosaic(media = media)
@@ -316,119 +299,44 @@ private fun EventCardRightPhotoMosaic(
         return
     }
 
-    when (media.size) {
-        1 -> {
-            val (file, isVideo) = media[0]
+    val shownCount = media.size.coerceAtMost(3)
+    val remaining = (media.size - shownCount).coerceAtLeast(0)
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(outerShape),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        media.take(shownCount).forEachIndexed { idx, (file, isVideo) ->
+            val isLastWithMore = idx == shownCount - 1 && remaining > 0
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .clip(outerShape),
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(if (shownCount == 1) 16.dp else 11.dp)),
             ) {
                 LocalMediaThumbnail(
                     file = file,
                     isVideo = isVideo,
                     modifier = Modifier.fillMaxSize(),
                 )
-            }
-        }
-
-        2 -> {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(outerShape),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                media.take(2).forEach { (file, isVideo) ->
+                if (isLastWithMore) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(10.dp)),
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.42f)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        LocalMediaThumbnail(
-                            file = file,
-                            isVideo = isVideo,
-                            modifier = Modifier.fillMaxSize(),
+                        Text(
+                            text = "+$remaining",
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                fontFeatureSettings = TABULAR_NUMS,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
                         )
-                    }
-                }
-            }
-        }
-
-        else -> {
-            // 3 张及以上：左侧主图（1.18 权重）+ 右侧上下两张等比填满，层次高级且零留白
-            val remaining = media.size - 3
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(outerShape),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                val (f0, v0) = media[0]
-                Box(
-                    modifier = Modifier
-                        .weight(1.18f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(10.dp)),
-                ) {
-                    LocalMediaThumbnail(
-                        file = f0,
-                        isVideo = v0,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .weight(0.82f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    val (f1, v1) = media[1]
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(9.dp)),
-                    ) {
-                        LocalMediaThumbnail(
-                            file = f1,
-                            isVideo = v1,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    val (f2, v2) = media[2]
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(9.dp)),
-                    ) {
-                        LocalMediaThumbnail(
-                            file = f2,
-                            isVideo = v2,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        if (remaining > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.44f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "+$remaining",
-                                    style = TextStyle(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White,
-                                        fontFeatureSettings = TABULAR_NUMS,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
                     }
                 }
             }
