@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -89,6 +91,7 @@ import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
 import com.centlore.domain.model.MerchantProductRecord
+import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionItemRecord
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -279,18 +282,41 @@ fun TransactionDetailScreen(
                     "${tx.dateGroupLabel} ${tx.timeOrDateLabel}".trim()
                 }
 
+                val context = LocalContext.current
+                val viewerItems = remember(uiState.attachments, tx, amountText) {
+                    uiState.attachments.map { att ->
+                        val f = java.io.File(context.filesDir, att.relativePath)
+                        MediaViewerItem(
+                            id = att.id,
+                            file = f.takeIf { it.exists() },
+                            isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
+                                isVideoFilePath(att.relativePath),
+                            title = tx.note.trim(),
+                            dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
+                            amountLabel = amountText,
+                            glyph = tx.glyph,
+                            tone = tx.tone,
+                            stickerKind = tx.stickerKind,
+                            stickerValue = tx.stickerValue,
+                            transactionId = tx.id,
+                            relativePath = att.relativePath,
+                        )
+                    }
+                }
+
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // =========================================================
-                    // 一体化紧凑账单大组件：
-                    // - 顶部：低高度、小字号的金额 + 基础信息区（不臃肿）
-                    // - 虚线分割后直接内嵌「商品 | 数量 | 价格」清单，最后一行自动核算「优惠」
+                    // 一体化账单大组件（全页单一核心容器）：
+                    // - 顶部：M3E 连接分体双栏条（左 ~32% 图标与金额 | 4dp 缝隙 | 右 ~68% 紧凑信息）
+                    // - 中间：直接挂载的小票清单（商品 | 数量 | 价格，末行自动核算「优惠」）
+                    // - 底部：同容器内嵌入「关联影像」照片区
                     // =========================================================
                     UnifiedTransactionReceiptCard(
                         tx = tx,
@@ -305,6 +331,7 @@ fun TransactionDetailScreen(
                         normalItems = sortedNormalItems,
                         sortMode = sortMode,
                         discountNote = discountMetaItem?.note.orEmpty(),
+                        attachments = uiState.attachments,
                         onToggleSortMode = {
                             sortMode = if (sortMode == ReceiptItemsSortMode.ADDED_ORDER) {
                                 ReceiptItemsSortMode.PRICE_DESC
@@ -320,120 +347,20 @@ fun TransactionDetailScreen(
                             onSaveItems(next)
                         },
                         onEditDiscountClick = { showDiscountNoteSheet = true },
+                        onPhotoClick = { idx -> viewerIndex = idx },
                     )
+                }
 
-                    // 关联影像 / 照片记录（表 6 transaction_attachments）
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.tx_detail_section_photos),
-                            modifier = Modifier.padding(start = 4.dp),
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                viewerIndex?.let { startIdx ->
+                    if (viewerItems.isNotEmpty()) {
+                        CentloreMediaViewerDialog(
+                            items = viewerItems,
+                            initialIndex = startIdx.coerceIn(0, viewerItems.lastIndex),
+                            onDismiss = { viewerIndex = null },
+                            onDeleteBillAttachment = { attId, relPath ->
+                                onDeleteAttachment(attId, relPath)
+                            },
                         )
-                        if (uiState.attachments.isEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(cs.surfaceContainerLow)
-                                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                GalleryPhotoIcon(tint = cs.onSurfaceVariant.copy(alpha = 0.7f), size = 18.dp)
-                                Text(
-                                    text = stringResource(R.string.tx_detail_no_photos),
-                                    style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
-                                )
-                            }
-                        } else {
-                            val context = LocalContext.current
-                            val viewerItems = remember(uiState.attachments, tx, amountText) {
-                                uiState.attachments.map { att ->
-                                    val f = java.io.File(context.filesDir, att.relativePath)
-                                    MediaViewerItem(
-                                        id = att.id,
-                                        file = f.takeIf { it.exists() },
-                                        isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
-                                            isVideoFilePath(att.relativePath),
-                                        title = tx.note.trim(),
-                                        dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
-                                        amountLabel = amountText,
-                                        glyph = tx.glyph,
-                                        tone = tx.tone,
-                                        stickerKind = tx.stickerKind,
-                                        stickerValue = tx.stickerValue,
-                                        transactionId = tx.id,
-                                        relativePath = att.relativePath,
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                uiState.attachments.forEachIndexed { idx, att ->
-                                    val localFile = remember(att.relativePath) {
-                                        java.io.File(context.filesDir, att.relativePath)
-                                    }
-                                    val isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
-                                        isVideoFilePath(att.relativePath)
-                                    Box(
-                                        modifier = Modifier
-                                            .size(104.dp)
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                role = Role.Image,
-                                                onClick = { viewerIndex = idx },
-                                            ),
-                                    ) {
-                                        if (localFile.exists()) {
-                                            LocalMediaThumbnail(
-                                                file = localFile,
-                                                isVideo = isVideo,
-                                                timestampLabel = formatPhotoCompactTimestamp(att.createdAtEpochMs),
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(
-                                                        Brush.linearGradient(
-                                                            listOf(cs.primary.copy(alpha = 0.65f), cs.primaryContainer),
-                                                        ),
-                                                    )
-                                                    .padding(10.dp),
-                                            ) {
-                                                Text(
-                                                    text = att.caption.ifBlank { "#${idx + 1}" },
-                                                    modifier = Modifier.align(Alignment.BottomStart),
-                                                    style = TextStyle(
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = Color.White,
-                                                    ),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            viewerIndex?.let { startIdx ->
-                                CentloreMediaViewerDialog(
-                                    items = viewerItems,
-                                    initialIndex = startIdx,
-                                    onDismiss = { viewerIndex = null },
-                                    onDeleteBillAttachment = { attId, relPath ->
-                                        onDeleteAttachment(attId, relPath)
-                                    },
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -523,7 +450,6 @@ fun TransactionDetailScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnifiedTransactionReceiptCard(
     tx: Transaction,
@@ -538,14 +464,17 @@ private fun UnifiedTransactionReceiptCard(
     normalItems: List<TransactionItemRecord>,
     sortMode: ReceiptItemsSortMode,
     discountNote: String,
+    attachments: List<TransactionAttachmentRecord>,
     onToggleSortMode: () -> Unit,
     onOpenEvent: () -> Unit,
     onAddItemClick: () -> Unit,
     onEditItemClick: (TransactionItemRecord) -> Unit,
     onDeleteItemClick: (TransactionItemRecord) -> Unit,
     onEditDiscountClick: () -> Unit,
+    onPhotoClick: (Int) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val sym = currencySymbol.ifEmpty { "¥" }
     val itemsSumCents = normalItems.sumOf { it.subtotalCents }
     // 恒等核算：总金额 = 已填商品小计 + 优惠（未填任何商品时直接算在优惠行）
@@ -557,152 +486,160 @@ private fun UnifiedTransactionReceiptCard(
         else -> stringResource(R.string.tx_detail_receipt_generic_title)
     }
 
+    val dashColor = cs.outlineVariant.copy(alpha = 0.72f)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(cs.surfaceContainerLow)
-            .border(1.dp, cs.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(24.dp)),
+            .border(1.dp, cs.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(26.dp)),
     ) {
         // =============================================================
-        // 1) 顶部紧凑区：金额 + 基础信息（压缩高度与字号，杜绝臃肿）
+        // 1) 头部：连接分体双栏条（外大圆角 18dp / 内小圆角 3dp / 中间 4dp 缝隙）
+        //    左 ~32%：图标 + 金额 + 分类；右 ~68%：账户/分类/事件/时间/备注
         // =============================================================
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(cs.primaryContainer.copy(alpha = 0.52f))
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(10.dp)
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            // 左块（外圆角大，右侧贴缝近直角）
+            Column(
+                modifier = Modifier
+                    .weight(0.33f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 3.dp, bottomEnd = 3.dp))
+                    .background(cs.primaryContainer)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
+                CategoryStickerBadge(
+                    glyph = tx.glyph,
+                    tone = tx.tone,
+                    stickerKind = tx.stickerKind,
+                    stickerValue = tx.stickerValue,
+                    size = 30.dp,
+                    iconSize = 14.dp,
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = amountText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.4).sp,
+                        color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
+                        fontFeatureSettings = TABULAR_NUMS,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = tx.categoryName.ifBlank { tx.title },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onPrimaryContainer.copy(alpha = 0.78f),
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
+
+            // 右块（左侧贴缝近直角，外圆角大）
+            Column(
+                modifier = Modifier
+                    .weight(0.67f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 18.dp, bottomEnd = 18.dp))
+                    .background(cs.primaryContainer)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+            ) {
+                // 第 1 行：账户 + 收支类型
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                    modifier = Modifier.weight(1f),
                 ) {
-                    CategoryStickerBadge(
-                        glyph = tx.glyph,
-                        tone = tx.tone,
-                        stickerKind = tx.stickerKind,
-                        stickerValue = tx.stickerValue,
-                        size = 34.dp,
-                        iconSize = 15.dp,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Text(
-                                text = tx.categoryName.ifBlank { tx.title },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = cs.onPrimaryContainer,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(cs.surface.copy(alpha = 0.78f))
-                                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(tx.kind.labelRes),
-                                    style = TextStyle(
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.primary,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                            }
-                        }
+                    if (templateSpec.showAccountTag) {
+                        SplitHeaderInfoPair(
+                            label = stringResource(R.string.tx_detail_field_account),
+                            value = tx.accountName,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surface.copy(alpha = 0.75f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
                         Text(
-                            text = detailTimeText,
-                            maxLines = 1,
+                            text = stringResource(tx.kind.labelRes),
                             style = TextStyle(
-                                fontSize = 10.5.sp,
-                                color = cs.onPrimaryContainer.copy(alpha = 0.72f),
-                                fontFeatureSettings = TABULAR_NUMS,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
                     }
                 }
 
-                Spacer(Modifier.width(8.dp))
+                // 第 2 行：分类 + 归属事件（可点击直达事件详情）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (templateSpec.showCategoryTag) {
+                        SplitHeaderInfoPair(
+                            label = stringResource(R.string.tx_detail_field_category),
+                            value = categoryDisplay,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (templateSpec.showEventTag) {
+                        SplitHeaderInfoPair(
+                            label = stringResource(R.string.tx_detail_field_event),
+                            value = "$eventName ›",
+                            isAccent = true,
+                            onClick = onOpenEvent,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
 
-                Text(
-                    text = amountText,
-                    maxLines = 1,
-                    style = TextStyle(
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp,
-                        color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
-                        fontFeatureSettings = TABULAR_NUMS,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
+                // 第 3 行：精确时间
+                SplitHeaderInfoPair(
+                    label = stringResource(R.string.tx_detail_field_time),
+                    value = detailTimeText,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            }
 
-            // 精简基础信息胶囊条（账户 / 分类 / 事件 / 备注）
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                if (templateSpec.showAccountTag && tx.accountName.isNotBlank()) {
-                    CompactReceiptMetaPill(
-                        label = stringResource(R.string.tx_detail_field_account),
-                        value = tx.accountName,
-                    )
-                }
-                if (templateSpec.showCategoryTag && categoryDisplay.isNotBlank()) {
-                    CompactReceiptMetaPill(
-                        label = stringResource(R.string.tx_detail_field_category),
-                        value = categoryDisplay,
-                    )
-                }
-                if (templateSpec.showEventTag && eventName.isNotBlank()) {
-                    CompactReceiptMetaPill(
-                        label = stringResource(R.string.tx_detail_field_event),
-                        value = "$eventName ›",
-                        isAccent = true,
-                        onClick = onOpenEvent,
-                    )
-                }
+                // 第 4 行（仅当有备注时展示）
                 if (templateSpec.showNoteTag && tx.note.isNotBlank()) {
-                    CompactReceiptMetaPill(
+                    SplitHeaderInfoPair(
                         label = stringResource(R.string.tx_detail_field_note),
                         value = tx.note,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         }
 
-        // 小票虚线裁切分隔线
-        val dashColor = cs.outlineVariant.copy(alpha = 0.72f)
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp),
-        ) {
-            drawLine(
-                color = dashColor,
-                start = Offset(0f, 0.5f),
-                end = Offset(size.width, 0.5f),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
-            )
-        }
+        // 小票虚线分隔（头部 -> 中间小票）
+        ReceiptDashedDivider(color = dashColor)
 
         // =============================================================
         // 2) 直接挂载的内嵌商品清单区：表头「商品 | 数量 | 价格」，末行「优惠」
@@ -1085,42 +1022,182 @@ private fun UnifiedTransactionReceiptCard(
                 }
             }
         }
+
+        // 小票虚线分隔（中间小票 -> 底部关联影像）
+        ReceiptDashedDivider(color = dashColor)
+
+        // =============================================================
+        // 3) 底部：关联影像区（与头部、小票同处于一个大组件内）
+        // =============================================================
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.tx_detail_section_photos),
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurfaceVariant,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                if (attachments.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.surface)
+                            .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                    ) {
+                        Text(
+                            text = "${attachments.size}",
+                            style = TextStyle(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurfaceVariant,
+                                fontFeatureSettings = TABULAR_NUMS,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            if (attachments.isEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cs.surface.copy(alpha = 0.72f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GalleryPhotoIcon(tint = cs.onSurfaceVariant.copy(alpha = 0.65f), size = 15.dp)
+                    Text(
+                        text = stringResource(R.string.tx_detail_no_photos),
+                        style = TextStyle(
+                            fontSize = 11.5.sp,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    attachments.forEachIndexed { idx, att ->
+                        val localFile = remember(att.relativePath) {
+                            java.io.File(context.filesDir, att.relativePath)
+                        }
+                        val isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
+                            isVideoFilePath(att.relativePath)
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Image,
+                                    onClick = { onPhotoClick(idx) },
+                                ),
+                        ) {
+                            if (localFile.exists()) {
+                                LocalMediaThumbnail(
+                                    file = localFile,
+                                    isVideo = isVideo,
+                                    timestampLabel = formatPhotoCompactTimestamp(att.createdAtEpochMs),
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(cs.primary.copy(alpha = 0.65f), cs.primaryContainer),
+                                            ),
+                                        )
+                                        .padding(8.dp),
+                                ) {
+                                    Text(
+                                        text = att.caption.ifBlank { "#${idx + 1}" },
+                                        modifier = Modifier.align(Alignment.BottomStart),
+                                        style = TextStyle(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun CompactReceiptMetaPill(
+private fun ReceiptDashedDivider(color: Color) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .height(1.dp),
+    ) {
+        drawLine(
+            color = color,
+            start = Offset(0f, 0.5f),
+            end = Offset(size.width, 0.5f),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+        )
+    }
+}
+
+@Composable
+private fun SplitHeaderInfoPair(
     label: String,
     value: String,
+    modifier: Modifier = Modifier,
     isAccent: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(cs.surface.copy(alpha = 0.72f))
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onClick,
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+        modifier = modifier.then(
+            if (onClick != null) {
+                Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+            } else {
+                Modifier
+            },
+        ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = label,
             style = TextStyle(
                 fontSize = 10.sp,
-                color = cs.onSurfaceVariant,
+                color = cs.onPrimaryContainer.copy(alpha = 0.62f),
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
@@ -1129,9 +1206,10 @@ private fun CompactReceiptMetaPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 fontWeight = if (isAccent) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isAccent) cs.primary else cs.onSurface,
+                color = if (isAccent) cs.primary else cs.onPrimaryContainer,
+                fontFeatureSettings = TABULAR_NUMS,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
