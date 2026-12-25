@@ -76,6 +76,13 @@ interface LedgerDataRepository {
         items: List<TransactionItemRecord>,
     )
 
+    suspend fun updateTransactionDetailsWithBalanceAdjust(
+        txId: String,
+        newAmountCents: Long,
+        newNote: String,
+        newAttachments: List<TransactionAttachmentRecord> = emptyList(),
+    )
+
     suspend fun addTransactionAttachment(attachment: TransactionAttachmentRecord)
     suspend fun deleteTransactionAttachment(attachmentId: String)
     suspend fun deleteTransactionWithBalanceRollback(txId: String)

@@ -66,7 +66,8 @@ import com.centlore.app.core.designsystem.component.MainTab
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
-import com.centlore.app.feature.statistics.components.CategoryDrilldownSheet
+import com.centlore.app.feature.statistics.components.ExpressiveMonthlyLineChart
+import com.centlore.app.feature.statistics.components.StackedSpectrumBar
 import com.centlore.app.feature.statistics.components.resolveStatsSlotColor
 
 // 07_统计（对齐 2026-12-12 定稿 07_统计.png）：
@@ -77,6 +78,14 @@ import com.centlore.app.feature.statistics.components.resolveStatsSlotColor
 fun StatisticsRoute(
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
+    onOpenCategoryDetail: (
+        kind: StatsKindTab,
+        period: StatsPeriodTab,
+        dimension: StatsDimensionTab,
+        year: Int,
+        month: Int,
+        sliceName: String,
+    ) -> Unit = { _, _, _, _, _, _ -> },
     onTransactionClick: (String) -> Unit = {},
     onAvatarClick: () -> Unit,
     showBottomBar: Boolean = true,
@@ -93,6 +102,16 @@ fun StatisticsRoute(
         onSelectDimension = viewModel::onSelectDimension,
         onStepPeriod = viewModel::onStepPeriod,
         onSelectBar = viewModel::onSelectBar,
+        onSliceClick = { slice ->
+            onOpenCategoryDetail(
+                uiState.kind,
+                uiState.period,
+                uiState.dimension,
+                uiState.activeYear,
+                uiState.activeMonth,
+                slice.name,
+            )
+        },
         onSelectTab = onSelectTab,
         onAddTransactionClick = onAddTransactionClick,
         onTransactionClick = onTransactionClick,
@@ -112,6 +131,7 @@ fun StatisticsScreen(
     onSelectDimension: (Int) -> Unit,
     onStepPeriod: (Int) -> Unit = {},
     onSelectBar: (MonthlyBarPoint) -> Unit = {},
+    onSliceClick: (CategoryRankSliceUi) -> Unit = {},
     onSelectTab: (MainTab) -> Unit,
     onAddTransactionClick: () -> Unit,
     onTransactionClick: (String) -> Unit = {},
@@ -121,7 +141,7 @@ fun StatisticsScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    var drilldownSlice by remember { mutableStateOf<CategoryRankSliceUi?>(null) }
+    var chartMode by remember { mutableStateOf(StatsTrendChartMode.LINE) }
     CentloreCanvas {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -389,94 +409,149 @@ fun StatisticsScreen(
 
                     Spacer(Modifier.height(6.dp))
 
-                    val animKey = uiState.activeYear * 100 + uiState.activeMonth
-                    AnimatedContent(
-                        targetState = Triple(animKey, uiState.kind, uiState.totalCents),
-                        transitionSpec = {
-                            val forward = targetState.first >= initialState.first
-                            (slideInHorizontally(tween(200)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(180)))
-                                .togetherWith(slideOutHorizontally(tween(160)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(140)))
-                        },
-                        label = "stats_month_total_anim",
-                    ) { (_, _, cents) ->
-                        Text(
-                            text = "¥ ${formatCentsGrouped(cents)}",
-                            style = TextStyle(
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-1.2).sp,
-                                color = cs.onSurface,
-                                fontFeatureSettings = TABULAR_NUMS,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
-
-                    Spacer(Modifier.height(18.dp))
-
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(114.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Bottom,
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        uiState.trendBars.forEachIndexed { idx, bar ->
-                            val animFrac by animateFloatAsState(
-                                targetValue = bar.heightFraction,
-                                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                label = "stats_bar_$idx",
+                        val animKey = uiState.activeYear * 100 + uiState.activeMonth
+                        AnimatedContent(
+                            targetState = Triple(animKey, uiState.kind, uiState.totalCents),
+                            transitionSpec = {
+                                val forward = targetState.first >= initialState.first
+                                (slideInHorizontally(tween(200)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(180)))
+                                    .togetherWith(slideOutHorizontally(tween(160)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(140)))
+                            },
+                            label = "stats_month_total_anim",
+                        ) { (_, _, cents) ->
+                            Text(
+                                text = "¥ ${formatCentsGrouped(cents)}",
+                                style = TextStyle(
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = (-1.2).sp,
+                                    color = cs.onSurface,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
                             )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .alpha(if (bar.isSelectable || bar.isActive) 1f else 0.42f)
-                                    .then(
-                                        if (bar.isSelectable) {
-                                            Modifier.clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = { onSelectBar(bar) },
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Bottom,
-                            ) {
+                        }
+
+                        // 折线图 | 柱状图 一键切换胶囊
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(cs.surface)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            listOf(StatsTrendChartMode.LINE, StatsTrendChartMode.BAR).forEach { mode ->
+                                val active = chartMode == mode
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth(),
-                                    contentAlignment = Alignment.BottomCenter,
+                                        .clip(CircleShape)
+                                        .background(if (active) cs.primaryContainer else Color.Transparent)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Tab,
+                                            onClick = { chartMode = mode },
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .fillMaxHeight(animFrac)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (bar.isActive) cs.primary else cs.surfaceContainerHigh),
+                                    Text(
+                                        text = stringResource(mode.labelRes),
+                                        style = TextStyle(
+                                            fontSize = 11.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) cs.primary else cs.onSurfaceVariant,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
                                     )
                                 }
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = bar.label,
-                                    style = TextStyle(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (bar.isActive || bar.isCurrentPeriod) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (bar.isActive || bar.isCurrentPeriod) cs.primary else cs.onSurfaceVariant,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 3.dp)
-                                        .size(4.dp)
-                                        .clip(CircleShape)
-                                        .background(if (bar.isCurrentPeriod) cs.primary else Color.Transparent),
-                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    AnimatedContent(
+                        targetState = chartMode,
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                        label = "stats_trend_chart_mode",
+                    ) { mode ->
+                        if (mode == StatsTrendChartMode.LINE) {
+                            ExpressiveMonthlyLineChart(
+                                points = uiState.trendBars,
+                                accentColor = cs.primary,
+                                onSelectPoint = onSelectBar,
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(114.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                uiState.trendBars.forEachIndexed { idx, bar ->
+                                    val animFrac by animateFloatAsState(
+                                        targetValue = bar.heightFraction,
+                                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                        label = "stats_bar_$idx",
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .alpha(if (bar.isSelectable || bar.isActive) 1f else 0.42f)
+                                            .then(
+                                                if (bar.isSelectable) {
+                                                    Modifier.clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        onClick = { onSelectBar(bar) },
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Bottom,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth(),
+                                            contentAlignment = Alignment.BottomCenter,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .fillMaxHeight(animFrac)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(if (bar.isActive) cs.primary else cs.surfaceContainerHigh),
+                                            )
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = bar.label,
+                                            style = TextStyle(
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (bar.isActive || bar.isCurrentPeriod) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (bar.isActive || bar.isCurrentPeriod) cs.primary else cs.onSurfaceVariant,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = 3.dp)
+                                                .size(4.dp)
+                                                .clip(CircleShape)
+                                                .background(if (bar.isCurrentPeriod) cs.primary else Color.Transparent),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -552,6 +627,16 @@ fun StatisticsScreen(
                         )
                     }
                 } else {
+                // 顶部 100% 多色构成总进度条
+                val spectrumSegments = uiState.slices.map { slice ->
+                    resolveStatsSlotColor(slice.colorSlot) to slice.amountCents.toFloat()
+                }
+                StackedSpectrumBar(
+                    segments = spectrumSegments,
+                    height = 12.dp,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     uiState.slices.forEachIndexed { idx, item ->
                         val shape = contiguousGroupItemShape(idx, uiState.slices.size)
@@ -565,7 +650,7 @@ fun StatisticsScreen(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     role = Role.Button,
-                                    onClick = { drilldownSlice = item },
+                                    onClick = { onSliceClick(item) },
                                 )
                                 .padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -576,7 +661,7 @@ fun StatisticsScreen(
                                 tone = item.tone,
                                 size = 42.dp,
                                 iconSize = 18.dp,
-                                onClick = { drilldownSlice = item },
+                                onClick = { onSliceClick(item) },
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -655,24 +740,6 @@ fun StatisticsScreen(
                 )
             }
         }
-    }
-
-    drilldownSlice?.let { target ->
-        val periodCaption = if (uiState.period == StatsPeriodTab.MONTH) {
-            "${uiState.activeYear}年${uiState.activeMonth}月"
-        } else {
-            "${uiState.activeYear}年"
-        }
-        CategoryDrilldownSheet(
-            slice = target,
-            periodCaption = periodCaption,
-            allTransactionAttachments = allTransactionAttachments,
-            onTransactionClick = { txId ->
-                drilldownSlice = null
-                onTransactionClick(txId)
-            },
-            onDismiss = { drilldownSlice = null },
-        )
     }
 }
 

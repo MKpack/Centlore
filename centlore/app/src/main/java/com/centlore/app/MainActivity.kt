@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,10 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import com.centlore.app.core.designsystem.component.CentloreSplashOverlay
 import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.core.locale.CentloreLocaleManager
+import com.centlore.app.core.locale.LocalCentloreLanguageMode
 import com.centlore.app.navigation.CentloreDestinations
 import com.centlore.app.navigation.CentloreNavHost
 import dagger.hilt.android.AndroidEntryPoint
@@ -68,6 +72,7 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        CentloreLocaleManager.ensureInitialized(this)
         val isRestoringFromBackground = savedInstanceState != null
 
         // 调试用
@@ -96,7 +101,19 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val uiState by mainViewModel.uiState.collectAsState()
+            val languageMode by CentloreLocaleManager.languageMode.collectAsState()
+            val localizedContext = remember(languageMode) {
+                CentloreLocaleManager.createLocalizedContext(this@MainActivity, languageMode)
+            }
+            val localizedConfig = remember(localizedContext) {
+                localizedContext.resources.configuration
+            }
 
+            CompositionLocalProvider(
+                LocalContext provides localizedContext,
+                LocalConfiguration provides localizedConfig,
+                LocalCentloreLanguageMode provides languageMode,
+            ) {
             CentloreTheme(settings = uiState.themeSettings) {
                 if (explicitRoute != null) {
                     CentloreNavHost(
@@ -144,6 +161,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

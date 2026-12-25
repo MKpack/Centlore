@@ -1,5 +1,11 @@
 package com.centlore.app.feature.ledger
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,14 +20,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -32,11 +41,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -204,11 +217,32 @@ fun LedgerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        CircleIconButton(
-                            onClick = { searchOpen = !searchOpen },
-                            contentDescription = stringResource(R.string.ledger_search_desc),
+                        val searchActive = searchOpen || searchQueryValue.isNotBlank()
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (searchActive) cs.primaryContainer else cs.surfaceContainerLow)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = {
+                                        if (searchOpen) {
+                                            focusManager.clearFocus()
+                                            onSearchQueryChanged("")
+                                            searchOpen = false
+                                        } else {
+                                            searchOpen = true
+                                        }
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            SearchGlassIcon(tint = cs.onSurface, size = 18.dp)
+                            SearchGlassIcon(
+                                tint = if (searchActive) cs.primary else cs.onSurface,
+                                size = 18.dp,
+                            )
                         }
                         if (showTopAvatar) {
                             CentloreUserAvatar(
@@ -230,49 +264,66 @@ fun LedgerScreen(
                     contentPadding = PaddingValues(bottom = 110.dp),
                 ) {
                     item(key = "top_header") {
+                        AnimatedVisibility(
+                            visible = searchOpen,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            val matchedCount = remember(uiState.dayGroups) {
+                                uiState.dayGroups.sumOf { it.items.size }
+                            }
+                            LedgerExpressiveSearchBar(
+                                query = searchQueryValue,
+                                matchedCount = matchedCount,
+                                onQueryChange = onSearchQueryChanged,
+                                onClear = { onSearchQueryChanged("") },
+                                onClose = {
+                                    focusManager.clearFocus()
+                                    onSearchQueryChanged("")
+                                    searchOpen = false
+                                },
+                                onDone = { focusManager.clearFocus() },
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                        }
 
-                    if (searchOpen) {
-                        OutlinedTextField(
-                            value = searchQueryValue,
-                            onValueChange = onSearchQueryChanged,
-                            placeholder = { Text(stringResource(R.string.ledger_search_placeholder)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(18.dp),
+                        ConnectedExpressiveFilterGroup(
+                            options = LedgerFilter.entries.map { stringResource(it.labelRes) },
+                            selectedIndex = uiState.selectedFilter.ordinal,
+                            onSelect = {
+                                focusManager.clearFocus()
+                                onSelectFilter(it)
+                            },
+                        )
+
+                        Spacer(Modifier.height(14.dp))
+
+                        val isDayScoped = uiState.selectedDay != null
+                        val expenseLabel = stringResource(
+                            if (isDayScoped) R.string.ledger_summary_day_expense else R.string.ledger_summary_expense,
+                        )
+                        val incomeLabel = stringResource(
+                            if (isDayScoped) R.string.ledger_summary_day_income else R.string.ledger_summary_income,
+                        )
+
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 12.dp),
-                        )
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(cs.surfaceContainerLow)
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            SummaryStripCell(expenseLabel, "¥ ${formatCentsGrouped(uiState.monthlyExpenseCents)}", cs.onSurface)
+                            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
+                            SummaryStripCell(incomeLabel, "¥ ${formatCentsGrouped(uiState.monthlyIncomeCents)}", cs.primary)
+                            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
+                            SummaryStripCell(stringResource(R.string.ledger_summary_count_label), stringResource(R.string.common_tx_count_format, uiState.monthlyTxCount), cs.onSurface)
+                        }
+
+                        Spacer(Modifier.height(18.dp))
                     }
-
-                    ConnectedExpressiveFilterGroup(
-                        options = LedgerFilter.entries.map { stringResource(it.labelRes) },
-                        selectedIndex = uiState.selectedFilter.ordinal,
-                        onSelect = {
-                            focusManager.clearFocus()
-                            onSelectFilter(it)
-                        },
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(cs.surfaceContainerLow)
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        SummaryStripCell(stringResource(R.string.ledger_summary_expense), "¥ ${formatCentsGrouped(uiState.monthlyExpenseCents)}", cs.onSurface)
-                        Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
-                        SummaryStripCell(stringResource(R.string.ledger_summary_income), "¥ ${formatCentsGrouped(uiState.monthlyIncomeCents)}", cs.primary)
-                        Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
-                        SummaryStripCell(stringResource(R.string.ledger_summary_count_label), stringResource(R.string.common_tx_count_format, uiState.monthlyTxCount), cs.onSurface)
-                    }
-
-                    Spacer(Modifier.height(18.dp))
-                }
 
                 // 仅当存在日期区间事件覆盖所选月份/日期时，展示日程预占用卡片（长期事件无此占用）
                 if (uiState.activeOccupiedEvents.isNotEmpty()) {
@@ -305,7 +356,10 @@ fun LedgerScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = stringResource(R.string.ledger_empty_date_hint),
+                                text = stringResource(
+                                    if (searchQueryValue.isNotBlank()) R.string.ledger_search_empty_hint
+                                    else R.string.ledger_empty_date_hint,
+                                ),
                                 style = TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant),
                             )
                         }
@@ -481,6 +535,161 @@ private fun EventPreOccupyCard(
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
+        }
+    }
+}
+
+@Composable
+private fun LedgerExpressiveSearchBar(
+    query: String,
+    matchedCount: Int,
+    onQueryChange: (String) -> Unit,
+    onClear: () -> Unit,
+    onClose: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    var focused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = if (focused || query.isNotEmpty()) cs.primary else cs.outlineVariant.copy(alpha = 0.65f),
+        label = "ledger_search_border",
+    )
+    val containerBg by animateColorAsState(
+        targetValue = if (focused) cs.surface else cs.surfaceContainerLow,
+        label = "ledger_search_bg",
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
+                    .clip(CircleShape)
+                    .background(containerBg)
+                    .border(if (focused || query.isNotEmpty()) 1.5.dp else 1.dp, borderColor, CircleShape)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SearchGlassIcon(
+                    tint = if (focused || query.isNotEmpty()) cs.primary else cs.onSurfaceVariant,
+                    size = 16.dp,
+                )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.ledger_search_bar_hint),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(
+                                fontSize = 13.5.sp,
+                                color = cs.onSurfaceVariant.copy(alpha = 0.68f),
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        cursorBrush = SolidColor(cs.primary),
+                        textStyle = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = cs.onSurface,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onDone() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focused = it.isFocused },
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(cs.surfaceContainerHigh)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onClear,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "×",
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurfaceVariant,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .height(46.dp)
+                    .clip(CircleShape)
+                    .background(cs.surfaceContainerLow)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClose,
+                    )
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.common_cancel),
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurfaceVariant,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
+        }
+
+        if (query.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .clip(CircleShape)
+                    .background(cs.primaryContainer.copy(alpha = 0.7f))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ledger_search_result_count_format, matchedCount),
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.primary,
+                        fontFeatureSettings = TABULAR_NUMS,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
         }
     }
 }

@@ -1,12 +1,16 @@
 package com.centlore.app.core.locale
 
 import android.app.Activity
-import android.app.LocaleManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
-import android.os.Build
 import android.os.LocaleList
+import androidx.compose.runtime.compositionLocalOf
+import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 enum class AppLanguageMode(val storageKey: String) {
@@ -21,15 +25,45 @@ enum class AppLanguageMode(val storageKey: String) {
     }
 }
 
+val LocalCentloreLanguageMode = compositionLocalOf { AppLanguageMode.SYSTEM }
+
+tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
 /**
- * 全版本（API 26–36）可靠的原生多语言切换管理器：
- * - 同步落盘 SharedPreferences，确保 Activity.attachBaseContext 首帧即可零闪烁加载目标语言
- * - Android 13+ (API 33+) 同步写入系统 LocaleManager.applicationLocales，与系统「应用语言」设置保持一致
- * - 切换后安全重建 Activity（配合 MainActivity 的 rememberSaveable 路由恢复，原地刷新语言且不跳回首页）
+ * 全版本（API 26–36）零闪烁多语言切换管理器：
+ * - 持久化至 SharedPreferences，冷启动在 Activity.attachBaseContext 首帧即加载目标语言
+ * - 运行时切换直接通过 Compose CompositionLocal 原地刷新 LocalContext / LocalConfiguration，
+ *   不再触发 Activity.recreate() 或系统 LocaleManager 重建，彻底消除切语言时的屏幕闪烁
  */
 object CentloreLocaleManager {
     private const val PREFS_NAME = "centlore_locale_prefs"
     private const val KEY_LANGUAGE = "app_language_mode"
+
+    @Volatile
+    private var initialized = false
+
+    private val _languageMode = MutableStateFlow(AppLanguageMode.SYSTEM)
+    val languageMode: StateFlow<AppLanguageMode> = _languageMode.asStateFlow()
+
+    fun ensureInitialized(context: Context): AppLanguageMode {
+        val persisted = getCurrentMode(context)
+        if (!initialized || _languageMode.value != persisted) {
+            initialized = true
+            _languageMode.value = persisted
+            Locale.setDefault(resolveTargetLocale(persisted))
+        }
+        return persisted
+    }
 
     fun getCurrentMode(context: Context): AppLanguageMode {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -38,22 +72,32 @@ object CentloreLocaleManager {
     }
 
     fun wrapContext(base: Context): Context {
-        val mode = getCurrentMode(base)
+        val mode = ensureInitialized(base)
+        return createLocalizedContext(base, mode)
+    }
+
+    fun createLocalizedContext(base: Context, mode: AppLanguageMode): Context {
         val targetLocale = resolveTargetLocale(mode)
         Locale.setDefault(targetLocale)
-
         val config = Configuration(base.resources.configuration)
         config.setLocale(targetLocale)
         config.setLocales(LocaleList(targetLocale))
-        return base.createConfigurationContext(config)
+        val configContext = base.createConfigurationContext(config)
+        return if (base is Activity) {
+            object : ContextWrapper(base) {
+                override fun getResources(): Resources = configContext.resources
+                override fun getAssets() = configContext.assets
+            }
+        } else {
+            configContext
+        }
     }
 
-    fun applyLanguage(activity: Activity, mode: AppLanguageMode) {
-        val current = getCurrentMode(activity)
-        if (current == mode) return
+    fun setLanguageInPlace(context: Context, mode: AppLanguageMode) {
+        val appContext = context.applicationContext ?: context
+        if (_languageMode.value == mode && getCurrentMode(appContext) == mode) return
 
-        // 同步 commit 确保重建后 attachBaseContext 立刻读到最新配置
-        activity.applicationContext
+        appContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_LANGUAGE, mode.storageKey)
@@ -61,23 +105,16 @@ object CentloreLocaleManager {
 
         val targetLocale = resolveTargetLocale(mode)
         Locale.setDefault(targetLocale)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val localeManager = activity.getSystemService(LocaleManager::class.java)
-            if (localeManager != null) {
-                val list = when (mode) {
-                    AppLanguageMode.SYSTEM -> LocaleList.getEmptyLocaleList()
-                    AppLanguageMode.ZH -> LocaleList.forLanguageTags("zh-CN")
-                    AppLanguageMode.EN -> LocaleList.forLanguageTags("en")
-                }
-                localeManager.applicationLocales = list
-                return
-            }
-        }
-        activity.recreate()
+        initialized = true
+        _languageMode.value = mode
     }
 
-    private fun resolveTargetLocale(mode: AppLanguageMode): Locale = when (mode) {
+    fun isEnglishNow(): Boolean {
+        val locale = resolveTargetLocale(_languageMode.value)
+        return locale.language.equals("en", ignoreCase = true)
+    }
+
+    fun resolveTargetLocale(mode: AppLanguageMode): Locale = when (mode) {
         AppLanguageMode.ZH -> Locale.SIMPLIFIED_CHINESE
         AppLanguageMode.EN -> Locale.ENGLISH
         AppLanguageMode.SYSTEM -> {

@@ -1,12 +1,15 @@
 package com.centlore.app.feature.ledger.detail
 
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.Transaction
+import com.centlore.app.core.model.observeLocalized
 import com.centlore.app.core.model.toUiSnapshot
 import com.centlore.domain.model.CategoryRecord
+import com.centlore.domain.model.MediaPersistInput
 import com.centlore.domain.model.MerchantProductRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionItemRecord
@@ -73,7 +76,7 @@ class TransactionDetailViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<TransactionDetailUiState> = combine(
-        observeLedgerDomainSnapshot(),
+        observeLedgerDomainSnapshot.observeLocalized(),
         ledgerDataRepository.observeTransactionItems(txId),
         ledgerDataRepository.observeTransactionAttachments(txId),
     ) { domainSnap, items, attachments ->
@@ -102,6 +105,44 @@ class TransactionDetailViewModel @Inject constructor(
             )
         },
     )
+
+    fun createPrivateCameraCaptureUri(): Uri? =
+        mediaRepository.createPrivateCameraCaptureTarget()?.let { Uri.parse(it.contentUriString) }
+
+    suspend fun extractCaptureEpochMs(uri: Uri, isVideo: Boolean): Long =
+        mediaRepository.extractCaptureEpochMs(uri.toString(), isVideo)
+
+    fun saveTransactionEdits(
+        newAmountCents: Long,
+        newNote: String,
+        updatedItems: List<TransactionItemRecord>?,
+        addedMediaInputs: List<MediaPersistInput>,
+        pendingMenuProducts: List<Triple<String, String, Long?>>,
+    ) {
+        viewModelScope.launch {
+            val persistedAttachments = if (addedMediaInputs.isNotEmpty()) {
+                mediaRepository.persistMediaAttachments(addedMediaInputs)
+            } else {
+                emptyList()
+            }
+            submitTransactionUseCase.updateTransactionDetails(
+                txId = txId,
+                newAmountCents = newAmountCents,
+                newNote = newNote,
+                newAttachments = persistedAttachments,
+            )
+            if (updatedItems != null) {
+                submitTransactionUseCase.replaceTransactionItems(txId, updatedItems)
+            }
+            pendingMenuProducts.forEach { (catId, prodName, price) ->
+                manageCategoryAndProductUseCase.addMerchantProduct(
+                    merchantCategoryId = catId,
+                    name = prodName,
+                    defaultPriceCents = price,
+                )
+            }
+        }
+    }
 
     fun replaceItems(items: List<TransactionItemRecord>) {
         viewModelScope.launch { submitTransactionUseCase.replaceTransactionItems(txId, items) }

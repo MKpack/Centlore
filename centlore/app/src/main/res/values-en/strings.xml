@@ -892,4 +892,41 @@
     <string name="profile_settings_language_en">English</string>
     <string name="profile_settings_language_sheet_title">Choose Language</string>
     <string name="profile_settings_language_sheet_sub">Takes effect immediately across all screens</string>
+
+    <!-- New Theme Presets (Purple & Jewel Tones) -->
+    <string name="theme_presets_count_format">%1$d HCT Palettes</string>
+    <string name="theme_preset_violet">Nebula Violet</string>
+    <string name="theme_preset_violet_sub">Vivid Purple</string>
+    <string name="theme_preset_iris">Aurora Iris</string>
+    <string name="theme_preset_iris_sub">Twilight Glow</string>
+    <string name="theme_preset_rose">Velvet Rose</string>
+    <string name="theme_preset_rose_sub">Radiant Berry</string>
+
+    <!-- Transaction Detail Editing (Amount, Note & Photos) -->
+    <string name="tx_detail_add_photos_hint">Tap to attach photos or videos</string>
+    <string name="tx_detail_add_photo_gallery_btn">+ Gallery</string>
+    <string name="tx_detail_photo_crop_tag">Crop</string>
+    <string name="tx_detail_edit_amount_title">Edit Amount</string>
+    <string name="tx_detail_edit_amount_hint">Saving adjusts your linked account balance automatically</string>
+    <string name="tx_detail_edit_amount_label_format">Amount (%1$s)</string>
+    <string name="tx_detail_edit_note_title">Edit Note</string>
+
+    <!-- Ledger Daily Summary & Upgraded Search -->
+    <string name="ledger_summary_day_expense">Daily Expense</string>
+    <string name="ledger_summary_day_income">Daily Income</string>
+    <string name="ledger_search_bar_hint">Search category, merchant or note…</string>
+    <string name="ledger_search_empty_hint">No matching transactions found</string>
+    <string name="ledger_search_result_count_format">%1$d matching records</string>
+
+    <!-- Statistics Charts & Full-Page Category Drilldown -->
+    <string name="stats_chart_bar">Bar</string>
+    <string name="stats_chart_line">Line</string>
+    <string name="stats_year_only_format">%1$d</string>
+    <string name="stats_category_detail_total_label">Period Total</string>
+    <string name="stats_category_share_overall_format">%1$d%% of Total</string>
+    <string name="stats_category_spectrum_label">Sub-item Breakdown</string>
+    <string name="stats_category_pie_title">Composition Pie Chart</string>
+    <string name="stats_category_pie_hint">Tap a slice for details</string>
+    <string name="stats_category_line_title">Monthly Trend</string>
+    <string name="stats_category_rank_tap_hint">Tap item to view bills ›</string>
 </resources>

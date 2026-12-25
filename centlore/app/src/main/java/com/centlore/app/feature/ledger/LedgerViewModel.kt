@@ -11,7 +11,9 @@ import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.observeLocalized
 import com.centlore.app.core.model.toUiSnapshot
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
 import com.centlore.domain.usecase.SubmitTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -187,9 +189,13 @@ class LedgerViewModel @Inject constructor(
         }
         val dayGroups = grouped.map { (date, list) ->
             val dateHeaderLabel = when {
-                date == today -> "今天"
-                date.year == today.year -> "${date.monthValue}月${date.dayOfMonth}日"
-                else -> "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
+                date == today -> PresetTextLocalizer.dateGroupLabel("今天")
+                date.year == today.year -> PresetTextLocalizer.dateGroupLabel("${date.monthValue}月${date.dayOfMonth}日")
+                else -> if (PresetTextLocalizer.isEnglish()) {
+                    "${date.year}-${String.format(java.util.Locale.US, "%02d-%02d", date.monthValue, date.dayOfMonth)}"
+                } else {
+                    "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
+                }
             }
             val net = list.sumOf { tx ->
                 when (tx.kind) {
@@ -233,7 +239,7 @@ class LedgerViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<LedgerUiState> = combine(
-        observeLedgerDomainSnapshot(),
+        observeLedgerDomainSnapshot.observeLocalized(),
         filter,
         activeYearMonth,
         selectedDay,

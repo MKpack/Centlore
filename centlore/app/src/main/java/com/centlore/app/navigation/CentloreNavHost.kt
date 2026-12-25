@@ -86,7 +86,12 @@ import com.centlore.app.feature.security.ProtectedLockOverlay
 import com.centlore.app.feature.security.ProtectedPageGate
 import com.centlore.app.feature.security.SecurityGateViewModel
 import com.centlore.app.feature.security.SecurityLockSettingsRoute
+import com.centlore.app.feature.statistics.CategoryStatsDetailRoute
 import com.centlore.app.feature.statistics.StatisticsRoute
+import com.centlore.app.feature.statistics.StatsDimensionTab
+import com.centlore.app.feature.statistics.StatsKindTab
+import com.centlore.app.feature.statistics.StatsPeriodTab
+import com.centlore.app.feature.statistics.SubItemTransactionsRoute
 import com.centlore.app.feature.theme.ThemeSettingsRoute
 import com.centlore.app.feature.welcome.WelcomeScreen
 import com.centlore.domain.model.ProtectedDestination
@@ -326,6 +331,18 @@ fun CentloreNavHost(
                                         onTransactionClick = { txId ->
                                             navController.navigate(CentloreDestinations.transactionDetail(txId))
                                         },
+                                        onOpenStatsCategoryDetail = { kind, period, dimension, year, month, sliceName ->
+                                            navController.navigate(
+                                                CentloreDestinations.statisticsCategoryDetail(
+                                                    kind = kind.name,
+                                                    period = period.name,
+                                                    dimension = dimension.name,
+                                                    year = year,
+                                                    month = month,
+                                                    sliceName = sliceName,
+                                                ),
+                                            )
+                                        },
                                         onAvatarClick = ::openProfileAccounts,
                                     )
                                 }
@@ -381,6 +398,55 @@ fun CentloreNavHost(
                             ShoppingListRoute(
                                 txId = txId,
                                 onBack = { navController.popBackStack() },
+                            )
+                        }
+
+                        composable(
+                            route = CentloreDestinations.STATISTICS_CATEGORY_DETAIL,
+                            arguments = listOf(
+                                navArgument("kind") { type = NavType.StringType },
+                                navArgument("period") { type = NavType.StringType },
+                                navArgument("dimension") { type = NavType.StringType },
+                                navArgument("year") { type = NavType.IntType },
+                                navArgument("month") { type = NavType.IntType },
+                                navArgument("sliceName") { type = NavType.StringType },
+                            ),
+                        ) {
+                            CategoryStatsDetailRoute(
+                                onBack = { navController.popBackStack() },
+                                onOpenSubItemBills = { kind, period, dimension, year, month, sliceName, subItemName ->
+                                    navController.navigate(
+                                        CentloreDestinations.statisticsSubItemBills(
+                                            kind = kind.name,
+                                            period = period.name,
+                                            dimension = dimension.name,
+                                            year = year,
+                                            month = month,
+                                            sliceName = sliceName,
+                                            subItemName = subItemName,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+
+                        composable(
+                            route = CentloreDestinations.STATISTICS_SUBITEM_BILLS,
+                            arguments = listOf(
+                                navArgument("kind") { type = NavType.StringType },
+                                navArgument("period") { type = NavType.StringType },
+                                navArgument("dimension") { type = NavType.StringType },
+                                navArgument("year") { type = NavType.IntType },
+                                navArgument("month") { type = NavType.IntType },
+                                navArgument("sliceName") { type = NavType.StringType },
+                                navArgument("subItemName") { type = NavType.StringType },
+                            ),
+                        ) {
+                            SubItemTransactionsRoute(
+                                onBack = { navController.popBackStack() },
+                                onTransactionClick = { txId ->
+                                    navController.navigate(CentloreDestinations.transactionDetail(txId))
+                                },
                             )
                         }
 
@@ -620,6 +686,14 @@ private fun MainTabsPagerShell(
     onAddTransactionClick: (String?) -> Unit,
     onEventClick: (String, Int) -> Unit,
     onTransactionClick: (String) -> Unit,
+    onOpenStatsCategoryDetail: (
+        kind: StatsKindTab,
+        period: StatsPeriodTab,
+        dimension: StatsDimensionTab,
+        year: Int,
+        month: Int,
+        sliceName: String,
+    ) -> Unit,
     onAvatarClick: () -> Unit,
     tabsViewModel: MainTabsViewModel = hiltViewModel(),
     securityGateViewModel: SecurityGateViewModel = hiltViewModel(),
@@ -744,6 +818,7 @@ private fun MainTabsPagerShell(
                             StatisticsRoute(
                                 onSelectTab = ::selectTab,
                                 onAddTransactionClick = { onAddTransactionClick(null) },
+                                onOpenCategoryDetail = onOpenStatsCategoryDetail,
                                 onTransactionClick = onTransactionClick,
                                 onAvatarClick = onAvatarClick,
                                 showBottomBar = false,

@@ -891,4 +891,41 @@
     <string name="profile_settings_language_en">English</string>
     <string name="profile_settings_language_sheet_title">选择语言</string>
     <string name="profile_settings_language_sheet_sub">切换后立即生效，完整应用至所有页面</string>
+
+    <!-- New Theme Presets (Purple & Jewel Tones) -->
+    <string name="theme_presets_count_format">%1$d 套 HCT 调色板</string>
+    <string name="theme_preset_violet">星云魅紫</string>
+    <string name="theme_preset_violet_sub">灵动深邃</string>
+    <string name="theme_preset_iris">极光鸢尾</string>
+    <string name="theme_preset_iris_sub">暮色澄澈</string>
+    <string name="theme_preset_rose">绯樱丝绒</string>
+    <string name="theme_preset_rose_sub">明艳雅致</string>
+
+    <!-- Transaction Detail Editing (Amount, Note & Photos) -->
+    <string name="tx_detail_add_photos_hint">点击添加照片或视频小票</string>
+    <string name="tx_detail_add_photo_gallery_btn">+ 相册</string>
+    <string name="tx_detail_photo_crop_tag">裁剪</string>
+    <string name="tx_detail_edit_amount_title">修改账单金额</string>
+    <string name="tx_detail_edit_amount_hint">保存修改后，差额将自动同步至原支付账户余额</string>
+    <string name="tx_detail_edit_amount_label_format">金额（%1$s）</string>
+    <string name="tx_detail_edit_note_title">修改账单备注</string>
+
+    <!-- Ledger Daily Summary & Upgraded Search -->
+    <string name="ledger_summary_day_expense">日支出</string>
+    <string name="ledger_summary_day_income">日收入</string>
+    <string name="ledger_search_bar_hint">搜索分类、店名或备注…</string>
+    <string name="ledger_search_empty_hint">没有找到匹配的账目记录</string>
+    <string name="ledger_search_result_count_format">找到 %1$d 笔相关记录</string>
+
+    <!-- Statistics Charts & Full-Page Category Drilldown -->
+    <string name="stats_chart_bar">柱状</string>
+    <string name="stats_chart_line">折线</string>
+    <string name="stats_year_only_format">%1$d年</string>
+    <string name="stats_category_detail_total_label">本周期合计</string>
+    <string name="stats_category_share_overall_format">占总计 %1$d%%</string>
+    <string name="stats_category_spectrum_label">细分构成占比</string>
+    <string name="stats_category_pie_title">构成扇形图</string>
+    <string name="stats_category_pie_hint">轻点扇区查看详情</string>
+    <string name="stats_category_line_title">月度趋势折线</string>
+    <string name="stats_category_rank_tap_hint">点击查看相关账单 ›</string>
 </resources>

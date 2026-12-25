@@ -61,6 +61,7 @@ import com.centlore.app.core.designsystem.component.LockShieldIcon
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.locale.PresetTextLocalizer
+import com.centlore.app.core.locale.findFragmentActivity
 import com.centlore.data.biometric.CentloreBiometricAuthenticator
 import com.centlore.domain.model.BiometricCapabilities
 import com.centlore.domain.model.PinVerificationResult
@@ -190,7 +191,7 @@ fun ProtectedLockOverlay(
     viewModel: SecurityGateViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val activity = context as? FragmentActivity
+    val activity = remember(context) { context.findFragmentActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()

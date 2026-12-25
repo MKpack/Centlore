@@ -6,6 +6,7 @@ import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.QuickTemplateItem
+import com.centlore.app.core.model.observeLocalized
 import com.centlore.app.core.model.toUiSnapshot
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
@@ -30,7 +31,7 @@ class MainTabsViewModel @Inject constructor(
     private val initialDomain = observeLedgerDomainSnapshot.currentSnapshotOrDefault()
 
     val snapshot: StateFlow<LedgerSnapshot> =
-        observeLedgerDomainSnapshot()
+        observeLedgerDomainSnapshot.observeLocalized()
             .map { it.toUiSnapshot() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialDomain.toUiSnapshot())
 

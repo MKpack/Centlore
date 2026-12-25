@@ -272,6 +272,64 @@ internal class RoomLedgerDataRepository(
         }
     }
 
+    override suspend fun updateTransactionDetailsWithBalanceAdjust(
+        txId: String,
+        newAmountCents: Long,
+        newNote: String,
+        newAttachments: List<TransactionAttachmentRecord>,
+    ) {
+        if (txId.isBlank() || newAmountCents <= 0L) return
+        database.withTransaction {
+            val existing = txDao.getById(txId) ?: return@withTransaction
+            val cleanedNote = newNote.trim()
+            val newTitle = cleanedNote.ifEmpty { existing.categoryName }
+            txDao.updateAmountAndNote(
+                txId = txId,
+                amountCents = newAmountCents,
+                note = cleanedNote,
+                title = newTitle,
+            )
+
+            val amountDiff = newAmountCents - existing.amountCents
+            if (amountDiff != 0L) {
+                val isTransfer = existing.kind == DomainTransactionKind.TRANSFER.name ||
+                    existing.categoryName == "转账" ||
+                    existing.statsGroup == "账户转账" ||
+                    !existing.targetAccountId.isNullOrBlank()
+                if (isTransfer) {
+                    existing.accountId?.takeIf { it.isNotBlank() }?.let { fromId ->
+                        accountDao.adjustBalance(fromId, -amountDiff)
+                    }
+                    existing.targetAccountId?.takeIf { it.isNotBlank() && it != existing.accountId }?.let { toId ->
+                        accountDao.adjustBalance(toId, amountDiff)
+                    }
+                } else {
+                    existing.accountId?.takeIf { it.isNotBlank() }?.let { accId ->
+                        val delta = if (existing.kind == DomainTransactionKind.INCOME.name) {
+                            amountDiff
+                        } else {
+                            -amountDiff
+                        }
+                        if (delta != 0L) {
+                            accountDao.adjustBalance(accId, delta)
+                        }
+                    }
+                }
+            }
+
+            if (newAttachments.isNotEmpty()) {
+                val existingCount = allAttachmentsState.value.count { it.transactionId == txId }
+                val entities = newAttachments.mapIndexed { idx, att ->
+                    att.copy(
+                        transactionId = txId,
+                        sortOrder = existingCount + idx,
+                    ).toEntity()
+                }
+                attachmentDao.insertAll(entities)
+            }
+        }
+    }
+
     override suspend fun addTransactionAttachment(attachment: TransactionAttachmentRecord) {
         attachmentDao.insert(attachment.toEntity())
     }

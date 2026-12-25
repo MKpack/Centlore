@@ -12,6 +12,7 @@ import com.centlore.app.core.model.LifeEvent
 import com.centlore.app.core.model.StandaloneEventPhoto
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.toUiCustomEventIcons
+import com.centlore.app.core.model.observeLocalized
 import com.centlore.app.core.model.toUiSnapshot
 import com.centlore.app.core.model.toUiStandaloneEventPhotos
 import com.centlore.domain.model.TransactionAttachmentRecord
@@ -83,7 +84,7 @@ class MemoriesViewModel @Inject constructor(
     )
 
     val uiState: StateFlow<MemoriesUiState> = combine(
-        observeLedgerDomainSnapshot(),
+        observeLedgerDomainSnapshot.observeLocalized(),
         mode,
     ) { domainSnap, currentMode ->
         buildMemoriesState(domainSnap.toUiSnapshot(), currentMode)

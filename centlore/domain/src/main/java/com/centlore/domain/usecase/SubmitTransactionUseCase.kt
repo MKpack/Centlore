@@ -182,6 +182,21 @@ class SubmitTransactionUseCase(
         ledgerDataRepository.replaceTransactionItems(txId, bound)
     }
 
+    suspend fun updateTransactionDetails(
+        txId: String,
+        newAmountCents: Long,
+        newNote: String,
+        newAttachments: List<TransactionAttachmentRecord> = emptyList(),
+    ) {
+        if (txId.isBlank() || newAmountCents <= 0L) return
+        ledgerDataRepository.updateTransactionDetailsWithBalanceAdjust(
+            txId = txId,
+            newAmountCents = newAmountCents,
+            newNote = newNote,
+            newAttachments = newAttachments,
+        )
+    }
+
     suspend fun deleteTransaction(txId: String) {
         if (txId.isBlank()) return
         ledgerDataRepository.deleteTransactionWithBalanceRollback(txId)

@@ -73,6 +73,7 @@ import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.locale.PresetTextLocalizer
+import com.centlore.app.core.locale.findFragmentActivity
 import com.centlore.domain.model.BiometricAvailability
 import com.centlore.domain.model.BiometricCapabilities
 import com.centlore.domain.model.ProtectedDestination
@@ -90,7 +91,7 @@ fun SecurityLockSettingsRoute(
     val settings by viewModel.settings.collectAsState()
     val capabilities = remember { viewModel.checkBiometricCapabilities() }
     val context = LocalContext.current
-    val activity = context as? FragmentActivity
+    val activity = remember(context) { context.findFragmentActivity() }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
 
     SecurityLockSettingsScreen(

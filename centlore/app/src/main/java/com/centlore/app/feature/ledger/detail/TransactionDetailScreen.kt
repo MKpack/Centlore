@@ -1,7 +1,13 @@
 package com.centlore.app.feature.ledger.detail
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,6 +75,7 @@ import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.CentloreMediaViewerDialog
+import com.centlore.app.core.designsystem.component.CentlorePhotoEditorDialog
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
 import com.centlore.app.core.designsystem.component.ExpressiveActionChip
@@ -99,6 +106,7 @@ import com.centlore.app.core.model.formatPhotoDateTimeLabel
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.DomainTransactionKind
+import com.centlore.domain.model.MediaPersistInput
 import com.centlore.domain.model.MerchantProductRecord
 import com.centlore.domain.model.TransactionAttachmentRecord
 import com.centlore.domain.model.TransactionItemRecord
@@ -141,8 +149,17 @@ fun TransactionDetailRoute(
         onBack = onBack,
         onOpenEvent = onOpenEvent,
         onOpenShoppingList = { onOpenShoppingList(txId) },
-        onSaveItems = vm::replaceItems,
-        onAddMerchantProductToMenu = vm::addMerchantProductToMenu,
+        onCreateCameraOutputUri = vm::createPrivateCameraCaptureUri,
+        onExtractCaptureEpochMs = vm::extractCaptureEpochMs,
+        onSaveAllEdits = { amountCents, note, items, addedMedia, pendingMenus ->
+            vm.saveTransactionEdits(
+                newAmountCents = amountCents,
+                newNote = note,
+                updatedItems = items,
+                addedMediaInputs = addedMedia,
+                pendingMenuProducts = pendingMenus,
+            )
+        },
         onDeleteAttachment = vm::deleteTransactionAttachment,
         onRequestDelete = { showDeleteConfirm = true },
     )
@@ -167,16 +184,34 @@ fun TransactionDetailScreen(
     onBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
     onOpenShoppingList: () -> Unit = {},
-    onSaveItems: (List<TransactionItemRecord>) -> Unit = {},
-    onAddMerchantProductToMenu: (merchantCategoryId: String, name: String, defaultPriceCents: Long?) -> Unit = { _, _, _ -> },
+    onCreateCameraOutputUri: () -> Uri? = { null },
+    onExtractCaptureEpochMs: suspend (Uri, Boolean) -> Long = { _, _ -> System.currentTimeMillis() },
+    onSaveAllEdits: (
+        newAmountCents: Long,
+        newNote: String,
+        updatedItems: List<TransactionItemRecord>?,
+        addedMediaInputs: List<MediaPersistInput>,
+        pendingMenuProducts: List<Triple<String, String, Long?>>,
+    ) -> Unit = { _, _, _, _, _ -> },
     onDeleteAttachment: (String, String?) -> Unit = { _, _ -> },
     onRequestDelete: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tx = uiState.transaction
     val currencySymbol = SupportedCurrencyOptions.firstOrNull { it.code == uiState.currencyCode }?.symbol ?: "¥"
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var isEditing by remember { mutableStateOf(false) }
+    var draftAmountCents by remember(tx?.amountCents, isEditing) {
+        mutableStateOf(tx?.amountCents ?: 0L)
+    }
+    var draftNote by remember(tx?.note, isEditing) {
+        mutableStateOf(tx?.note.orEmpty())
+    }
+    var draftAddedMedia by remember(isEditing) {
+        mutableStateOf<List<MediaPersistInput>>(emptyList())
+    }
     var draftItems by remember(uiState.items, isEditing) {
         mutableStateOf(uiState.items)
     }
@@ -185,12 +220,70 @@ fun TransactionDetailScreen(
     }
     var showSaveConfirmDialog by remember { mutableStateOf(false) }
     var exitAfterSavePrompt by remember { mutableStateOf(false) }
+    var showEditAmountSheet by remember { mutableStateOf(false) }
+    var showEditNoteSheet by remember { mutableStateOf(false) }
     var showAddItemSheet by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<TransactionItemRecord?>(null) }
     var showDiscountNoteSheet by remember { mutableStateOf(false) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var editingPendingMediaUri by remember { mutableStateOf<Uri?>(null) }
+
+    val mediaPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(6),
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            scope.launch {
+                val resolver = context.applicationContext.contentResolver
+                val staged = uris.map { uri ->
+                    val mime = resolver.getType(uri).orEmpty()
+                    val isVideo = mime.startsWith("video/")
+                    val ts = onExtractCaptureEpochMs(uri, isVideo)
+                    MediaPersistInput(sourceUriString = uri.toString(), isVideo = isVideo, capturedAtEpochMs = ts)
+                }
+                draftAddedMedia = draftAddedMedia + staged
+            }
+        }
+    }
+
+    val takePictureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success: Boolean ->
+        val captured = pendingCameraUri
+        pendingCameraUri = null
+        if (success && captured != null) {
+            draftAddedMedia = draftAddedMedia + MediaPersistInput(
+                sourceUriString = captured.toString(),
+                isVideo = false,
+                capturedAtEpochMs = System.currentTimeMillis(),
+            )
+        }
+    }
+
+    fun launchPrivateCamera() {
+        val uri = onCreateCameraOutputUri()
+        if (uri != null) {
+            pendingCameraUri = uri
+            takePictureLauncher.launch(uri)
+        }
+    }
+
+    fun launchMediaGallery() {
+        mediaPickerLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+        )
+    }
 
     val activeItems = if (isEditing) draftItems else uiState.items
-    val hasDraftChanges = isEditing && (draftItems != uiState.items || pendingSaveMenuProducts.isNotEmpty())
+    val displayAmountCents = if (isEditing) draftAmountCents else (tx?.amountCents ?: 0L)
+    val displayNote = if (isEditing) draftNote else (tx?.note.orEmpty())
+    val hasItemsChanged = draftItems != uiState.items
+    val hasDraftChanges = isEditing && tx != null && (
+        draftAmountCents != tx.amountCents ||
+            draftNote.trim() != tx.note.trim() ||
+            draftAddedMedia.isNotEmpty() ||
+            hasItemsChanged ||
+            pendingSaveMenuProducts.isNotEmpty()
+        )
 
     fun requestFinishEditing(leaveScreenAfter: Boolean = false) {
         if (!isEditing) {
@@ -278,6 +371,9 @@ fun TransactionDetailScreen(
                             if (isEditing) {
                                 requestFinishEditing(leaveScreenAfter = false)
                             } else {
+                                draftAmountCents = tx.amountCents
+                                draftNote = tx.note
+                                draftAddedMedia = emptyList()
                                 draftItems = uiState.items
                                 pendingSaveMenuProducts = emptyList()
                                 isEditing = true
@@ -335,7 +431,7 @@ fun TransactionDetailScreen(
                         append(currencySymbol)
                         append(' ')
                     }
-                    append(formatCentsGrouped(tx.amountCents))
+                    append(formatCentsGrouped(displayAmountCents))
                 }
                 val categoryDisplay = if (tx.parentCategoryName.isNotBlank() && tx.parentCategoryName != tx.categoryName) {
                     "${tx.parentCategoryName} · ${tx.categoryName}"
@@ -348,8 +444,7 @@ fun TransactionDetailScreen(
                     "${tx.dateGroupLabel} ${tx.timeOrDateLabel}".trim()
                 }
 
-                val context = LocalContext.current
-                val viewerItems = remember(uiState.attachments, tx, amountText) {
+                val viewerItems = remember(uiState.attachments, tx, amountText, displayNote) {
                     uiState.attachments.map { att ->
                         val f = java.io.File(context.filesDir, att.relativePath)
                         MediaViewerItem(
@@ -357,7 +452,7 @@ fun TransactionDetailScreen(
                             file = f.takeIf { it.exists() },
                             isVideo = att.caption.equals("VIDEO", ignoreCase = true) ||
                                 isVideoFilePath(att.relativePath),
-                            title = tx.note.trim(),
+                            title = displayNote.trim(),
                             dateLabel = formatPhotoDateTimeLabel(att.createdAtEpochMs),
                             amountLabel = amountText,
                             glyph = tx.glyph,
@@ -387,6 +482,8 @@ fun TransactionDetailScreen(
                         // =========================================================
                         UnifiedTransactionReceiptCard(
                             tx = tx,
+                            effectiveAmountCents = displayAmountCents,
+                            effectiveNote = displayNote,
                             amountText = amountText,
                             categoryDisplay = categoryDisplay,
                             eventName = uiState.eventName,
@@ -400,6 +497,7 @@ fun TransactionDetailScreen(
                             sortMode = sortMode,
                             discountNote = discountMetaItem?.note.orEmpty(),
                             attachments = uiState.attachments,
+                            stagedMedia = draftAddedMedia,
                             onToggleSortMode = {
                                 sortMode = if (sortMode == ReceiptItemsSortMode.ADDED_ORDER) {
                                     ReceiptItemsSortMode.PRICE_DESC
@@ -408,6 +506,8 @@ fun TransactionDetailScreen(
                                 }
                             },
                             onOpenEvent = { onOpenEvent(tx.eventId) },
+                            onEditAmountClick = { if (isEditing) showEditAmountSheet = true },
+                            onEditNoteClick = { if (isEditing) showEditNoteSheet = true },
                             onAddItemClick = { showAddItemSheet = true },
                             onEditItemClick = { if (isEditing) editingItem = it },
                             onDeleteItemClick = { itemToDelete ->
@@ -415,6 +515,14 @@ fun TransactionDetailScreen(
                             },
                             onEditDiscountClick = { if (isEditing) showDiscountNoteSheet = true },
                             onPhotoClick = { idx -> viewerIndex = idx },
+                            onTakePhotoClick = ::launchPrivateCamera,
+                            onPickPhotoClick = ::launchMediaGallery,
+                            onEditStagedMediaClick = { req ->
+                                if (!req.isVideo) editingPendingMediaUri = Uri.parse(req.sourceUriString)
+                            },
+                            onRemoveStagedMediaClick = { req ->
+                                draftAddedMedia = draftAddedMedia.filterNot { it.sourceUriString == req.sourceUriString }
+                            },
                         )
                     } else {
                         // =========================================================
@@ -447,17 +555,43 @@ fun TransactionDetailScreen(
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
-                            Text(
-                                text = amountText,
-                                style = TextStyle(
-                                    fontSize = 36.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-1.0).sp,
-                                    color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
-                                    fontFeatureSettings = TABULAR_NUMS,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .then(
+                                        if (isEditing) {
+                                            Modifier
+                                                .background(cs.surface.copy(alpha = 0.56f))
+                                                .border(1.dp, cs.primary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = { showEditAmountSheet = true },
+                                                )
+                                                .padding(horizontal = 14.dp, vertical = 4.dp)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = amountText,
+                                    style = TextStyle(
+                                        fontSize = 36.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = (-1.0).sp,
+                                        color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
+                                        fontFeatureSettings = TABULAR_NUMS,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                if (isEditing) {
+                                    PencilEditIcon(tint = cs.primary, size = 16.dp)
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -490,8 +624,8 @@ fun TransactionDetailScreen(
                                 Triple(stringResource(R.string.tx_detail_field_time), detailTimeText, null),
                                 Triple(
                                     stringResource(R.string.tx_detail_field_note),
-                                    tx.note.ifBlank { stringResource(R.string.tx_detail_no_note) },
-                                    null,
+                                    displayNote.ifBlank { stringResource(R.string.tx_detail_no_note) },
+                                    if (isEditing) ({ showEditNoteSheet = true }) else null,
                                 ),
                             )
                             rows.forEachIndexed { idx, (label, value, clickAction) ->
@@ -533,27 +667,58 @@ fun TransactionDetailScreen(
                             }
                         }
 
-                        // 关联影像（普通账单独立块）
+                        // 关联影像（普通账单独立块，编辑态支持拍照 / 从相册添加备注图片并裁剪）
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(R.string.tx_detail_section_photos),
-                                modifier = Modifier.padding(start = 4.dp),
-                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
-                            )
-                            if (uiState.attachments.isEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tx_detail_section_photos),
+                                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
+                                )
+                                if (isEditing) {
+                                    PhotoAddActionRow(
+                                        onTakePhoto = ::launchPrivateCamera,
+                                        onPickPhoto = ::launchMediaGallery,
+                                    )
+                                }
+                            }
+                            if (uiState.attachments.isEmpty() && draftAddedMedia.isEmpty()) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(20.dp))
                                         .background(cs.surfaceContainerLow)
+                                        .then(
+                                            if (isEditing) {
+                                                Modifier.clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = ::launchMediaGallery,
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                         .padding(horizontal = 16.dp, vertical = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    GalleryPhotoIcon(tint = cs.onSurfaceVariant.copy(alpha = 0.7f), size = 18.dp)
+                                    GalleryPhotoIcon(tint = if (isEditing) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.7f), size = 18.dp)
                                     Text(
-                                        text = stringResource(R.string.tx_detail_no_photos),
-                                        style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
+                                        text = stringResource(
+                                            if (isEditing) R.string.tx_detail_add_photos_hint else R.string.tx_detail_no_photos,
+                                        ),
+                                        style = TextStyle(
+                                            fontSize = 12.5.sp,
+                                            color = if (isEditing) cs.primary else cs.onSurfaceVariant,
+                                            fontWeight = if (isEditing) FontWeight.SemiBold else FontWeight.Normal,
+                                        ),
                                     )
                                 }
                             } else {
@@ -610,6 +775,18 @@ fun TransactionDetailScreen(
                                                 }
                                             }
                                         }
+                                    }
+                                    draftAddedMedia.forEach { req ->
+                                        StagedMediaThumbTile(
+                                            req = req,
+                                            sizeDp = 104.dp,
+                                            onEdit = {
+                                                if (!req.isVideo) editingPendingMediaUri = Uri.parse(req.sourceUriString)
+                                            },
+                                            onRemove = {
+                                                draftAddedMedia = draftAddedMedia.filterNot { it.sourceUriString == req.sourceUriString }
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -712,10 +889,10 @@ fun TransactionDetailScreen(
                 // 优惠说明编辑抽屉（编辑态仅写入草稿，点「完成」确认后才落库）
                 if (showDiscountNoteSheet) {
                     val itemsSum = normalItems.sumOf { it.subtotalCents }
-                    val diffCents = tx.amountCents - itemsSum
+                    val diffCents = displayAmountCents - itemsSum
                     ReceiptDiscountNoteSheet(
                         currencySymbol = currencySymbol,
-                        totalCents = tx.amountCents,
+                        totalCents = displayAmountCents,
                         itemsSumCents = itemsSum,
                         discountOrDiffCents = diffCents,
                         initialNote = discountMetaItem?.note.orEmpty(),
@@ -747,6 +924,50 @@ fun TransactionDetailScreen(
                     )
                 }
 
+                // 编辑账单价格抽屉（任何账单均支持修改价格，确认保存后自动同步差额至账户余额）
+                if (showEditAmountSheet) {
+                    EditTransactionAmountSheet(
+                        currencySymbol = currencySymbol,
+                        initialAmountCents = draftAmountCents,
+                        onDismiss = { showEditAmountSheet = false },
+                        onConfirm = { newCents ->
+                            draftAmountCents = newCents
+                            showEditAmountSheet = false
+                        },
+                    )
+                }
+
+                // 编辑账单备注抽屉
+                if (showEditNoteSheet) {
+                    EditTransactionNoteSheet(
+                        initialNote = draftNote,
+                        onDismiss = { showEditNoteSheet = false },
+                        onConfirm = { newNote ->
+                            draftNote = newNote
+                            showEditNoteSheet = false
+                        },
+                    )
+                }
+
+                // 待添加照片裁剪编辑器
+                editingPendingMediaUri?.let { targetUri ->
+                    val targetStr = targetUri.toString()
+                    CentlorePhotoEditorDialog(
+                        sourceUri = targetUri,
+                        onDismiss = { editingPendingMediaUri = null },
+                        onEdited = { editedUri ->
+                            draftAddedMedia = draftAddedMedia.map { req ->
+                                if (req.sourceUriString == targetStr) {
+                                    req.copy(sourceUriString = editedUri.toString())
+                                } else {
+                                    req
+                                }
+                            }
+                            editingPendingMediaUri = null
+                        },
+                    )
+                }
+
                 // 编辑完成确认弹窗：确定才真正写入数据库，取消则还原为编辑前的内容
                 if (showSaveConfirmDialog) {
                     AlertDialog(
@@ -769,10 +990,14 @@ fun TransactionDetailScreen(
                             TextButton(
                                 onClick = {
                                     showSaveConfirmDialog = false
-                                    onSaveItems(draftItems)
-                                    pendingSaveMenuProducts.forEach { (catId, prodName, price) ->
-                                        onAddMerchantProductToMenu(catId, prodName, price)
-                                    }
+                                    onSaveAllEdits(
+                                        draftAmountCents,
+                                        draftNote,
+                                        if (hasItemsChanged) draftItems else null,
+                                        draftAddedMedia,
+                                        pendingSaveMenuProducts,
+                                    )
+                                    draftAddedMedia = emptyList()
                                     pendingSaveMenuProducts = emptyList()
                                     isEditing = false
                                     if (exitAfterSavePrompt) onBack()
@@ -788,6 +1013,9 @@ fun TransactionDetailScreen(
                             TextButton(
                                 onClick = {
                                     showSaveConfirmDialog = false
+                                    draftAmountCents = tx.amountCents
+                                    draftNote = tx.note
+                                    draftAddedMedia = emptyList()
                                     draftItems = uiState.items
                                     pendingSaveMenuProducts = emptyList()
                                     isEditing = false
@@ -810,6 +1038,8 @@ fun TransactionDetailScreen(
 @Composable
 private fun UnifiedTransactionReceiptCard(
     tx: Transaction,
+    effectiveAmountCents: Long,
+    effectiveNote: String,
     amountText: String,
     categoryDisplay: String,
     eventName: String,
@@ -823,20 +1053,27 @@ private fun UnifiedTransactionReceiptCard(
     sortMode: ReceiptItemsSortMode,
     discountNote: String,
     attachments: List<TransactionAttachmentRecord>,
+    stagedMedia: List<MediaPersistInput>,
     onToggleSortMode: () -> Unit,
     onOpenEvent: () -> Unit,
+    onEditAmountClick: () -> Unit,
+    onEditNoteClick: () -> Unit,
     onAddItemClick: () -> Unit,
     onEditItemClick: (TransactionItemRecord) -> Unit,
     onDeleteItemClick: (TransactionItemRecord) -> Unit,
     onEditDiscountClick: () -> Unit,
     onPhotoClick: (Int) -> Unit,
+    onTakePhotoClick: () -> Unit,
+    onPickPhotoClick: () -> Unit,
+    onEditStagedMediaClick: (MediaPersistInput) -> Unit,
+    onRemoveStagedMediaClick: (MediaPersistInput) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val sym = currencySymbol.ifEmpty { "¥" }
     val itemsSumCents = normalItems.sumOf { it.subtotalCents }
     // 恒等核算：总金额 = 已填商品小计 + 优惠（未填任何商品时直接算在优惠行）
-    val discountOrDiffCents = tx.amountCents - itemsSumCents
+    val discountOrDiffCents = effectiveAmountCents - itemsSumCents
 
     val listTitle = when {
         isMerchantBill -> stringResource(R.string.tx_detail_receipt_merchant_title)
@@ -864,13 +1101,25 @@ private fun UnifiedTransactionReceiptCard(
                 .heightIn(min = 148.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // 左块（外圆角大，右侧贴缝近直角）
+            // 左块（外圆角大，右侧贴缝近直角；编辑态点击金额可直接改价）
             Column(
                 modifier = Modifier
                     .weight(0.35f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 3.dp, bottomEnd = 3.dp))
                     .background(cs.primaryContainer)
+                    .then(
+                        if (isEditing) {
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onEditAmountClick,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(horizontal = 10.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -884,20 +1133,40 @@ private fun UnifiedTransactionReceiptCard(
                     iconSize = 18.dp,
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = amountText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    style = TextStyle(
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp,
-                        color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
-                        fontFeatureSettings = TABULAR_NUMS,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .then(
+                            if (isEditing) {
+                                Modifier
+                                    .background(cs.surface.copy(alpha = 0.56f))
+                                    .border(1.dp, cs.primary.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = amountText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-0.5).sp,
+                            color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
+                            fontFeatureSettings = TABULAR_NUMS,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    if (isEditing) {
+                        PencilEditIcon(tint = cs.primary, size = 12.dp)
+                    }
+                }
                 Spacer(Modifier.height(5.dp))
                 Text(
                     text = tx.categoryName.ifBlank { tx.title },
@@ -971,7 +1240,13 @@ private fun UnifiedTransactionReceiptCard(
                 if (templateSpec.showNoteTag) {
                     SplitHeaderInfoPair(
                         label = stringResource(R.string.tx_detail_field_note),
-                        value = tx.note.ifBlank { stringResource(R.string.tx_detail_no_note) },
+                        value = if (isEditing) {
+                            "${effectiveNote.ifBlank { stringResource(R.string.tx_detail_no_note) }} ✎"
+                        } else {
+                            effectiveNote.ifBlank { stringResource(R.string.tx_detail_no_note) }
+                        },
+                        isAccent = isEditing,
+                        onClick = if (isEditing) onEditNoteClick else null,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -1368,7 +1643,7 @@ private fun UnifiedTransactionReceiptCard(
                     ),
                 )
                 Text(
-                    text = "${stringResource(R.string.tx_detail_receipt_total_label)} $sym${formatCentsGrouped(tx.amountCents)}",
+                    text = "${stringResource(R.string.tx_detail_receipt_total_label)} $sym${formatCentsGrouped(effectiveAmountCents)}",
                     style = TextStyle(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Black,
@@ -1393,55 +1668,86 @@ private fun UnifiedTransactionReceiptCard(
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = stringResource(R.string.tx_detail_section_photos),
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onSurfaceVariant,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-                if (attachments.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.surface)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "${attachments.size}",
-                            style = TextStyle(
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onSurfaceVariant,
-                                fontFeatureSettings = TABULAR_NUMS,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.tx_detail_section_photos),
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurfaceVariant,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                    val totalPhotoCount = attachments.size + stagedMedia.size
+                    if (totalPhotoCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(cs.surface)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "$totalPhotoCount",
+                                style = TextStyle(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurfaceVariant,
+                                    fontFeatureSettings = TABULAR_NUMS,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
                     }
+                }
+                if (isEditing) {
+                    PhotoAddActionRow(
+                        onTakePhoto = onTakePhotoClick,
+                        onPickPhoto = onPickPhotoClick,
+                    )
                 }
             }
 
-            if (attachments.isEmpty()) {
+            if (attachments.isEmpty() && stagedMedia.isEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(cs.surface.copy(alpha = 0.78f))
+                        .then(
+                            if (isEditing) {
+                                Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onPickPhotoClick,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
                         .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    GalleryPhotoIcon(tint = cs.onSurfaceVariant.copy(alpha = 0.65f), size = 17.dp)
+                    GalleryPhotoIcon(
+                        tint = if (isEditing) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.65f),
+                        size = 17.dp,
+                    )
                     Text(
-                        text = stringResource(R.string.tx_detail_no_photos),
+                        text = stringResource(
+                            if (isEditing) R.string.tx_detail_add_photos_hint else R.string.tx_detail_no_photos,
+                        ),
                         style = TextStyle(
                             fontSize = 12.sp,
-                            color = cs.onSurfaceVariant,
+                            color = if (isEditing) cs.primary else cs.onSurfaceVariant,
+                            fontWeight = if (isEditing) FontWeight.SemiBold else FontWeight.Normal,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
@@ -1500,6 +1806,14 @@ private fun UnifiedTransactionReceiptCard(
                                 }
                             }
                         }
+                    }
+                    stagedMedia.forEach { req ->
+                        StagedMediaThumbTile(
+                            req = req,
+                            sizeDp = 96.dp,
+                            onEdit = { onEditStagedMediaClick(req) },
+                            onRemove = { onRemoveStagedMediaClick(req) },
+                        )
                     }
                 }
             }
@@ -1981,6 +2295,252 @@ private fun ReceiptDiscountNoteSheet(
                 text = stringResource(R.string.common_confirm),
                 heightDp = 50,
                 onClick = { onSaveNote(noteInput) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotoAddActionRow(
+    onTakePhoto: () -> Unit,
+    onPickPhoto: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(cs.primaryContainer)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onTakePhoto,
+                )
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.event_album_take_photo_btn),
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.primary,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(cs.primary)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onPickPhoto,
+                )
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.tx_detail_add_photo_gallery_btn),
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onPrimary,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StagedMediaThumbTile(
+    req: MediaPersistInput,
+    sizeDp: androidx.compose.ui.unit.Dp,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(sizeDp)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.5.dp, cs.primary, RoundedCornerShape(16.dp)),
+    ) {
+        LocalMediaThumbnail(
+            uri = Uri.parse(req.sourceUriString),
+            isVideo = req.isVideo,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // 右上角移除按钮
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(5.dp)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.62f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onRemove,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "×",
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+        // 左下角待保存 / 裁剪标签
+        if (!req.isVideo) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .background(cs.primary)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onEdit,
+                    )
+                    .padding(horizontal = 7.dp, vertical = 2.5.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.tx_detail_photo_crop_tag),
+                    style = TextStyle(
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onPrimary,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditTransactionAmountSheet(
+    currencySymbol: String,
+    initialAmountCents: Long,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sym = currencySymbol.ifEmpty { "¥" }
+    var amountInput by remember(initialAmountCents) {
+        mutableStateOf(
+            if (initialAmountCents % 100L == 0L) {
+                (initialAmountCents / 100L).toString()
+            } else {
+                String.format(Locale.US, "%.2f", initialAmountCents / 100.0)
+            },
+        )
+    }
+    val parsedCents = remember(amountInput) {
+        val bd = amountInput.trim().toBigDecimalOrNull()
+        if (bd != null && bd > BigDecimal.ZERO) {
+            bd.movePointRight(2).setScale(0, RoundingMode.HALF_UP).toLong()
+        } else {
+            0L
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = null,
+        containerColor = cs.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .centloreClearFocusOnTap()
+                .centloreImeAwareBottomPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.tx_detail_edit_amount_title),
+                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Black, color = cs.onSurface),
+            )
+            Text(
+                text = stringResource(R.string.tx_detail_edit_amount_hint),
+                style = TextStyle(fontSize = 12.sp, color = cs.onSurfaceVariant),
+            )
+            LabeledExpressiveInputField(
+                label = stringResource(R.string.tx_detail_edit_amount_label_format, sym),
+                value = amountInput,
+                onValueChange = { raw ->
+                    val cleaned = raw.filter { it.isDigit() || it == '.' }.take(12)
+                    if (cleaned.count { it == '.' } <= 1) amountInput = cleaned
+                },
+                placeholder = "0.00",
+                keyboardType = KeyboardType.Decimal,
+            )
+            ExpressivePrimaryPillButton(
+                text = stringResource(R.string.common_confirm),
+                enabled = parsedCents > 0L,
+                heightDp = 50,
+                onClick = { onConfirm(parsedCents) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditTransactionNoteSheet(
+    initialNote: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var noteInput by remember(initialNote) { mutableStateOf(initialNote) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = null,
+        containerColor = cs.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .centloreClearFocusOnTap()
+                .centloreImeAwareBottomPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.tx_detail_edit_note_title),
+                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Black, color = cs.onSurface),
+            )
+            LabeledExpressiveInputField(
+                label = stringResource(R.string.tx_detail_field_note),
+                value = noteInput,
+                onValueChange = { noteInput = it.take(120) },
+                placeholder = "",
+            )
+            ExpressivePrimaryPillButton(
+                text = stringResource(R.string.common_confirm),
+                heightDp = 50,
+                onClick = { onConfirm(noteInput.trim()) },
             )
         }
     }

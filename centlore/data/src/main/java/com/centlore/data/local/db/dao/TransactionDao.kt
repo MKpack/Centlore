@@ -30,6 +30,9 @@ internal interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entities: List<TransactionEntity>)
 
+    @Query("UPDATE transactions SET amountCents = :amountCents, note = :note, title = :title WHERE id = :txId")
+    suspend fun updateAmountAndNote(txId: String, amountCents: Long, note: String, title: String)
+
     @Query("DELETE FROM transactions WHERE id = :txId")
     suspend fun deleteById(txId: String)
 

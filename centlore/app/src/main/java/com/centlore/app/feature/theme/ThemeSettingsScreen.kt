@@ -313,7 +313,7 @@ fun ThemeSettingsScreen(
                     ),
                 )
                 Text(
-                    text = stringResource(R.string.theme_presets_count),
+                    text = stringResource(R.string.theme_presets_count_format, presets.size),
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -489,8 +489,11 @@ private fun CustomSeedAndDynamicCard(
     } else {
         when (settings.preset) {
             CentlorePalettePreset.NORDIC_TEAL -> 0.52f
+            CentlorePalettePreset.NEBULA_VIOLET -> 0.78f
+            CentlorePalettePreset.AURORA_IRIS -> 0.72f
+            CentlorePalettePreset.VELVET_ROSE -> 0.94f
             CentlorePalettePreset.WARM_TERRACOTTA -> 0.06f
-            CentlorePalettePreset.COBALT_SALT -> 0.68f
+            CentlorePalettePreset.COBALT_SALT -> 0.65f
             CentlorePalettePreset.POMELO_GROVE -> 0.36f
             CentlorePalettePreset.FIG_PLUM -> 0.88f
             CentlorePalettePreset.AMBER_GOLD -> 0.16f

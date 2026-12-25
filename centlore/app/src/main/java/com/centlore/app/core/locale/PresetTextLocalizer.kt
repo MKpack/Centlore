@@ -11,7 +11,7 @@ import java.util.Locale
  */
 object PresetTextLocalizer {
 
-    fun isEnglish(): Boolean = Locale.getDefault().language.equals("en", ignoreCase = true)
+    fun isEnglish(): Boolean = CentloreLocaleManager.isEnglishNow()
 
     fun categoryName(categoryId: String?, rawName: String): String {
         if (!isEnglish() || rawName.isBlank()) return rawName

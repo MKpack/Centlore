@@ -1,5 +1,7 @@
 package com.centlore.app.navigation
 
+import android.net.Uri
+
 object CentloreDestinations {
     const val WELCOME = "onboarding/welcome"
     const val ONBOARDING_FLOW = "onboarding/flow"
@@ -17,6 +19,10 @@ object CentloreDestinations {
     const val EVENT_DETAIL = "event/detail/{eventId}?tab={tab}"
     const val TRANSACTION_DETAIL = "transaction/detail/{txId}"
     const val SHOPPING_LIST = "transaction/shopping-list/{txId}"
+    const val STATISTICS_CATEGORY_DETAIL =
+        "statistics/category-detail/{kind}/{period}/{dimension}/{year}/{month}/{sliceName}"
+    const val STATISTICS_SUBITEM_BILLS =
+        "statistics/subitem-bills/{kind}/{period}/{dimension}/{year}/{month}/{sliceName}/{subItemName}"
     const val PROFILE_ACCOUNTS = "profile/accounts"
     const val PROFILE_SETTINGS = "profile/settings"
     const val SECURITY_LOCK_SETTINGS = "profile/security"
@@ -40,6 +46,27 @@ object CentloreDestinations {
     fun transactionDetail(txId: String): String = "transaction/detail/$txId"
 
     fun shoppingList(txId: String): String = "transaction/shopping-list/$txId"
+
+    fun statisticsCategoryDetail(
+        kind: String,
+        period: String,
+        dimension: String,
+        year: Int,
+        month: Int,
+        sliceName: String,
+    ): String =
+        "statistics/category-detail/$kind/$period/$dimension/$year/$month/${Uri.encode(sliceName)}"
+
+    fun statisticsSubItemBills(
+        kind: String,
+        period: String,
+        dimension: String,
+        year: Int,
+        month: Int,
+        sliceName: String,
+        subItemName: String,
+    ): String =
+        "statistics/subitem-bills/$kind/$period/$dimension/$year/$month/${Uri.encode(sliceName)}/${Uri.encode(subItemName)}"
 
     fun securityPinSetup(mode: String): String = "profile/security/pin-setup/$mode"
 

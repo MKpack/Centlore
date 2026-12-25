@@ -3,6 +3,7 @@ package com.centlore.app.core.model
 import com.centlore.app.core.designsystem.theme.AppearanceMode
 import com.centlore.app.core.designsystem.theme.CentlorePalettePreset
 import com.centlore.app.core.designsystem.theme.CentloreThemeSettings
+import com.centlore.app.core.locale.CentloreLocaleManager
 import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.domain.model.AccountRecord
 import com.centlore.domain.model.CategoryRecord
@@ -16,6 +17,9 @@ import com.centlore.domain.model.ThemeConfigData
 import com.centlore.domain.model.TransactionItemRecord
 import com.centlore.domain.model.TransactionRecord
 import com.centlore.domain.model.UserProfileData
+import com.centlore.domain.usecase.ObserveLedgerDomainSnapshotUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import java.io.File
 import java.math.BigDecimal
 import java.time.Instant
@@ -25,6 +29,9 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+
+fun ObserveLedgerDomainSnapshotUseCase.observeLocalized(): Flow<LedgerDomainSnapshot> =
+    combine(invoke(), CentloreLocaleManager.languageMode) { snap, _ -> snap }
 
 data class StandaloneEventPhoto(
     val id: String,

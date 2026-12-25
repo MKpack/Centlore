@@ -84,7 +84,7 @@ fun ProfileSettingsRoute(
     val categories by viewModel.categories.collectAsState()
     val customEventIcons by viewModel.customEventIcons.collectAsState()
     val context = LocalContext.current
-    var currentLanguage by remember { mutableStateOf(CentloreLocaleManager.getCurrentMode(context)) }
+    val currentLanguage by CentloreLocaleManager.languageMode.collectAsState()
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showQuickTemplateSheet by remember { mutableStateOf(false) }
     var showEventIconsSheet by remember { mutableStateOf(false) }
@@ -114,10 +114,7 @@ fun ProfileSettingsRoute(
             selectedMode = currentLanguage,
             onSelectMode = { mode ->
                 showLanguageSheet = false
-                currentLanguage = mode
-                (context as? Activity)?.let { act ->
-                    CentloreLocaleManager.applyLanguage(act, mode)
-                }
+                CentloreLocaleManager.setLanguageInPlace(context, mode)
             },
             onDismiss = { showLanguageSheet = false },
         )

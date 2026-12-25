@@ -9,6 +9,7 @@ import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.LedgerSnapshot
 import com.centlore.app.core.model.Transaction
 import com.centlore.app.core.model.TransactionKind
+import com.centlore.app.core.model.observeLocalized
 import com.centlore.app.core.model.toUiSnapshot
 import com.centlore.app.feature.ledger.resolveTransactionLocalDate
 import com.centlore.domain.model.CategoryRecord
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.YearMonth
-import kotlin.math.roundToInt
 
 enum class StatsPeriodTab(@StringRes val labelRes: Int) {
     MONTH(R.string.stats_period_month),
@@ -40,12 +40,18 @@ enum class StatsDimensionTab(@StringRes val labelRes: Int) {
     BY_EVENT(R.string.stats_dim_event),
 }
 
+enum class StatsTrendChartMode(@StringRes val labelRes: Int) {
+    BAR(R.string.stats_chart_bar),
+    LINE(R.string.stats_chart_line),
+}
+
 data class MonthlyBarPoint(
     val year: Int,
     val monthOrYearValue: Int,
     val label: String,
     val heightFraction: Float,
     val isActive: Boolean,
+    val amountCents: Long = 0L,
     val isCurrentPeriod: Boolean = false,
     val isSelectable: Boolean = true,
 )
@@ -54,11 +60,14 @@ data class SubItemAtlasEntry(
     val name: String,
     val count: Int,
     val amountCents: Long,
+    val percent: Int = 0,
     val barFraction: Float,
+    val colorSlot: Int = 0,
     val glyph: GlyphKind,
     val tone: FlowerSemanticTone,
     val stickerKind: String,
     val stickerValue: String,
+    val transactions: List<Transaction> = emptyList(),
 )
 
 data class CategoryRankSliceUi(
@@ -89,8 +98,6 @@ data class StatisticsUiState(
     val trendBars: List<MonthlyBarPoint> = emptyList(),
     val slices: List<CategoryRankSliceUi> = emptyList(),
 )
-
-private val STATS_MONTH_REGEX = Regex("(\\d{1,2})月")
 
 @HiltViewModel
 class StatisticsViewModel @Inject constructor(
@@ -141,15 +148,7 @@ class StatisticsViewModel @Inject constructor(
         }
 
         val allKindWithDate = allDates.filter { (tx, _) -> tx.kind == targetTxKind }
-        val scopedTxs = if (period == StatsPeriodTab.MONTH) {
-            allKindWithDate
-                .filter { (_, d) -> d.year == effectiveYm.year && d.monthValue == effectiveYm.monthValue }
-                .map { it.first }
-        } else {
-            allKindWithDate
-                .filter { (_, d) -> d.year == effectiveYm.year }
-                .map { it.first }
-        }
+        val scopedTxs = StatsAggregationEngine.scopedTransactions(snap, period, kind, effectiveYm)
         val rawTotal = scopedTxs.sumOf { it.amountCents }
 
         val monthsWithAnyRecord = allDates
@@ -159,7 +158,7 @@ class StatisticsViewModel @Inject constructor(
             .map { (_, d) -> d.year }
             .toSet()
 
-        // 6 栏滚动窗口：最旧止于 minYm，最新仅可选到当前月/年，未来及无记录柱体置灰不可点击
+        // 6 栏滚动窗口：同时支撑柱状图与月度折线图
         val bars = if (period == StatsPeriodTab.MONTH) {
             val windowMonths = (-4..1).map { offset -> effectiveYm.plusMonths(offset.toLong()) }
             val totals = windowMonths.map { m ->
@@ -180,9 +179,10 @@ class StatisticsViewModel @Inject constructor(
                 MonthlyBarPoint(
                     year = m.year,
                     monthOrYearValue = m.monthValue,
-                    label = "${m.monthValue}月",
+                    label = StatsAggregationEngine.formatMonthAxisLabel(m.monthValue),
                     heightFraction = frac,
                     isActive = m == effectiveYm,
+                    amountCents = cents,
                     isCurrentPeriod = isCurrent,
                     isSelectable = isSelectable,
                 )
@@ -205,20 +205,17 @@ class StatisticsViewModel @Inject constructor(
                 MonthlyBarPoint(
                     year = y,
                     monthOrYearValue = y,
-                    label = "${y % 100}年",
+                    label = StatsAggregationEngine.formatYearAxisLabel(y),
                     heightFraction = frac,
                     isActive = y == effectiveYm.year,
+                    amountCents = cents,
                     isCurrentPeriod = isCurrent,
                     isSelectable = isSelectable,
                 )
             }
         }
 
-        val slices = if (dim == StatsDimensionTab.BY_CATEGORY) {
-            buildCategorySlices(scopedTxs, kind, rawTotal)
-        } else {
-            buildEventSlices(scopedTxs, snap.resolvedEvents, rawTotal)
-        }
+        val slices = StatsAggregationEngine.buildSlices(snap, scopedTxs, kind, dim)
 
         val prevYm = effectiveYm.minusMonths(1)
         val prevMonthTotal = allKindWithDate
@@ -265,7 +262,7 @@ class StatisticsViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<StatisticsUiState> = combine(
-        observeLedgerDomainSnapshot(),
+        observeLedgerDomainSnapshot.observeLocalized(),
         periodTab,
         kindTab,
         dimensionTab,
@@ -283,243 +280,6 @@ class StatisticsViewModel @Inject constructor(
             ym = YearMonth.now(),
         ),
     )
-
-    private data class StatSplitUnit(
-        val sourceTx: Transaction,
-        val effectiveCents: Long,
-        val itemName: String,
-        val statsGroup: String,
-        val glyph: GlyphKind,
-        val tone: FlowerSemanticTone,
-        val stickerKind: String,
-        val stickerValue: String,
-    )
-
-    // 「有明细按明细算，无明细按主分类算」精准拆账引擎：
-    // - 购物拆账含明细时：外部「购物」不再重复计数，按各商品二级分类归集；
-    // - 明细小计 < 实付金额：差额自动归入父账单原分组兜底；
-    // - 明细小计 > 实付金额（满减/优惠券）：按占比自动折算实付，确保汇总总额与实付 100% 守恒。
-    private fun expandTransactionsForStats(txs: List<Transaction>): List<StatSplitUnit> {
-        val units = mutableListOf<StatSplitUnit>()
-        txs.forEach { tx ->
-            val validItems = tx.items.filter { it.subtotalCents > 0L && it.statsGroup.isNotBlank() }
-            if (validItems.isEmpty()) {
-                units += StatSplitUnit(
-                    sourceTx = tx,
-                    effectiveCents = tx.amountCents,
-                    itemName = tx.categoryName.ifBlank { tx.title },
-                    statsGroup = tx.statsGroup.ifBlank { tx.categoryName },
-                    glyph = tx.glyph,
-                    tone = tx.tone,
-                    stickerKind = tx.stickerKind,
-                    stickerValue = tx.stickerValue,
-                )
-            } else {
-                val itemsSum = validItems.sumOf { it.subtotalCents }
-                if (itemsSum > tx.amountCents && tx.amountCents > 0L) {
-                    val scaled = validItems.map { item ->
-                        (item.subtotalCents * tx.amountCents) / itemsSum
-                    }.toMutableList()
-                    val rem = tx.amountCents - scaled.sum()
-                    if (rem != 0L && scaled.isNotEmpty()) {
-                        val maxIdx = validItems.indices.maxByOrNull { validItems[it].subtotalCents } ?: 0
-                        scaled[maxIdx] = (scaled[maxIdx] + rem).coerceAtLeast(0L)
-                    }
-                    validItems.forEachIndexed { idx, item ->
-                        val eff = scaled[idx]
-                        if (eff > 0L) {
-                            units += StatSplitUnit(
-                                sourceTx = tx,
-                                effectiveCents = eff,
-                                itemName = item.name.ifBlank { item.categoryName },
-                                statsGroup = item.statsGroup.ifBlank { item.categoryName },
-                                glyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(tx.glyph),
-                                tone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }.getOrDefault(tx.tone),
-                                stickerKind = item.stickerKind,
-                                stickerValue = item.stickerValue,
-                            )
-                        }
-                    }
-                } else {
-                    validItems.forEach { item ->
-                        units += StatSplitUnit(
-                            sourceTx = tx,
-                            effectiveCents = item.subtotalCents,
-                            itemName = item.name.ifBlank { item.categoryName },
-                            statsGroup = item.statsGroup.ifBlank { item.categoryName },
-                            glyph = runCatching { GlyphKind.valueOf(item.glyphKey) }.getOrDefault(tx.glyph),
-                            tone = runCatching { FlowerSemanticTone.valueOf(item.toneKey) }.getOrDefault(tx.tone),
-                            stickerKind = item.stickerKind,
-                            stickerValue = item.stickerValue,
-                        )
-                    }
-                    val remainder = tx.amountCents - itemsSum
-                    if (remainder > 0L) {
-                        units += StatSplitUnit(
-                            sourceTx = tx,
-                            effectiveCents = remainder,
-                            itemName = tx.categoryName.ifBlank { tx.title },
-                            statsGroup = tx.statsGroup.ifBlank { tx.categoryName },
-                            glyph = tx.glyph,
-                            tone = tx.tone,
-                            stickerKind = tx.stickerKind,
-                            stickerValue = tx.stickerValue,
-                        )
-                    }
-                }
-            }
-        }
-        return units
-    }
-
-    private fun buildCategorySlices(
-        txs: List<Transaction>,
-        kind: StatsKindTab,
-        total: Long,
-    ): List<CategoryRankSliceUi> {
-        val presetOrder = if (kind == StatsKindTab.EXPENSE) {
-            listOf(
-                Triple("餐饮美食", GlyphKind.DINING_BOWL, FlowerSemanticTone.DINING),
-                Triple("日常购物", GlyphKind.SHOPPING_BAG, FlowerSemanticTone.SHOPPING_AMBER),
-                Triple("交通出行", GlyphKind.TRANSIT, FlowerSemanticTone.TRANSIT),
-                Triple("居住生活", GlyphKind.HOUSE_HOME, FlowerSemanticTone.PRIMARY_CONTAINER),
-                Triple("休闲玩乐", GlyphKind.GAMEPAD_PLAY, FlowerSemanticTone.SALAD_WECHAT),
-                Triple("运动健康", GlyphKind.FITNESS_DUMBBELL, FlowerSemanticTone.FITNESS_BANK),
-                Triple("人情往来", GlyphKind.GIFT_SOCIAL, FlowerSemanticTone.DINING),
-            )
-        } else {
-            listOf(
-                Triple("工资收入", GlyphKind.DOLLAR_INCOME, FlowerSemanticTone.PRIMARY_CONTAINER),
-                Triple("理财收益", GlyphKind.TREND_INVEST, FlowerSemanticTone.TRANSIT),
-                Triple("兼职副业", GlyphKind.BRIEFCASE_WORK, FlowerSemanticTone.SALAD_WECHAT),
-                Triple("报销退款", GlyphKind.RECEIPT_CHECK, FlowerSemanticTone.DINING),
-            )
-        }
-
-        val splitUnits = expandTransactionsForStats(txs)
-        val grouped = splitUnits.groupBy { it.statsGroup.ifBlank { it.itemName } }
-        val extraKeys = grouped.keys.filter { key -> presetOrder.none { it.first == key } }
-        val allMeta = presetOrder + extraKeys.map { key ->
-            val sample = grouped[key]?.firstOrNull()
-            Triple(
-                key,
-                sample?.glyph ?: if (kind == StatsKindTab.INCOME) GlyphKind.DOLLAR_INCOME else GlyphKind.COFFEE,
-                sample?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
-            )
-        }
-
-        val nonZeroOrPreset = allMeta.filter { (name, _, _) ->
-            (grouped[name]?.sumOf { it.effectiveCents } ?: 0L) > 0L
-        }
-        val maxAmount = nonZeroOrPreset.maxOfOrNull { (k, _, _) ->
-            grouped[k]?.sumOf { it.effectiveCents } ?: 0L
-        }?.coerceAtLeast(1L) ?: 1L
-
-        return nonZeroOrPreset
-            .sortedByDescending { (name, _, _) -> grouped[name]?.sumOf { it.effectiveCents } ?: 0L }
-            .mapIndexed { idx, (name, glyph, tone) ->
-                val unitList = grouped[name].orEmpty()
-                val cents = unitList.sumOf { it.effectiveCents }
-                val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
-                val bar = if (cents > 0L && total > 0L) {
-                    (cents.toFloat() / total.toFloat()).coerceIn(0.06f, 1.0f)
-                } else {
-                    0.04f
-                }
-                CategoryRankSliceUi(
-                    name = name,
-                    amountCents = cents,
-                    percent = pct,
-                    barFraction = bar,
-                    glyph = glyph,
-                    tone = tone,
-                    colorSlot = idx % 4,
-                    transactions = unitList.map { it.sourceTx }.distinctBy { it.id },
-                    subItemRanking = buildSubItemAtlasFromUnits(unitList),
-                )
-            }
-    }
-
-    private fun buildSubItemAtlasFromUnits(units: List<StatSplitUnit>): List<SubItemAtlasEntry> {
-        if (units.isEmpty()) return emptyList()
-        val grouped = units.groupBy { it.itemName }
-        val sorted = grouped.entries.sortedWith(
-            compareByDescending<Map.Entry<String, List<StatSplitUnit>>> { e -> e.value.sumOf { it.effectiveCents } }
-                .thenByDescending { it.value.size },
-        )
-        val maxCents = sorted.firstOrNull()?.value?.sumOf { it.effectiveCents }?.coerceAtLeast(1L) ?: 1L
-        return sorted.map { (itemName, list) ->
-            val cents = list.sumOf { it.effectiveCents }
-            val rep = list.firstOrNull { it.stickerKind != "GLYPH" && it.stickerValue.isNotBlank() } ?: list.first()
-            SubItemAtlasEntry(
-                name = itemName,
-                count = list.size,
-                amountCents = cents,
-                barFraction = (cents.toFloat() / maxCents.toFloat()).coerceIn(0.12f, 1f),
-                glyph = rep.glyph,
-                tone = rep.tone,
-                stickerKind = rep.stickerKind,
-                stickerValue = rep.stickerValue,
-            )
-        }
-    }
-
-    // 聚合大类下的二级单品 / 品牌排行榜（按 categoryName 归并：如瑞幸咖啡、康师傅冰红茶、牛肉面等）
-    private fun buildSubItemAtlas(txs: List<Transaction>): List<SubItemAtlasEntry> {
-        if (txs.isEmpty()) return emptyList()
-        val grouped = txs.groupBy { it.categoryName.ifBlank { it.title } }
-        val sorted = grouped.entries.sortedWith(
-            compareByDescending<Map.Entry<String, List<Transaction>>> { e -> e.value.sumOf { it.amountCents } }
-                .thenByDescending { it.value.size },
-        )
-        val maxCents = sorted.firstOrNull()?.value?.sumOf { it.amountCents }?.coerceAtLeast(1L) ?: 1L
-        return sorted.map { (itemName, list) ->
-            val cents = list.sumOf { it.amountCents }
-            val rep = list.firstOrNull { it.stickerKind != "GLYPH" && it.stickerValue.isNotBlank() } ?: list.first()
-            SubItemAtlasEntry(
-                name = itemName,
-                count = list.size,
-                amountCents = cents,
-                barFraction = (cents.toFloat() / maxCents.toFloat()).coerceIn(0.12f, 1f),
-                glyph = rep.glyph,
-                tone = rep.tone,
-                stickerKind = rep.stickerKind,
-                stickerValue = rep.stickerValue,
-            )
-        }
-    }
-
-    private fun buildEventSlices(
-        txs: List<Transaction>,
-        events: List<com.centlore.app.core.model.LifeEvent>,
-        total: Long,
-    ): List<CategoryRankSliceUi> {
-        val byEvent = txs.groupBy { it.eventId }
-        val evMap = events.associateBy { it.id }
-        val entries = byEvent.entries.sortedByDescending { e -> e.value.sumOf { it.amountCents } }
-        val maxAmount = entries.firstOrNull()?.value?.sumOf { it.amountCents }?.coerceAtLeast(1L) ?: 1L
-        return entries.mapIndexed { idx, (evId, list) ->
-            val ev = evMap[evId]
-            val cents = list.sumOf { it.amountCents }
-            val pct = if (total > 0L) ((cents * 100.0) / total).roundToInt() else 0
-            val bar = if (cents > 0L && total > 0L) {
-                (cents.toFloat() / total.toFloat()).coerceIn(0.06f, 1.0f)
-            } else {
-                0.04f
-            }
-            CategoryRankSliceUi(
-                name = ev?.name ?: "我的日常",
-                amountCents = cents,
-                percent = pct,
-                barFraction = bar,
-                glyph = ev?.glyph ?: GlyphKind.DAILY_JOURNAL,
-                tone = ev?.tone ?: FlowerSemanticTone.PRIMARY_CONTAINER,
-                colorSlot = idx % 4,
-                transactions = list,
-                subItemRanking = buildSubItemAtlas(list),
-            )
-        }
-    }
 
     fun onSelectPeriod(tab: StatsPeriodTab) {
         periodTab.value = tab
