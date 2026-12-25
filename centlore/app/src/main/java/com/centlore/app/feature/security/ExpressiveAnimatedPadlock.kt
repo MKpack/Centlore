@@ -22,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -33,6 +32,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 enum class PadlockVisualState {
     NORMAL,
@@ -42,13 +44,13 @@ enum class PadlockVisualState {
 
 /**
  * M3 Expressive 物理机械挂锁动效主角徽章：
- * - 外层为单一主角 Cookie8Sided 花盘（遵循 M3E 单屏单一异形主角规范）
+ * - 右侧锁梁脚始终锚定插在锁身右孔内作为旋转轴心（绝不两头拔出）
  * - [unlockProgress] ∈ [0f, 1f]：
- *   - 0.00f：锁钩完全插紧于锁身内（上锁态）
- *   - 0.00f → 0.56f：锁钩沿垂直轨道慢慢向上拔出
- *   - 0.56f → 1.00f：拔出后的锁钩平滑向右滑动，直至 1.00f 完全打开停在锁身右侧
- * - 错误时设置 [isSnapReset] = true 并把 [unlockProgress] 归零，锁钩以高刚度弹簧立即回弹插回原位
- * - 上锁流程（新设密码 / 修改密码新密码阶段）反向驱动 1.00f → 0.56f → 0.00f，呈现完整合锁插紧动效
+ *   - 0.00f：左侧短脚与右侧轴脚均插紧于锁身内（上锁态）
+ *   - 0.00f → 0.50f：锁梁沿右侧轴心垂直向上拔起，直至左侧短脚脱离锁身顶部（右脚仍稳插在锁身内）
+ *   - 0.50f → 1.00f：以右侧固定轴脚为垂直转轴，将锁梁 0° → 180° 向右旋转打开，直至 1.00f 完全翻开至右侧
+ * - 错误时 [isSnapReset] = true 并归零，锁梁立即逆向回旋落回原位插紧
+ * - 上锁流程（新设密码 / 修改密码新密码阶段）反向驱动 1.00f → 0.50f → 0.00f：从右侧旋回左侧正上方，再向下插紧上锁
  */
 @Composable
 fun ExpressiveAnimatedPadlockBadge(
@@ -67,7 +69,7 @@ fun ExpressiveAnimatedPadlockBadge(
         animationSpec = if (isSnapReset) {
             spring(dampingRatio = 0.62f, stiffness = 620f)
         } else {
-            spring(dampingRatio = 0.74f, stiffness = 240f)
+            spring(dampingRatio = 0.76f, stiffness = 230f)
         },
         label = "padlock_unlock_progress",
     )
@@ -126,7 +128,7 @@ fun ExpressiveAnimatedPadlockBadge(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // 旋转花盘底层（只旋转外框花盘，锁身保持端正清晰）
+        // 旋转花盘底层（只旋转外框花盘，锁身保持端正）
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -147,57 +149,81 @@ fun ExpressiveAnimatedPadlockBadge(
                 ),
         )
 
-        // 机械挂锁主体与二段式（先上移 → 再右滑）锁钩
-        Canvas(modifier = Modifier.size(size * 0.58f)) {
+        // 机械挂锁：固定右侧轴脚 + 左侧活动梁先拔出再绕右轴 0° -> 180° 旋转打开至右侧
+        Canvas(modifier = Modifier.size(size * 0.62f)) {
             val w = this.size.width
             val h = this.size.height
 
-            // 阶段 1（0.00 -> 0.56）：垂直慢慢上移拔出；阶段 2（0.56 -> 1.00）：水平向右滑开直至完全停在右侧
-            val liftPhase = (animProgress / 0.56f).coerceIn(0f, 1f)
-            val slidePhase = ((animProgress - 0.56f) / 0.44f).coerceIn(0f, 1f)
+            // 阶段 1（0.00 -> 0.50）：垂直向上拔起，左侧短脚完全离开锁身，右侧长轴脚始终锚定于锁身右孔内
+            val liftPhase = (animProgress / 0.50f).coerceIn(0f, 1f)
+            // 阶段 2（0.50 -> 1.00）：以右侧固定轴脚为转轴，将左侧梁体旋转 0° -> 180° 翻开至右侧
+            val swingPhase = ((animProgress - 0.50f) / 0.50f).coerceIn(0f, 1f)
 
-            // 锁身在锁钩右滑时轻微左移以保持整体视觉重心居中
-            val bodyShiftX = -slidePhase * w * 0.13f
-
-            val bodyW = w * 0.56f
-            val bodyH = h * 0.42f
+            val bodyW = w * 0.50f
+            val bodyH = h * 0.39f
+            // 翻开至右侧时锁身微微左移，保持整把打开后的挂锁仍在花盘视觉居中
+            val bodyShiftX = -swingPhase * w * 0.14f
             val bodyLeft = (w - bodyW) * 0.5f + bodyShiftX
-            val bodyTop = h * 0.48f
-            val bodyCorner = w * 0.11f
+            val bodyTop = h * 0.51f
+            val bodyCorner = w * 0.10f
 
-            // U 形锁钩参数
-            val shackleStroke = w * 0.088f
-            val shackleRadius = bodyW * 0.30f
-            val shackleCenterXBase = bodyLeft + bodyW * 0.5f
+            val shackleStroke = w * 0.082f
+            val shackleRadius = bodyW * 0.29f
+            val bodyCx = bodyLeft + bodyW * 0.5f
 
-            // 上移距离与右滑距离（完全打开时左腿已清晰滑至锁身右侧外部）
-            val maxLiftY = h * 0.18f
-            val maxSlideX = bodyW * 0.68f
+            // 右侧固定转轴 X（始终插在锁身右侧孔位）
+            val pivotX = bodyCx + shackleRadius
+
+            // 上移距离：足以让左短脚清晰脱离锁身顶部，而右长脚仍深插在锁身内
+            val maxLiftY = h * 0.155f
             val currentLiftY = liftPhase * maxLiftY
-            val currentSlideX = slidePhase * maxSlideX
 
-            val shackleCx = shackleCenterXBase + currentSlideX
-            val archTopY = bodyTop - shackleRadius * 1.48f - currentLiftY
-            val leftLegBottomY = bodyTop + bodyH * 0.08f - currentLiftY
-            // 右腿比左腿略长，上移阶段仍紧贴槽口导向，进入右滑后干净脱离到右侧
-            val rightLegBottomY = bodyTop + bodyH * 0.14f - currentLiftY * 0.82f - slidePhase * h * 0.04f
+            // 绕右轴 3D 透视旋转角 θ ∈ [0, π]
+            val theta = swingPhase * PI.toFloat()
+            val cosT = cos(theta)
+            val sinT = sin(theta)
+
+            // 自由端（原左脚）相对右轴的水平投影跨度：-2R (闭合左侧) → 0 (90°正对前方) → +2R (180°完全翻开至右侧)
+            val rx = -shackleRadius * cosT
+            val midX = pivotX + rx
+            val freeX = pivotX + 2f * rx
+
+            // 锁梁拱肩与拱顶高度（绕垂直轴旋转时高度保持恒定）
+            val shoulderY = bodyTop - h * 0.04f - currentLiftY
+            val archPeakY = shoulderY - shackleRadius
+
+            // 右轴脚底部：始终深插于锁身内部（绝不脱离）
+            val rightPivotBottomY = bodyTop + bodyH * 0.24f
+            // 左侧自由短脚底部：闭合时插在锁身内，上移阶段拔出至锁身顶部上方，旋转至 90° 时微带 3D 透视弧度
+            val freeLegBottomY = (bodyTop + bodyH * 0.14f) - currentLiftY * 1.18f + sinT * h * 0.018f
+
+            // 标准双四分之一圆弧三次贝塞尔拟合系数 κ
+            val kappa = 0.5522848f
 
             val shacklePath = Path().apply {
-                // 左腿自下而上 → 半圆拱顶 → 右腿向下
-                moveTo(shackleCx - shackleRadius, leftLegBottomY)
-                lineTo(shackleCx - shackleRadius, archTopY + shackleRadius)
+                // 从深插锁身内的右侧固定轴脚起笔 → 垂直向上 → 绕右轴旋转的半圆拱 → 自由端短脚
+                moveTo(pivotX, rightPivotBottomY)
+                lineTo(pivotX, shoulderY)
                 cubicTo(
-                    shackleCx - shackleRadius,
-                    archTopY,
-                    shackleCx + shackleRadius,
-                    archTopY,
-                    shackleCx + shackleRadius,
-                    archTopY + shackleRadius,
+                    pivotX,
+                    shoulderY - shackleRadius * kappa,
+                    midX - rx * kappa,
+                    archPeakY,
+                    midX,
+                    archPeakY,
                 )
-                lineTo(shackleCx + shackleRadius, rightLegBottomY)
+                cubicTo(
+                    midX + rx * kappa,
+                    archPeakY,
+                    freeX,
+                    shoulderY - shackleRadius * kappa,
+                    freeX,
+                    shoulderY,
+                )
+                lineTo(freeX, freeLegBottomY)
             }
 
-            // 先绘制锁钩，再绘制实心锁身，让插紧状态呈现出真实机械咬合层次
+            // 先绘锁梁再绘实心锁身，自然遮挡插入锁孔的轴脚与闭合时的左脚，呈现真实插接纵深
             drawPath(
                 path = shacklePath,
                 color = lockTint,
@@ -216,20 +242,20 @@ fun ExpressiveAnimatedPadlockBadge(
                 cornerRadius = CornerRadius(bodyCorner, bodyCorner),
             )
 
-            // 锁芯钥匙孔（用底色反挖，增强精致金属/M3E 质感）
+            // 锁芯钥匙孔（用底色反挖）
             val keyholeColor = containerColor
-            val keyholeCx = bodyLeft + bodyW * 0.5f
+            val keyholeCx = bodyCx
             val keyholeCy = bodyTop + bodyH * 0.43f
             drawCircle(
                 color = keyholeColor,
-                radius = w * 0.052f,
+                radius = w * 0.048f,
                 center = Offset(keyholeCx, keyholeCy),
             )
             drawLine(
                 color = keyholeColor,
                 start = Offset(keyholeCx, keyholeCy + w * 0.02f),
                 end = Offset(keyholeCx, bodyTop + bodyH * 0.72f),
-                strokeWidth = w * 0.056f,
+                strokeWidth = w * 0.052f,
                 cap = StrokeCap.Round,
             )
         }
@@ -237,19 +263,20 @@ fun ExpressiveAnimatedPadlockBadge(
 }
 
 /**
- * 计算「解锁过程」中当前输入位数对应的锁钩进度（0f -> 0.80f；校验通过后再推进至 1.0f 完全打开到右侧）
+ * 计算「解锁过程」中当前输入位数对应的挂锁进度（0f -> 0.78f；校验通过后再推进至 1.0f 完全旋开至右侧）
+ * - 0.00f -> 0.50f：左侧短脚从插紧慢慢向上拔出（右侧轴脚始终插在锁身内）
+ * - 0.50f -> 0.78f：临近输完开始以右脚为轴向右旋转，正确后旋至 1.00f（180° 完全打开到右侧）
  */
 internal fun computeUnlockingProgress(filledCount: Int, totalLength: Int): Float {
     if (totalLength <= 0 || filledCount <= 0) return 0f
     val ratio = (filledCount.toFloat() / totalLength.toFloat()).coerceIn(0f, 1f)
-    // 前 ~70% 位数完成上移（0 -> 0.56），临近输完开始向右滑动（0.56 -> 0.80）
-    return ratio * 0.80f
+    return ratio * 0.78f
 }
 
 /**
  * 计算「上锁过程」（输入新密码 + 确认新密码）中当前进度（1.0f -> 0.0f）：
- * - 第一步输入新密码：锁钩从最右侧 1.0f 慢慢向左滑回锁身正上方 0.56f
- * - 第二步确认新密码：锁钩从 0.56f 慢慢向下插入至 0.14f，确认无误后推进至 0.0f 完全插紧
+ * - 第一步输入新密码：以右脚为轴，从右侧打开态 1.0f 慢慢向左旋回左侧正上方 0.50f
+ * - 第二步确认新密码：从 0.50f 慢慢向下插入锁孔至 0.10f，确认一致后落至 0.0f 完全插紧
  */
 internal fun computeLockingProgress(
     isConfirmStage: Boolean,
@@ -259,10 +286,10 @@ internal fun computeLockingProgress(
     if (totalLength <= 0) return 1f
     val ratio = (filledCount.toFloat() / totalLength.toFloat()).coerceIn(0f, 1f)
     return if (!isConfirmStage) {
-        // 1.0f -> 0.56f（从右侧逐步向左滑回正上方）
-        1f - ratio * 0.44f
+        // 1.0f -> 0.50f（绕右轴从右侧 180° 旋回 0° 对准左孔）
+        1f - ratio * 0.50f
     } else {
-        // 0.56f -> 0.12f（向下插入锁孔，最终确认时落到 0.0f 完全插紧）
-        0.56f - ratio * 0.44f
+        // 0.50f -> 0.10f（向下插入锁孔，最终确认时落到 0.0f 完全插紧）
+        0.50f - ratio * 0.40f
     }
 }
