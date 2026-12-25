@@ -110,24 +110,52 @@ fun PinSetupRoute(
     var currentInput by remember { mutableStateOf("") }
     var isAdvancing by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var lockOverrideProgress by remember(mode) { mutableStateOf<Float?>(null) }
+    var padlockVisualState by remember(mode) { mutableStateOf(PadlockVisualState.NORMAL) }
+    var isSnapReset by remember(mode) { mutableStateOf(false) }
 
     val shakeOffset = remember { Animatable(0f) }
 
-    fun triggerErrorShake(message: String) {
+    val activePinLength = when (stage) {
+        PinSetupStage.VERIFY_OLD -> settings.pinLength.coerceIn(4, 6)
+        PinSetupStage.ENTER_NEW, PinSetupStage.CONFIRM_NEW -> desiredLength
+    }
+
+    // 密码设置/修改/关闭物理挂锁进度：
+    // - VERIFY_OLD（输入原密码 / 关闭验证）：解锁动效（0f 插紧 → 上移 → 1f 完全滑至右侧打开）
+    // - ENTER_NEW + CONFIRM_NEW（设置新密码）：上锁动效（1f 右侧打开 → 左滑回正上方 → 0f 插入锁紧）
+    val computedLockProgress = when (stage) {
+        PinSetupStage.VERIFY_OLD -> computeUnlockingProgress(currentInput.length, activePinLength)
+        PinSetupStage.ENTER_NEW -> computeLockingProgress(
+            isConfirmStage = false,
+            filledCount = currentInput.length,
+            totalLength = activePinLength,
+        )
+        PinSetupStage.CONFIRM_NEW -> computeLockingProgress(
+            isConfirmStage = true,
+            filledCount = currentInput.length,
+            totalLength = activePinLength,
+        )
+    }
+    val effectiveLockProgress = lockOverrideProgress ?: computedLockProgress
+
+    fun triggerErrorShake(message: String, resetToOpen: Boolean = false) {
         errorMsg = message
         currentInput = ""
+        isSnapReset = true
+        lockOverrideProgress = if (resetToOpen) 1f else 0f
+        padlockVisualState = PadlockVisualState.ERROR
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
             shakeOffset.snapTo(0f)
             listOf(-18f, 18f, -12f, 12f, -5f, 0f).forEach { target ->
                 shakeOffset.animateTo(target, animationSpec = tween(42))
             }
+            delay(180)
+            padlockVisualState = PadlockVisualState.NORMAL
+            lockOverrideProgress = null
+            isSnapReset = false
         }
-    }
-
-    val activePinLength = when (stage) {
-        PinSetupStage.VERIFY_OLD -> settings.pinLength.coerceIn(4, 6)
-        PinSetupStage.ENTER_NEW, PinSetupStage.CONFIRM_NEW -> desiredLength
     }
 
     val stepPillText = when (mode) {
@@ -158,43 +186,65 @@ fun PinSetupRoute(
 
     fun handlePinComplete(completed: String) {
         isAdvancing = true
+        isSnapReset = false
         scope.launch {
-            // 让末位花盘圆点与徽章旋转动效完整跑完再切换步骤或关闭页面
-            delay(260)
+            // 先让末位密码点与锁钩位移平稳落地
+            delay(200)
             when (stage) {
                 PinSetupStage.VERIFY_OLD -> {
                     if (mode == PinSetupMode.DISABLE) {
                         when (val res = viewModel.disablePin(completed)) {
                             PinVerificationResult.Success -> {
-                                delay(80)
+                                // 验证成功：锁钩完全滑到右侧打开，定格缓冲后返回
+                                lockOverrideProgress = 1f
+                                padlockVisualState = PadlockVisualState.CONFIRMED
+                                delay(420)
                                 onCompleted()
                             }
                             is PinVerificationResult.InvalidPin -> {
                                 isAdvancing = false
-                                triggerErrorShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
+                                triggerErrorShake(
+                                    context.getString(R.string.security_pin_wrong_format, res.remainingAttempts),
+                                    resetToOpen = false,
+                                )
                             }
                             is PinVerificationResult.LockedOut -> {
                                 isAdvancing = false
-                                triggerErrorShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
+                                triggerErrorShake(
+                                    context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds),
+                                    resetToOpen = false,
+                                )
                             }
                             PinVerificationResult.PinNotConfigured -> onCompleted()
                         }
                     } else {
                         when (val res = viewModel.verifyOldPinOnly(completed)) {
                             PinVerificationResult.Success -> {
+                                // 修改密码第 1 步：原密码正确 → 完整播放「解锁滑至最右侧」动效，再无缝进入「上锁设置新密码」
+                                lockOverrideProgress = 1f
+                                padlockVisualState = PadlockVisualState.CONFIRMED
+                                delay(440)
                                 verifiedOldPin = completed
                                 currentInput = ""
                                 errorMsg = null
                                 stage = PinSetupStage.ENTER_NEW
+                                padlockVisualState = PadlockVisualState.NORMAL
+                                lockOverrideProgress = null
                                 isAdvancing = false
                             }
                             is PinVerificationResult.InvalidPin -> {
                                 isAdvancing = false
-                                triggerErrorShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
+                                triggerErrorShake(
+                                    context.getString(R.string.security_pin_wrong_format, res.remainingAttempts),
+                                    resetToOpen = false,
+                                )
                             }
                             is PinVerificationResult.LockedOut -> {
                                 isAdvancing = false
-                                triggerErrorShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
+                                triggerErrorShake(
+                                    context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds),
+                                    resetToOpen = false,
+                                )
                             }
                             PinVerificationResult.PinNotConfigured -> onBack()
                         }
@@ -202,6 +252,8 @@ fun PinSetupRoute(
                 }
 
                 PinSetupStage.ENTER_NEW -> {
+                    // 新密码第 1 次输完：锁钩已平滑滑至锁身正上方，切至确认步准备向下插入锁紧
+                    delay(140)
                     firstNewPin = completed
                     currentInput = ""
                     errorMsg = null
@@ -214,32 +266,50 @@ fun PinSetupRoute(
                         firstNewPin = ""
                         stage = PinSetupStage.ENTER_NEW
                         isAdvancing = false
-                        triggerErrorShake(context.getString(R.string.security_pin_mismatch_error))
+                        triggerErrorShake(
+                            context.getString(R.string.security_pin_mismatch_error),
+                            resetToOpen = true,
+                        )
                         return@launch
                     }
                     if (mode == PinSetupMode.ENABLE) {
                         val res = viewModel.enablePin(completed)
                         if (res.isSuccess) {
-                            delay(80)
+                            // 确认成功：锁钩完全插紧上锁，主题色高亮定格后返回
+                            lockOverrideProgress = 0f
+                            padlockVisualState = PadlockVisualState.CONFIRMED
+                            delay(420)
                             onCompleted()
                         } else {
                             isAdvancing = false
-                            triggerErrorShake(res.exceptionOrNull()?.message ?: context.getString(R.string.security_pin_rule_error))
+                            triggerErrorShake(
+                                res.exceptionOrNull()?.message ?: context.getString(R.string.security_pin_rule_error),
+                                resetToOpen = true,
+                            )
                         }
                     } else {
                         when (val res = viewModel.changePin(verifiedOldPin, completed)) {
                             PinVerificationResult.Success -> {
-                                delay(80)
+                                // 修改密码确认成功：锁钩完全插紧上锁，主题色高亮定格后返回
+                                lockOverrideProgress = 0f
+                                padlockVisualState = PadlockVisualState.CONFIRMED
+                                delay(420)
                                 onCompleted()
                             }
                             is PinVerificationResult.InvalidPin -> {
                                 stage = PinSetupStage.VERIFY_OLD
                                 isAdvancing = false
-                                triggerErrorShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
+                                triggerErrorShake(
+                                    context.getString(R.string.security_pin_wrong_format, res.remainingAttempts),
+                                    resetToOpen = false,
+                                )
                             }
                             is PinVerificationResult.LockedOut -> {
                                 isAdvancing = false
-                                triggerErrorShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
+                                triggerErrorShake(
+                                    context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds),
+                                    resetToOpen = false,
+                                )
                             }
                             PinVerificationResult.PinNotConfigured -> onBack()
                         }
@@ -250,11 +320,6 @@ fun PinSetupRoute(
     }
 
     val cs = MaterialTheme.colorScheme
-    val heroRotation by animateFloatAsState(
-        targetValue = currentInput.length * 15f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "pin_hero_rotate",
-    )
 
     CentloreCanvas {
         Column(
@@ -299,25 +364,16 @@ fun PinSetupRoute(
                 }
             }
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(24.dp))
 
-            // 单屏主角：96dp M3E 八瓣花盘盾牌徽章
-            Box(
-                modifier = Modifier
-                    .size(92.dp)
-                    .graphicsLayer {
-                        translationX = shakeOffset.value
-                        rotationZ = heroRotation
-                    }
-                    .clip(centloreCookie8Shape())
-                    .background(cs.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                LockShieldIcon(
-                    tint = cs.primary,
-                    size = 38.dp,
-                )
-            }
+            // 单屏主角：M3E 机械挂锁动画徽章（原密码解锁上移右滑 / 新密码从右滑回并向下插紧上锁）
+            ExpressiveAnimatedPadlockBadge(
+                unlockProgress = effectiveLockProgress,
+                visualState = padlockVisualState,
+                isSnapReset = isSnapReset,
+                shakeOffsetX = shakeOffset.value,
+                size = 104.dp,
+            )
 
             Spacer(Modifier.height(20.dp))
 

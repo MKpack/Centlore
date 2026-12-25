@@ -704,6 +704,9 @@
     <string name="security_face_enabled_toast">面容解锁已开启</string>
     <string name="security_timeout_section">重新验证间隔</string>
     <string name="security_timeout_row_title">自动重锁时长</string>
+    <string name="security_timeout_dropdown_hint">离开或超时后重新验证</string>
+    <string name="security_timeout_tag_instant">立即</string>
+    <string name="security_timeout_tag_session">单次会话</string>
     <string name="security_timeout_zero_dropdown">0 分钟（每次进入）</string>
     <string name="security_timeout_minutes_format">%1$d 分钟</string>
     <string name="security_timeout_immediate">每次进入</string>

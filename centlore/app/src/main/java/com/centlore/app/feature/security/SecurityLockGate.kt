@@ -213,10 +213,17 @@ fun ProtectedLockOverlay(
     var pinInput by remember(destination) { mutableStateOf("") }
     var isPinCompleting by remember(destination) { mutableStateOf(false) }
     var errorMessage by remember(destination) { mutableStateOf<String?>(null) }
+    var lockOverrideProgress by remember(destination) { mutableStateOf<Float?>(null) }
+    var padlockVisualState by remember(destination) { mutableStateOf(PadlockVisualState.NORMAL) }
+    var isSnapReset by remember(destination) { mutableStateOf(false) }
     var biometricPromptActive by remember(destination) { mutableStateOf(false) }
     var cancelActivePrompt by remember(destination) { mutableStateOf<(() -> Unit)?>(null) }
     var biometricAttemptSeq by remember(destination) { mutableIntStateOf(0) }
     val shakeOffset = remember { Animatable(0f) }
+
+    val targetPinLen = settings.pinLength.coerceIn(4, 6)
+    val effectiveLockProgress = lockOverrideProgress
+        ?: computeUnlockingProgress(pinInput.length, targetPinLen)
 
     DisposableEffect(lifecycleOwner, destination) {
         val observer = LifecycleEventObserver { _, _ ->
@@ -247,12 +254,19 @@ fun ProtectedLockOverlay(
     fun triggerPinShake(msg: String) {
         errorMessage = msg
         pinInput = ""
+        isSnapReset = true
+        lockOverrideProgress = 0f
+        padlockVisualState = PadlockVisualState.ERROR
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
             shakeOffset.snapTo(0f)
             listOf(-18f, 18f, -12f, 12f, -5f, 0f).forEach { target ->
                 shakeOffset.animateTo(target, animationSpec = tween(42))
             }
+            delay(180)
+            padlockVisualState = PadlockVisualState.NORMAL
+            lockOverrideProgress = null
+            isSnapReset = false
         }
     }
 
@@ -270,7 +284,11 @@ fun ProtectedLockOverlay(
                 biometricPromptActive = false
                 cancelActivePrompt = null
                 scope.launch {
+                    isSnapReset = false
+                    lockOverrideProgress = 1f
+                    padlockVisualState = PadlockVisualState.CONFIRMED
                     viewModel.unlockWithBiometric(destination)
+                    delay(340)
                     onUnlocked()
                 }
             },
@@ -295,11 +313,6 @@ fun ProtectedLockOverlay(
     }
 
     val cs = MaterialTheme.colorScheme
-    val heroRotation by animateFloatAsState(
-        targetValue = pinInput.length * 15f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "lock_hero_rotate",
-    )
 
     // 最外层全屏拦截触摸，确保绝不穿透到底部 Tab 栏或页面内容
     Box(
@@ -335,39 +348,17 @@ fun ProtectedLockOverlay(
                     }
                 }
 
-                Spacer(Modifier.height(if (settings.isPinEnabled) 24.dp else 72.dp))
+                Spacer(Modifier.height(if (settings.isPinEnabled) 22.dp else 68.dp))
 
-                // M3E 主角花盘锁徽章
-                val heroInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .size(if (settings.isPinEnabled) 88.dp else 132.dp)
-                        .graphicsLayer {
-                            translationX = shakeOffset.value
-                            rotationZ = heroRotation
-                        }
-                        .centlorePressScale(heroInteraction)
-                        .clip(centloreCookie8Shape())
-                        .background(cs.primaryContainer)
-                        .then(
-                            if (biometricEnabledForUser) {
-                                Modifier.clickable(
-                                    interactionSource = heroInteraction,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { launchBiometricPrompt() },
-                                )
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LockShieldIcon(
-                        tint = cs.primary,
-                        size = if (settings.isPinEnabled) 36.dp else 54.dp,
-                    )
-                }
+                // M3E 物理机械挂锁主角（从插紧 → 慢慢上移 → 往右滑开；错误立刻回弹原位，正确完全滑到右侧）
+                ExpressiveAnimatedPadlockBadge(
+                    unlockProgress = effectiveLockProgress,
+                    visualState = padlockVisualState,
+                    isSnapReset = isSnapReset,
+                    shakeOffsetX = shakeOffset.value,
+                    size = if (settings.isPinEnabled) 104.dp else 132.dp,
+                    onClick = if (biometricEnabledForUser) ({ launchBiometricPrompt() }) else null,
+                )
 
                 Spacer(Modifier.height(20.dp))
 
@@ -428,20 +419,23 @@ fun ProtectedLockOverlay(
                         onLeftActionClick = { launchBiometricPrompt() },
                         onDigitClick = { digit ->
                             if (isPinCompleting) return@ExpressivePinKeypad
+                            isSnapReset = false
                             errorMessage = null
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val targetLen = settings.pinLength.coerceIn(4, 6)
-                            if (pinInput.length < targetLen) {
+                            if (pinInput.length < targetPinLen) {
                                 val next = pinInput + digit
                                 pinInput = next
-                                if (next.length == targetLen) {
+                                if (next.length == targetPinLen) {
                                     isPinCompleting = true
                                     scope.launch {
-                                        // 让最后一位花盘圆点弹跳与徽章旋转动效完整收尾，再平滑进入目标页面
-                                        delay(260)
+                                        // 先让末位密码点与锁钩上移右滑动效落地
+                                        delay(200)
                                         when (val res = viewModel.verifyWithPin(next, destination)) {
                                             PinVerificationResult.Success -> {
-                                                delay(80)
+                                                // 校验通过：锁钩完全滑至右侧打开 + 主题色高光定格缓冲后进入页面
+                                                lockOverrideProgress = 1f
+                                                padlockVisualState = PadlockVisualState.CONFIRMED
+                                                delay(420)
                                                 onUnlocked()
                                             }
                                             is PinVerificationResult.InvalidPin -> {
