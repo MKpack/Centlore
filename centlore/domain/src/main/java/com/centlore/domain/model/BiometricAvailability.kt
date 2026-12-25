@@ -4,6 +4,7 @@ enum class BiometricAvailability {
     AVAILABLE,
     NOT_ENROLLED,
     NO_HARDWARE,
+    LOCKSCREEN_ONLY,
     UNAVAILABLE,
 }
 

@@ -48,7 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
@@ -65,6 +68,7 @@ import com.centlore.domain.model.SecurityLockSettings
 import com.centlore.domain.repository.SecurityLockRepository
 import com.centlore.domain.usecase.VerifyPageAccessUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -81,6 +85,12 @@ class SecurityGateViewModel @Inject constructor(
         securityLockRepository.observeSessionUnlockedDestinations()
 
     fun currentSettings(): SecurityLockSettings = securityLockRepository.currentLockSettings()
+
+    fun currentUnlockedDestinations(): Set<ProtectedDestination> =
+        securityLockRepository.currentUnlockedDestinations()
+
+    fun isUnlockRequiredSync(destination: ProtectedDestination): Boolean =
+        securityLockRepository.isUnlockRequiredSync(destination)
 
     suspend fun needsUnlock(destination: ProtectedDestination): Boolean =
         verifyPageAccessUseCase.needsUnlock(destination)
@@ -108,8 +118,8 @@ class SecurityGateViewModel @Inject constructor(
         onSuccess: () -> Unit,
         onCanceled: () -> Unit,
         onError: (String) -> Unit,
-    ) {
-        biometricAuthenticator.authenticate(
+    ): () -> Unit {
+        return biometricAuthenticator.authenticate(
             activity = activity,
             title = title,
             subtitle = "",
@@ -131,11 +141,12 @@ fun ProtectedPageGate(
     content: @Composable () -> Unit,
 ) {
     val initialSettings = remember { viewModel.currentSettings() }
+    val initialUnlocked = remember { viewModel.currentUnlockedDestinations() }
     val settings by viewModel.lockSettings.collectAsState(initial = initialSettings)
-    val unlockedSet by viewModel.unlockedDestinations.collectAsState(initial = emptySet())
+    val unlockedSet by viewModel.unlockedDestinations.collectAsState(initial = initialUnlocked)
 
     var needsUnlock by remember(destination, settings, unlockedSet) {
-        mutableStateOf(settings.requiresUnlockFor(destination) && destination !in unlockedSet)
+        mutableStateOf(viewModel.isUnlockRequiredSync(destination))
     }
 
     LaunchedEffect(destination, settings, unlockedSet) {
@@ -179,8 +190,13 @@ fun ProtectedLockOverlay(
 ) {
     val context = LocalContext.current
     val activity = context as? FragmentActivity
+    val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
 
     val capabilities = remember { viewModel.checkCapabilities() }
     val biometricEnabledForUser = (settings.isFingerprintEnabled && capabilities.fingerprintAvailable) ||
@@ -195,10 +211,31 @@ fun ProtectedLockOverlay(
     }
 
     var pinInput by remember(destination) { mutableStateOf("") }
+    var isPinCompleting by remember(destination) { mutableStateOf(false) }
     var errorMessage by remember(destination) { mutableStateOf<String?>(null) }
     var biometricPromptActive by remember(destination) { mutableStateOf(false) }
+    var cancelActivePrompt by remember(destination) { mutableStateOf<(() -> Unit)?>(null) }
     var biometricAttemptSeq by remember(destination) { mutableIntStateOf(0) }
     val shakeOffset = remember { Animatable(0f) }
+
+    DisposableEffect(lifecycleOwner, destination) {
+        val observer = LifecycleEventObserver { _, _ ->
+            val nowResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            isResumed = nowResumed
+            if (!nowResumed) {
+                cancelActivePrompt?.invoke()
+                cancelActivePrompt = null
+                biometricPromptActive = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            cancelActivePrompt?.invoke()
+            cancelActivePrompt = null
+            biometricPromptActive = false
+        }
+    }
 
     val bioTitle = stringResource(R.string.security_unlock_title_format, destination.displayName)
     val negativeBtnText = if (settings.isPinEnabled) {
@@ -224,13 +261,14 @@ fun ProtectedLockOverlay(
         if (!biometricEnabledForUser || biometricPromptActive) return
         biometricPromptActive = true
         errorMessage = null
-        viewModel.authenticateBiometric(
+        cancelActivePrompt = viewModel.authenticateBiometric(
             activity = host,
             title = bioTitle,
             negativeButtonText = negativeBtnText,
             preferStrongOnly = preferStrongOnly,
             onSuccess = {
                 biometricPromptActive = false
+                cancelActivePrompt = null
                 scope.launch {
                     viewModel.unlockWithBiometric(destination)
                     onUnlocked()
@@ -239,17 +277,19 @@ fun ProtectedLockOverlay(
             onCanceled = {
                 // 关键修复：点击外部或取消绝不放行，停留在当前锁屏界面等待用户重新验证或改输密码
                 biometricPromptActive = false
+                cancelActivePrompt = null
             },
             onError = { msg ->
                 biometricPromptActive = false
+                cancelActivePrompt = null
                 errorMessage = msg
             },
         )
     }
 
-    // 每次进入未解锁目标页面（destination 或 attemptSeq 变化）可靠拉起一次生物识别
-    LaunchedEffect(destination, biometricEnabledForUser, biometricAttemptSeq) {
-        if (biometricEnabledForUser) {
+    // 仅当前台页面真正处于 RESUMED 状态时才拉起生物识别，避免后台栈页面提前偷弹
+    LaunchedEffect(destination, biometricEnabledForUser, isResumed, biometricAttemptSeq) {
+        if (biometricEnabledForUser && isResumed) {
             launchBiometricPrompt()
         }
     }
@@ -387,6 +427,7 @@ fun ProtectedLockOverlay(
                         leftActionLabel = if (biometricEnabledForUser) bioLabel else null,
                         onLeftActionClick = { launchBiometricPrompt() },
                         onDigitClick = { digit ->
+                            if (isPinCompleting) return@ExpressivePinKeypad
                             errorMessage = null
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val targetLen = settings.pinLength.coerceIn(4, 6)
@@ -394,20 +435,33 @@ fun ProtectedLockOverlay(
                                 val next = pinInput + digit
                                 pinInput = next
                                 if (next.length == targetLen) {
+                                    isPinCompleting = true
                                     scope.launch {
+                                        // 让最后一位花盘圆点弹跳与徽章旋转动效完整收尾，再平滑进入目标页面
+                                        delay(260)
                                         when (val res = viewModel.verifyWithPin(next, destination)) {
-                                            PinVerificationResult.Success -> onUnlocked()
-                                            is PinVerificationResult.InvalidPin ->
+                                            PinVerificationResult.Success -> {
+                                                delay(80)
+                                                onUnlocked()
+                                            }
+                                            is PinVerificationResult.InvalidPin -> {
+                                                isPinCompleting = false
                                                 triggerPinShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
-                                            is PinVerificationResult.LockedOut ->
+                                            }
+                                            is PinVerificationResult.LockedOut -> {
+                                                isPinCompleting = false
                                                 triggerPinShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
-                                            PinVerificationResult.PinNotConfigured -> onUnlocked()
+                                            }
+                                            PinVerificationResult.PinNotConfigured -> {
+                                                onUnlocked()
+                                            }
                                         }
                                     }
                                 }
                             }
                         },
                         onBackspaceClick = {
+                            if (isPinCompleting) return@ExpressivePinKeypad
                             errorMessage = null
                             if (pinInput.isNotEmpty()) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

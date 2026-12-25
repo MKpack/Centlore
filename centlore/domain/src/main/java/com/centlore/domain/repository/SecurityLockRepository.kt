@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface SecurityLockRepository {
     fun currentLockSettings(): SecurityLockSettings
+    fun currentUnlockedDestinations(): Set<ProtectedDestination>
+    fun isUnlockRequiredSync(destination: ProtectedDestination): Boolean
     fun observeLockSettings(): Flow<SecurityLockSettings>
     fun observeSessionUnlockedDestinations(): Flow<Set<ProtectedDestination>>
 

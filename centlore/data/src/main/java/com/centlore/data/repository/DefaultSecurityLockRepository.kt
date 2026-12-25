@@ -74,13 +74,10 @@ internal class DefaultSecurityLockRepository(
 
     override fun currentLockSettings(): SecurityLockSettings = lockSettingsState.value
 
-    override fun observeLockSettings(): Flow<SecurityLockSettings> = lockSettingsState
+    override fun currentUnlockedDestinations(): Set<ProtectedDestination> = _sessionUnlocked.value
 
-    override fun observeSessionUnlockedDestinations(): Flow<Set<ProtectedDestination>> =
-        _sessionUnlocked.asStateFlow()
-
-    override suspend fun isUnlockRequiredNow(destination: ProtectedDestination): Boolean {
-        val settings = observeLockSettings().first()
+    override fun isUnlockRequiredSync(destination: ProtectedDestination): Boolean {
+        val settings = lockSettingsState.value
         if (!settings.requiresUnlockFor(destination)) return false
 
         val unlockedAt = unlockedAtByDestination[destination] ?: return true
@@ -99,6 +96,17 @@ internal class DefaultSecurityLockRepository(
                 }
             }
         }
+    }
+
+    override fun observeLockSettings(): Flow<SecurityLockSettings> = lockSettingsState
+
+    override fun observeSessionUnlockedDestinations(): Flow<Set<ProtectedDestination>> =
+        _sessionUnlocked.asStateFlow()
+
+    override suspend fun isUnlockRequiredNow(destination: ProtectedDestination): Boolean {
+        // 确保已读取最新偏好，再做同步过期校验
+        observeLockSettings().first()
+        return isUnlockRequiredSync(destination)
     }
 
     override suspend fun configurePin(rawPin: String) {
@@ -226,7 +234,7 @@ internal class DefaultSecurityLockRepository(
     }
 
     override suspend fun setAutoLockTimeoutSeconds(seconds: Int) {
-        val normalized = if (seconds < 0) -1 else seconds.coerceIn(0, 3600)
+        val normalized = if (seconds < 0) -1 else seconds.coerceIn(0, 6000)
         context.centloreSecurityDataStore.edit { prefs ->
             prefs[KEY_AUTO_LOCK_TIMEOUT_SEC] = normalized
         }

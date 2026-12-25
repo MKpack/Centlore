@@ -622,8 +622,9 @@ private fun MainTabsPagerShell(
     var activeHomeScopeEventId by remember { mutableStateOf(initialHomeEventScope) }
 
     val initialLockSettings = remember { securityGateViewModel.currentSettings() }
+    val initialUnlocked = remember { securityGateViewModel.currentUnlockedDestinations() }
     val lockSettings by securityGateViewModel.lockSettings.collectAsState(initial = initialLockSettings)
-    val unlockedDestinations by securityGateViewModel.unlockedDestinations.collectAsState(initial = emptySet())
+    val unlockedDestinations by securityGateViewModel.unlockedDestinations.collectAsState(initial = initialUnlocked)
 
     val activeTab = MainTab.entries[pagerState.currentPage]
     val activeTabDestination = when (activeTab) {
@@ -636,9 +637,7 @@ private fun MainTabsPagerShell(
     var previousTabDestination by remember { mutableStateOf<ProtectedDestination?>(null) }
     var activeTabLocked by remember(activeTabDestination, lockSettings, unlockedDestinations) {
         mutableStateOf(
-            activeTabDestination != null &&
-                lockSettings.requiresUnlockFor(activeTabDestination) &&
-                activeTabDestination !in unlockedDestinations,
+            activeTabDestination != null && securityGateViewModel.isUnlockRequiredSync(activeTabDestination),
         )
     }
 

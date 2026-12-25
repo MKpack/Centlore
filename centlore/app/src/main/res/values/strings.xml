@@ -696,12 +696,16 @@
     <string name="security_biometric_skip_pin_hint">可免密码直接开启</string>
     <string name="security_state_on">已开启</string>
     <string name="security_bio_not_enrolled">系统未录入</string>
+    <string name="security_bio_lockscreen_only">当前机型仅锁屏支持，未向应用开放</string>
     <string name="security_bio_unsupported">当前设备不支持</string>
     <string name="security_verify_fingerprint_enable">验证指纹以开启</string>
     <string name="security_verify_face_enable">验证面容以开启</string>
     <string name="security_fingerprint_enabled_toast">指纹解锁已开启</string>
     <string name="security_face_enabled_toast">面容解锁已开启</string>
     <string name="security_timeout_section">重新验证间隔</string>
+    <string name="security_timeout_row_title">自动重锁时长</string>
+    <string name="security_timeout_zero_dropdown">0 分钟（每次进入）</string>
+    <string name="security_timeout_minutes_format">%1$d 分钟</string>
     <string name="security_timeout_immediate">每次进入</string>
     <string name="security_timeout_1m">1 分钟</string>
     <string name="security_timeout_5m">5 分钟</string>

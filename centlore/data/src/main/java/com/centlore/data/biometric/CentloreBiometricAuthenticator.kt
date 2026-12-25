@@ -29,15 +29,44 @@ class CentloreBiometricAuthenticator(
         } else {
             if (strongRes == BiometricAvailability.AVAILABLE) strongRes else weakRes
         }
-        val faceAvailability = if (!hasFaceHw) {
-            BiometricAvailability.NO_HARDWARE
-        } else {
-            weakRes
+        val faceAvailability = when {
+            !hasFaceHw -> BiometricAvailability.NO_HARDWARE
+            weakRes != BiometricAvailability.AVAILABLE -> weakRes
+            else -> resolveAppFaceAvailability(hasFingerprintHw)
         }
         return BiometricCapabilities(
             fingerprint = fpAvailability,
             face = faceAvailability,
         )
+    }
+
+    // Android Class 1（2D 便捷人脸）仅允许锁屏使用，系统不对第三方应用开放 BiometricPrompt；
+    // Android 12+ 通过平台 BiometricManager.getStrings(BIOMETRIC_WEAK) 准确甄别系统实际向应用开放的生物模态
+    private fun resolveAppFaceAvailability(
+        hasFingerprintHw: Boolean,
+    ): BiometricAvailability {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val platformManager = appContext.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+            val strings = runCatching {
+                platformManager?.getStrings(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            }.getOrNull()
+            val combined = listOfNotNull(
+                strings?.buttonLabel?.toString(),
+                strings?.settingName?.toString(),
+                strings?.promptMessage?.toString(),
+            ).joinToString(" ").lowercase()
+
+            if (combined.isNotBlank()) {
+                val mentionsFaceOrMulti = listOf("face", "面容", "人脸", "biometric", "生物").any { it in combined }
+                val mentionsOnlyFingerprint = hasFingerprintHw &&
+                    listOf("fingerprint", "指纹").any { it in combined } &&
+                    !mentionsFaceOrMulti
+                if (mentionsOnlyFingerprint) {
+                    return BiometricAvailability.LOCKSCREEN_ONLY
+                }
+            }
+        }
+        return BiometricAvailability.AVAILABLE
     }
 
     fun checkAvailability(): BiometricAvailability {
@@ -61,7 +90,7 @@ class CentloreBiometricAuthenticator(
         onSuccess: () -> Unit,
         onCanceled: () -> Unit,
         onError: (String) -> Unit,
-    ) {
+    ): () -> Unit {
         val executor = ContextCompat.getMainExecutor(activity)
         val prompt = BiometricPrompt(
             activity,
@@ -99,6 +128,7 @@ class CentloreBiometricAuthenticator(
         }
 
         prompt.authenticate(builder.build())
+        return { runCatching { prompt.cancelAuthentication() } }
     }
 
     private fun mapResult(code: Int): BiometricAvailability = when (code) {

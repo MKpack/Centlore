@@ -6,12 +6,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -56,19 +57,8 @@ import com.centlore.domain.model.BiometricCapabilities
 import com.centlore.domain.model.ProtectedDestination
 import com.centlore.domain.model.SecurityLockSettings
 
-private data class TimeoutOption(
-    val seconds: Int,
-    val labelRes: Int,
-)
-
-private val AUTO_LOCK_TIMEOUT_OPTIONS = listOf(
-    TimeoutOption(0, R.string.security_timeout_immediate),
-    TimeoutOption(60, R.string.security_timeout_1m),
-    TimeoutOption(300, R.string.security_timeout_5m),
-    TimeoutOption(900, R.string.security_timeout_15m),
-    TimeoutOption(1800, R.string.security_timeout_30m),
-    TimeoutOption(-1, R.string.security_timeout_session),
-)
+// 重新验证间隔下拉选项：0~99 分钟（100 以内所有数字），最后一项为「本次使用内」
+private val AUTO_LOCK_TIMEOUT_OPTIONS: List<Int> = (0..99).map { it * 60 } + (-1)
 
 @Composable
 fun SecurityLockSettingsRoute(
@@ -148,7 +138,6 @@ fun SecurityLockSettingsRoute(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SecurityLockSettingsScreen(
     settings: SecurityLockSettings,
@@ -166,6 +155,7 @@ fun SecurityLockSettingsScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val anyEnabled = settings.isAnyLockEnabled
+    var timeoutMenuExpanded by remember { mutableStateOf(false) }
 
     val fpSub = when (capabilities.fingerprint) {
         BiometricAvailability.AVAILABLE -> if (settings.isFingerprintEnabled) {
@@ -174,6 +164,7 @@ fun SecurityLockSettingsScreen(
             stringResource(R.string.security_biometric_skip_pin_hint)
         }
         BiometricAvailability.NOT_ENROLLED -> stringResource(R.string.security_bio_not_enrolled)
+        BiometricAvailability.LOCKSCREEN_ONLY -> stringResource(R.string.security_bio_lockscreen_only)
         else -> stringResource(R.string.security_bio_unsupported)
     }
 
@@ -184,7 +175,14 @@ fun SecurityLockSettingsScreen(
             stringResource(R.string.security_biometric_skip_pin_hint)
         }
         BiometricAvailability.NOT_ENROLLED -> stringResource(R.string.security_bio_not_enrolled)
+        BiometricAvailability.LOCKSCREEN_ONLY -> stringResource(R.string.security_bio_lockscreen_only)
         else -> stringResource(R.string.security_bio_unsupported)
+    }
+
+    val currentTimeoutLabel = when {
+        settings.autoLockTimeoutSeconds < 0 -> stringResource(R.string.security_timeout_session)
+        settings.autoLockTimeoutSeconds == 0 -> stringResource(R.string.security_timeout_zero_dropdown)
+        else -> stringResource(R.string.security_timeout_minutes_format, (settings.autoLockTimeoutSeconds / 60).coerceIn(1, 99))
     }
 
     CentloreCanvas {
@@ -472,49 +470,92 @@ fun SecurityLockSettingsScreen(
             }
 
             if (anyEnabled) {
-                // 重新验证间隔
+                // 重新验证间隔：下拉选择框（0~99 分钟 + 本次使用内）
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.security_timeout_section),
                         modifier = Modifier.padding(start = 4.dp),
                         style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant),
                     )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(cs.surfaceContainerLow)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(cs.surfaceContainerLow)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.DropdownList,
+                                    onClick = { timeoutMenuExpanded = true },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            AUTO_LOCK_TIMEOUT_OPTIONS.forEach { opt ->
-                                val selected = settings.autoLockTimeoutSeconds == opt.seconds
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (selected) cs.primary else cs.surface)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            role = Role.RadioButton,
-                                            onClick = { onSelectTimeoutSeconds(opt.seconds) },
-                                        )
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(opt.labelRes),
-                                        style = TextStyle(
-                                            fontSize = 13.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) cs.onPrimary else cs.onSurface,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
+                            Text(
+                                text = stringResource(R.string.security_timeout_row_title),
+                                style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = cs.onSurface),
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(cs.primaryContainer)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    text = currentTimeoutLabel,
+                                    style = TextStyle(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onPrimaryContainer,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                                Text(
+                                    text = "▾",
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.primary,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = timeoutMenuExpanded,
+                            onDismissRequest = { timeoutMenuExpanded = false },
+                            modifier = Modifier
+                                .heightIn(max = 320.dp)
+                                .background(cs.surface),
+                        ) {
+                            AUTO_LOCK_TIMEOUT_OPTIONS.forEach { sec ->
+                                val selected = settings.autoLockTimeoutSeconds == sec
+                                val itemLabel = when {
+                                    sec < 0 -> stringResource(R.string.security_timeout_session)
+                                    sec == 0 -> stringResource(R.string.security_timeout_zero_dropdown)
+                                    else -> stringResource(R.string.security_timeout_minutes_format, sec / 60)
                                 }
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = itemLabel,
+                                            style = TextStyle(
+                                                fontSize = 14.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (selected) cs.primary else cs.onSurface,
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        timeoutMenuExpanded = false
+                                        onSelectTimeoutSeconds(sec)
+                                    },
+                                )
                             }
                         }
                     }

@@ -66,6 +66,7 @@ import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.domain.model.PinVerificationResult
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class PinSetupMode {
@@ -107,6 +108,7 @@ fun PinSetupRoute(
     var verifiedOldPin by remember { mutableStateOf("") }
     var firstNewPin by remember { mutableStateOf("") }
     var currentInput by remember { mutableStateOf("") }
+    var isAdvancing by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val shakeOffset = remember { Animatable(0f) }
@@ -155,16 +157,26 @@ fun PinSetupRoute(
     }
 
     fun handlePinComplete(completed: String) {
+        isAdvancing = true
         scope.launch {
+            // 让末位花盘圆点与徽章旋转动效完整跑完再切换步骤或关闭页面
+            delay(260)
             when (stage) {
                 PinSetupStage.VERIFY_OLD -> {
                     if (mode == PinSetupMode.DISABLE) {
                         when (val res = viewModel.disablePin(completed)) {
-                            PinVerificationResult.Success -> onCompleted()
-                            is PinVerificationResult.InvalidPin ->
+                            PinVerificationResult.Success -> {
+                                delay(80)
+                                onCompleted()
+                            }
+                            is PinVerificationResult.InvalidPin -> {
+                                isAdvancing = false
                                 triggerErrorShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
-                            is PinVerificationResult.LockedOut ->
+                            }
+                            is PinVerificationResult.LockedOut -> {
+                                isAdvancing = false
                                 triggerErrorShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
+                            }
                             PinVerificationResult.PinNotConfigured -> onCompleted()
                         }
                     } else {
@@ -174,11 +186,16 @@ fun PinSetupRoute(
                                 currentInput = ""
                                 errorMsg = null
                                 stage = PinSetupStage.ENTER_NEW
+                                isAdvancing = false
                             }
-                            is PinVerificationResult.InvalidPin ->
+                            is PinVerificationResult.InvalidPin -> {
+                                isAdvancing = false
                                 triggerErrorShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
-                            is PinVerificationResult.LockedOut ->
+                            }
+                            is PinVerificationResult.LockedOut -> {
+                                isAdvancing = false
                                 triggerErrorShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
+                            }
                             PinVerificationResult.PinNotConfigured -> onBack()
                         }
                     }
@@ -189,31 +206,41 @@ fun PinSetupRoute(
                     currentInput = ""
                     errorMsg = null
                     stage = PinSetupStage.CONFIRM_NEW
+                    isAdvancing = false
                 }
 
                 PinSetupStage.CONFIRM_NEW -> {
                     if (completed != firstNewPin) {
                         firstNewPin = ""
                         stage = PinSetupStage.ENTER_NEW
+                        isAdvancing = false
                         triggerErrorShake(context.getString(R.string.security_pin_mismatch_error))
                         return@launch
                     }
                     if (mode == PinSetupMode.ENABLE) {
                         val res = viewModel.enablePin(completed)
                         if (res.isSuccess) {
+                            delay(80)
                             onCompleted()
                         } else {
+                            isAdvancing = false
                             triggerErrorShake(res.exceptionOrNull()?.message ?: context.getString(R.string.security_pin_rule_error))
                         }
                     } else {
                         when (val res = viewModel.changePin(verifiedOldPin, completed)) {
-                            PinVerificationResult.Success -> onCompleted()
+                            PinVerificationResult.Success -> {
+                                delay(80)
+                                onCompleted()
+                            }
                             is PinVerificationResult.InvalidPin -> {
                                 stage = PinSetupStage.VERIFY_OLD
+                                isAdvancing = false
                                 triggerErrorShake(context.getString(R.string.security_pin_wrong_format, res.remainingAttempts))
                             }
-                            is PinVerificationResult.LockedOut ->
+                            is PinVerificationResult.LockedOut -> {
+                                isAdvancing = false
                                 triggerErrorShake(context.getString(R.string.security_pin_locked_format, res.retryAfterSeconds))
+                            }
                             PinVerificationResult.PinNotConfigured -> onBack()
                         }
                     }
@@ -403,6 +430,7 @@ fun PinSetupRoute(
                     }
                 },
                 onDigitClick = { digit ->
+                    if (isAdvancing) return@ExpressivePinKeypad
                     errorMsg = null
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     if (currentInput.length < activePinLength) {
@@ -414,6 +442,7 @@ fun PinSetupRoute(
                     }
                 },
                 onBackspaceClick = {
+                    if (isAdvancing) return@ExpressivePinKeypad
                     errorMsg = null
                     if (currentInput.isNotEmpty()) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
