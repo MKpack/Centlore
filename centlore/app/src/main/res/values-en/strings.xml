@@ -1,0 +1,895 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ========================================================= -->
+    <!-- App & Common Actions                                      -->
+    <!-- ========================================================= -->
+    <string name="app_name">Centlore</string>
+    <string name="common_back">Back</string>
+    <string name="common_close">Close</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_confirm">Confirm</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_create">Create</string>
+    <string name="common_save_changes">Save Changes</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_done">Done</string>
+    <string name="common_backspace">Backspace</string>
+    <string name="common_more_actions">More actions</string>
+    <string name="common_month_format">M%1$d</string>
+    <string name="common_month_unit">Mo</string>
+    <string name="common_day_progress_format">Day %1$d / %2$d</string>
+    <string name="common_duration_days_format">%1$d / %2$d d</string>
+    <string name="common_tx_count_format">%1$d</string>
+    <string name="common_photo_count_format">%1$d</string>
+    <string name="common_photo_memory_count_format">%1$d photos</string>
+    <string name="common_more_photos_format">+%1$d more</string>
+
+    <!-- ========================================================= -->
+    <!-- Bottom Navigation & Core Tabs                             -->
+    <!-- ========================================================= -->
+    <string name="nav_home">Home</string>
+    <string name="nav_ledger">Ledger</string>
+    <string name="nav_statistics">Stats</string>
+    <string name="nav_memories">Album</string>
+    <string name="nav_add_record">Add</string>
+    <string name="nav_profile_accounts">Me</string>
+
+    <!-- ========================================================= -->
+    <!-- Transaction Kinds & Core Models                           -->
+    <!-- ========================================================= -->
+    <string name="tx_kind_all">All</string>
+    <string name="tx_kind_expense">Expense</string>
+    <string name="tx_kind_income">Income</string>
+    <string name="tx_kind_transfer">Transfer</string>
+    <string name="event_type_default">Default</string>
+    <string name="event_type_phased">Event</string>
+    <string name="event_badge_permanent">Ongoing</string>
+
+    <!-- ========================================================= -->
+    <!-- 01 Welcome                                                -->
+    <!-- ========================================================= -->
+    <string name="welcome_quote_author">Zhuangzi</string>
+    <string name="welcome_quote_line_1">Small daily</string>
+    <string name="welcome_quote_line_2">Rich yearly</string>
+    <string name="welcome_start_cta">Get Started</string>
+    <string name="welcome_restore_backup">Restore Backup</string>
+
+    <!-- ========================================================= -->
+    <!-- 02 Profile Setup & 02a Avatar Crop                        -->
+    <!-- ========================================================= -->
+    <string name="profile_setup_title">Set Up Profile</string>
+    <string name="profile_setup_subtitle">Set your nickname and avatar to start your personal ledger.</string>
+    <string name="profile_setup_avatar_hint">Tap avatar to pick and crop a photo</string>
+    <string name="profile_setup_nickname_label">Nickname</string>
+    <string name="profile_setup_nickname_placeholder"></string>
+    <string name="profile_setup_nickname_required_hint">Enter a nickname to continue</string>
+    <string name="profile_setup_nickname_allowed_hint">Letters, numbers, and symbols supported</string>
+    <string name="profile_setup_nickname_counter">%1$d / %2$d</string>
+
+    <string name="avatar_crop_title">Crop Avatar</string>
+    <string name="avatar_crop_reset">Reset</string>
+    <string name="avatar_crop_image_desc">Selected avatar image</string>
+    <string name="avatar_crop_load_error">Unable to read selected image</string>
+    <string name="avatar_crop_hint_zoomed">Pinch or drag · %1$.1fx (double-tap to reset)</string>
+    <string name="avatar_crop_hint_default">Pinch or double-tap to zoom, drag to adjust area</string>
+    <string name="avatar_crop_repick">Repick</string>
+
+    <!-- ========================================================= -->
+    <!-- 03 Initial Balance & Currency Picker                      -->
+    <!-- ========================================================= -->
+    <string name="initial_balance_title">Initial Balances</string>
+    <string name="initial_balance_subtitle">Add your accounts and starting balances for accurate total tracking</string>
+    <string name="initial_balance_total_assets">Initial Total Assets</string>
+    <string name="initial_balance_empty_title">No accounts added yet</string>
+    <string name="initial_balance_empty_desc">Add at least one account (bank card, credit card, WeChat Pay, Alipay, etc.) to continue.</string>
+    <string name="initial_balance_add_account_cta">Add Account (Bank / Credit / Other)</string>
+    <string name="initial_balance_status_empty">No accounts yet · Exact to cents</string>
+    <string name="initial_balance_status_added">%1$d accounts added · Exact to cents</string>
+    <string name="account_reorder_hint">Tap to edit, long-press and drag to reorder</string>
+
+    <string name="currency_picker_title">Default Currency</string>
+    <string name="currency_picker_subtitle">Updates the currency prefix across the app, or choose no-symbol mode</string>
+    <string name="currency_cny">Chinese Yuan</string>
+    <string name="currency_usd">US Dollar</string>
+    <string name="currency_hkd">Hong Kong Dollar</string>
+    <string name="currency_eur">Euro</string>
+    <string name="currency_gbp">British Pound</string>
+    <string name="currency_jpy">Japanese Yen</string>
+    <string name="currency_none">No Symbol</string>
+    <string name="currency_pure_number">Numbers Only</string>
+
+    <!-- ========================================================= -->
+    <!-- D02 Add / Edit Account Sheet & Banks                      -->
+    <!-- ========================================================= -->
+    <string name="account_sheet_add_title">Add Account</string>
+    <string name="account_sheet_edit_title">Edit Account</string>
+    <string name="account_sheet_delete">Delete Account</string>
+    <string name="account_sheet_subtitle">Choose account type and institution; add a note to distinguish multiple cards</string>
+    <string name="account_sheet_section_type">Account Type</string>
+    <string name="account_sheet_section_other_channel">Payment Method</string>
+    <string name="account_sheet_section_bank">Select Bank</string>
+    <string name="account_sheet_section_info">Account Info</string>
+    <string name="account_sheet_field_name">Account Name</string>
+    <string name="account_sheet_field_name_placeholder_other"></string>
+    <string name="account_sheet_field_name_placeholder_bank"></string>
+    <string name="account_sheet_field_name_placeholder"></string>
+    <string name="account_sheet_field_remark">Note / Last 4 Digits</string>
+    <string name="account_sheet_field_remark_placeholder"></string>
+    <string name="account_sheet_field_balance">Current Balance</string>
+    <string name="account_sheet_field_credit_debt">Current Balance Due</string>
+    <string name="account_sheet_field_balance_placeholder">0.00</string>
+    <string name="account_sheet_field_credit_debt_placeholder">0.00</string>
+    <string name="account_sheet_confirm_add">Add Account</string>
+
+    <string name="account_type_debit">Debit Card</string>
+    <string name="account_type_debit_sub">Savings</string>
+    <string name="account_type_credit">Credit Card</string>
+    <string name="account_type_credit_sub">Credit</string>
+    <string name="account_type_other">Other</string>
+    <string name="account_type_other_sub">Wallet</string>
+    <string name="account_credit_suffix_format">%1$s Credit</string>
+
+    <string name="bank_cmb">CMB</string>
+    <string name="bank_icbc">ICBC</string>
+    <string name="bank_icbc_full">ICBC</string>
+    <string name="bank_ccb">CCB</string>
+    <string name="bank_ccb_full">CCB</string>
+    <string name="bank_abc">ABC</string>
+    <string name="bank_abc_full">ABC</string>
+    <string name="bank_boc">BOC</string>
+    <string name="bank_bocom">BoCom</string>
+    <string name="bank_psbc">PSBC</string>
+    <string name="bank_pingan">Ping An</string>
+    <string name="bank_jsb">Bank of Jiangsu</string>
+    <string name="bank_jsrcb">JSRCB</string>
+    <string name="bank_other">Other Bank</string>
+    <string name="bank_other_sub">Bank Account</string>
+
+    <string name="payment_wechat">WeChat Pay</string>
+    <string name="payment_wechat_sub">Wallet</string>
+    <string name="payment_alipay">Alipay</string>
+    <string name="payment_alipay_sub">Balance</string>
+    <string name="payment_cash">Cash</string>
+    <string name="payment_cash_sub">Cash on hand</string>
+    <string name="payment_custom">Custom</string>
+    <string name="payment_custom_sub">Custom Account</string>
+
+    <!-- ========================================================= -->
+    <!-- 04 Name First Default Event                               -->
+    <!-- ========================================================= -->
+    <string name="default_event_title">Create Default Event</string>
+    <string name="default_event_subtitle">Everyday expenses go here by default. You can create trip or project events anytime.</string>
+    <string name="default_event_field_label">Default Event Name</string>
+    <string name="default_event_default_name">Daily Life</string>
+    <string name="default_event_suggestion_1">Daily Life</string>
+    <string name="default_event_suggestion_2">Everyday</string>
+    <string name="default_event_suggestion_3">Daily Spend</string>
+    <string name="onboarding_finish_cta">Start Tracking</string>
+
+    <!-- ========================================================= -->
+    <!-- 05 Home & 05d Quick Record Menu                           -->
+    <!-- ========================================================= -->
+    <string name="home_today_date_badge_format">%1$d/%2$d</string>
+    <string name="weekday_mon">Mon</string>
+    <string name="weekday_tue">Tue</string>
+    <string name="weekday_wed">Wed</string>
+    <string name="weekday_thu">Thu</string>
+    <string name="weekday_fri">Fri</string>
+    <string name="weekday_sat">Sat</string>
+    <string name="weekday_sun">Sun</string>
+    <string name="home_quick_tpl_section_title">Quick Record</string>
+    <string name="home_quick_tpl_manage_action">Manage ›</string>
+    <string name="home_quick_tpl_empty_hint">No presets yet. Long-press + for one-tap logging</string>
+    <string name="home_quick_tpl_add_inline">+ Set Up</string>
+    <string name="home_quick_tpl_sheet_title">Quick Record Presets</string>
+    <string name="home_quick_tpl_sheet_sub">Save frequent expenses, then long-press + to log in one tap</string>
+    <string name="home_quick_tpl_usage_title">How to Use</string>
+    <string name="home_quick_tpl_usage_desc">Add frequent fixed expenses here. Once saved, long-press the bottom + button to open presets and record in one tap.</string>
+    <string name="profile_quick_tpl_sub_format">Long-press + to record · %1$d presets</string>
+    <string name="home_quick_tpl_default_acc">Default Account</string>
+    <string name="home_quick_tpl_add_section">New Preset</string>
+    <string name="home_quick_tpl_name_label">Preset Name</string>
+    <string name="home_quick_tpl_name_hint"></string>
+    <string name="home_quick_tpl_amount_label">Amount</string>
+    <string name="home_quick_tpl_add_btn">Add Preset</string>
+    <string name="home_switch_scope_title">Switch Home Scope</string>
+    <string name="home_monthly_expense">Monthly Expense</string>
+    <string name="home_monthly_income">Monthly Income</string>
+    <string name="home_monthly_balance">Monthly Balance</string>
+    <string name="home_today_records">Recent Records</string>
+    <string name="home_view_all_records">View All</string>
+    <string name="home_daily_photos_title">Album</string>
+    <string name="home_daily_photos_more">All Photos</string>
+    <string name="home_album_empty_hint">Photos attached to bills will appear here</string>
+    <string name="home_recent_events">Recent Events</string>
+    <string name="home_recent_events_empty_title">Create a Life Event</string>
+    <string name="home_recent_events_empty_sub">Group bills &amp; photos for trips, fitness, or projects</string>
+    <string name="home_recent_event_no_photos">No Photos</string>
+    <string name="home_ongoing_events_format">%1$d active</string>
+    <string name="home_upcoming_events_format">%1$d upcoming</string>
+    <string name="home_ended_events_format">%1$d total</string>
+    <string name="event_status_upcoming">Upcoming</string>
+    <string name="event_status_ended">Ended</string>
+    <string name="home_event_net_spend">Event Total Spend</string>
+    <string name="home_event_date_range">Date Range</string>
+    <string name="home_event_daily_avg">Daily Avg</string>
+    <string name="home_event_recent_records">Event Records</string>
+    <string name="home_event_includes_prepaid">Includes prepaid</string>
+    <string name="home_event_featured_photos">Featured Photos</string>
+    <string name="home_event_view_full_memories">View Full Album →</string>
+    <string name="home_sample_photo_xuanwu">Lake Sunset</string>
+    <string name="home_sample_photo_wutong">Avenue Trees</string>
+    <string name="home_sample_photo_qinhuai">River Night</string>
+    <string name="home_sample_photo_erhai">Lake Sunrise</string>
+    <string name="home_sample_photo_cangshan">Mountain Mist</string>
+    <string name="home_sample_photo_oldtown">Old Town Night</string>
+
+    <string name="quick_menu_hint_top">Tap a preset for one-tap logging</string>
+    <string name="quick_menu_open_full">Full Record Form</string>
+    <string name="quick_menu_manage_templates">Manage Presets</string>
+    <string name="quick_menu_hint_bottom">Tap + to record · Long-press + for presets</string>
+
+    <!-- ========================================================= -->
+    <!-- 06 Ledger & D01 Delete Confirm                            -->
+    <!-- ========================================================= -->
+    <string name="ledger_title">Ledger</string>
+    <string name="ledger_search_desc">Search ledger</string>
+    <string name="ledger_batch_desc">Batch assign</string>
+    <string name="ledger_search_placeholder">Search</string>
+    <string name="ledger_summary_expense">Expense</string>
+    <string name="ledger_summary_income">Income</string>
+    <string name="ledger_summary_count_label">Records</string>
+    <string name="ledger_calendar_title">Select Date</string>
+    <string name="ledger_calendar_year_month_format">%1$d / %2$02d</string>
+    <string name="ledger_calendar_mode_expense">Expense</string>
+    <string name="ledger_calendar_mode_income">Income</string>
+    <string name="ledger_calendar_view_full_month">Full Month</string>
+    <string name="ledger_calendar_future_month_tag">Future</string>
+    <string name="ledger_calendar_swipe_hint">Swipe to switch months</string>
+    <string name="ledger_calendar_today_mark">Now</string>
+    <string name="ledger_calendar_legend_low">Low</string>
+    <string name="ledger_calendar_legend_high">High</string>
+    <string name="ledger_calendar_day_selected_format">%1$d/%2$d</string>
+    <string name="ledger_calendar_weekday_mon">M</string>
+    <string name="ledger_calendar_weekday_tue">T</string>
+    <string name="ledger_calendar_weekday_wed">W</string>
+    <string name="ledger_calendar_weekday_thu">T</string>
+    <string name="ledger_calendar_weekday_fri">F</string>
+    <string name="ledger_calendar_weekday_sat">S</string>
+    <string name="ledger_calendar_weekday_sun">S</string>
+    <string name="ledger_empty_date_hint">No records on this date</string>
+
+    <string name="tx_detail_title">Details</string>
+    <string name="tx_detail_delete">Delete</string>
+    <string name="tx_detail_not_found">Transaction not found</string>
+    <string name="tx_detail_section_info">Info</string>
+    <string name="tx_detail_field_account">Account</string>
+    <string name="tx_detail_field_category">Category</string>
+    <string name="tx_detail_field_event">Event</string>
+    <string name="tx_detail_field_time">Time</string>
+    <string name="tx_detail_field_note">Note</string>
+    <string name="tx_detail_no_note">No note</string>
+    <string name="tx_detail_section_items">Items / Receipt</string>
+    <string name="tx_detail_itemize_add">+ Split Items</string>
+    <string name="tx_detail_itemize_edit">Edit List ›</string>
+    <string name="tx_detail_itemize_empty_hint">Split this bill into items for accurate category stats</string>
+    <string name="tx_row_items_badge_format">%1$d items</string>
+    <string name="tx_detail_item_qty_format">×%1$d</string>
+    <string name="tx_detail_section_photos">Attached Media</string>
+    <string name="tx_detail_no_photos">No photos attached</string>
+
+    <string name="delete_tx_title">Delete this record?</string>
+    <string name="delete_tx_desc">This removes it from your ledger, stats, and event, and restores the account balance.</string>
+
+    <!-- ========================================================= -->
+    <!-- 07 Statistics                                             -->
+    <!-- ========================================================= -->
+    <string name="stats_title">Stats</string>
+    <string name="stats_period_month">Month</string>
+    <string name="stats_period_year">Year</string>
+    <string name="stats_kind_expense">Expense</string>
+    <string name="stats_kind_income">Income</string>
+    <string name="stats_dim_category">Category</string>
+    <string name="stats_dim_event">Event</string>
+    <string name="stats_breakdown_category">Expense by Category</string>
+    <string name="stats_breakdown_event">Expense by Event</string>
+    <string name="stats_breakdown_income_category">Income by Category</string>
+    <string name="stats_breakdown_income_event">Income by Event</string>
+    <string name="stats_swipe_month_hint">Swipe left/right</string>
+    <string name="stats_total_reconcile_format">Total ¥ %1$s</string>
+    <string name="stats_period_month_expense_format">%1$d/%2$02d · Expense</string>
+    <string name="stats_period_month_income_format">%1$d/%2$02d · Income</string>
+    <string name="stats_period_year_expense_format">%1$d · Annual Expense</string>
+    <string name="stats_period_year_income_format">%1$d · Annual Income</string>
+    <string name="stats_delta_month_format">vs prev %1$s</string>
+    <string name="stats_delta_year_format">YoY %1$s</string>
+
+    <!-- ========================================================= -->
+    <!-- 08 Memories, Event Detail, Event List & D03 Select Event  -->
+    <!-- ========================================================= -->
+    <string name="memories_title">Album</string>
+    <string name="memories_mode_by_event">Events</string>
+    <string name="memories_mode_timeline">Timeline</string>
+    <string name="memories_new_event">New Event</string>
+    <string name="memories_new_event_dialog_title">New Event</string>
+    <string name="memories_new_event_hint"></string>
+    <string name="memories_total_tx_format">%1$d records</string>
+    <string name="memories_expand_cta">Expand →</string>
+    <string name="memories_open_event_cta">Open Event ›</string>
+    <string name="memories_album_count_format">%1$d photos</string>
+    <string name="memories_event_card_no_photos_yet">No photos yet</string>
+    <string name="memories_custom_events_section">Life Events</string>
+    <string name="memories_custom_events_empty_title">Create your first event</string>
+    <string name="memories_custom_events_empty_sub">Keep bills &amp; photos organized by trip or project</string>
+    <string name="memories_timeline_summary_format">%1$d dates · %2$d photos</string>
+    <string name="memories_timeline_sample_badge">Preview</string>
+    <string name="memories_filter_all">All</string>
+    <string name="memories_filter_media_only">Media Only</string>
+    <string name="memories_show_amount">Show Amounts</string>
+    <string name="memories_hide_amount">Hide Amounts</string>
+
+    <string name="event_detail_title">Event</string>
+    <string name="event_detail_duration">Duration</string>
+    <string name="event_detail_photos">Photos</string>
+    <string name="event_detail_tab_memories">Album</string>
+    <string name="event_detail_tab_ledger">Ledger</string>
+    <string name="event_detail_tab_stats">Stats</string>
+    <string name="event_detail_records_title">Event Ledger</string>
+    <string name="event_detail_records_empty">No records in this event yet</string>
+    <string name="event_album_empty_title">No photos yet</string>
+    <string name="event_album_empty_hint">Photos attached to bills or added here appear in this album</string>
+    <string name="event_detail_sort_desc">Newest first</string>
+    <string name="event_detail_record_cta">Record to Event</string>
+    <string name="event_detail_sample_hotpot">Hotpot</string>
+    <string name="event_detail_sample_snow">Snow Mountain</string>
+    <string name="event_detail_sample_bike">Lake Cycling</string>
+
+    <string name="event_list_title">Events</string>
+    <string name="event_list_subtitle_count_format">%1$s · %2$d</string>
+    <string name="event_list_new_placeholder"></string>
+
+    <string name="select_event_default_title">Select Event</string>
+    <string name="select_event_count_format">%1$d events</string>
+    <string name="select_event_all_title">All Records</string>
+    <string name="select_event_all_subtitle">Monthly overview across all events</string>
+    <string name="select_event_default_sub_format">Default · ¥ %1$s this month</string>
+    <string name="select_event_photos_sub_format">¥ %1$s · %2$d photos</string>
+    <string name="select_event_ongoing_sub_format">¥ %1$s · Active</string>
+    <string name="select_event_upcoming_sub_format">¥ %1$s · Upcoming</string>
+    <string name="select_event_ended_sub_format">¥ %1$s · Ended</string>
+    <string name="select_event_new_placeholder"></string>
+
+    <!-- ========================================================= -->
+    <!-- 09 Add Record                                             -->
+    <!-- ========================================================= -->
+    <string name="record_note_placeholder">Note</string>
+    <string name="record_quick_subway_label">Metro ¥4</string>
+    <string name="record_quick_subway_note">Metro Commute</string>
+    <string name="record_quick_coffee_label">Coffee ¥15</string>
+    <string name="record_quick_coffee_note">Morning Coffee</string>
+    <string name="record_quick_lunch_label">Lunch ¥18</string>
+    <string name="record_quick_lunch_note">Lunch</string>
+
+    <!-- ========================================================= -->
+    <!-- 10 Profile & Accounts                                     -->
+    <!-- ========================================================= -->
+    <string name="profile_title">Me</string>
+    <string name="profile_edit_avatar_desc">Edit avatar</string>
+    <string name="profile_unnamed_nickname">Unnamed</string>
+    <string name="profile_recorded_summary_format">%1$d days · %2$d records</string>
+    <string name="profile_edit_btn">Edit Profile</string>
+    <string name="profile_total_assets_currency_format">Total Assets (%1$s)</string>
+    <string name="profile_total_assets_with_debt_format">Credit due deducted: %1$s</string>
+    <string name="profile_total_assets_summary_format">%1$d accounts · Live balance</string>
+    <string name="profile_add_account_btn">+ Add Account</string>
+    <string name="profile_total_assets">Total Assets</string>
+    <string name="profile_pending_liability">Balance Due</string>
+    <string name="profile_my_accounts">My Accounts</string>
+    <string name="profile_accounts_empty_hint">No accounts yet. Tap Edit to add one.</string>
+    <string name="profile_accounts_count_format">%1$d accounts</string>
+    <string name="profile_action_security">Privacy &amp; Security Lock</string>
+    <string name="profile_action_backup">Backup &amp; Export</string>
+    <string name="profile_action_theme">Theme &amp; Appearance</string>
+
+    <!-- ========================================================= -->
+    <!-- 11 Theme Settings                                         -->
+    <!-- ========================================================= -->
+    <string name="theme_title">Theme &amp; Appearance</string>
+    <string name="theme_preview_label">Live Preview</string>
+    <string name="theme_preview_hct_active">HCT 70 / 20 / 10 Palette Active</string>
+    <string name="theme_section_mode">Appearance Mode</string>
+    <string name="theme_section_presets">Color Palettes</string>
+    <string name="theme_presets_count">6 HCT Palettes</string>
+    <string name="theme_section_custom">Custom Seed Color</string>
+    <string name="theme_section_dynamic">Dynamic Wallpaper Color</string>
+    <string name="theme_badge_dynamic">Dynamic · Material You</string>
+    <string name="theme_badge_custom_format">Custom · %1$s</string>
+    <string name="theme_badge_default_format">Default · %1$s</string>
+    <string name="theme_badge_current_format">Active · %1$s</string>
+
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_mode_system">System</string>
+
+    <string name="theme_preset_teal">Morning Celadon</string>
+    <string name="theme_preset_teal_sub">Default</string>
+    <string name="theme_preset_terracotta">Warm Terracotta</string>
+    <string name="theme_preset_terracotta_sub">Vibrant</string>
+    <string name="theme_preset_cobalt">Sea Salt Cobalt</string>
+    <string name="theme_preset_cobalt_sub">Focused</string>
+    <string name="theme_preset_olive">Forest Pomelo</string>
+    <string name="theme_preset_olive_sub">Calm</string>
+    <string name="theme_preset_plum">Fig Plum</string>
+    <string name="theme_preset_plum_sub">Refined</string>
+    <string name="theme_preset_amber">Warm Amber</string>
+    <string name="theme_preset_amber_sub">Soft Retro</string>
+
+    <!-- ========================================================= -->
+    <!-- Security Lock Gate                                        -->
+    <!-- ========================================================= -->
+    <string name="security_unlock_title_format">Unlock %1$s</string>
+    <string name="security_biometric_subtitle">Verify your identity</string>
+    <string name="security_enter_pin">Enter PIN</string>
+    <string name="security_verify_access_format">Verify to enter %1$s</string>
+    <string name="security_key_biometric">Biometric</string>
+    <string name="security_key_fingerprint">Fingerprint</string>
+    <string name="security_key_face">Face</string>
+    <string name="security_key_bio_both">Biometric</string>
+    <string name="security_bio_fallback_pin">Use PIN</string>
+    <string name="security_bio_only_hint_format">Verify with %1$s</string>
+    <string name="security_bio_verify_cta_format">Verify with %1$s</string>
+    <string name="security_pin_wrong_format">Wrong PIN · %1$d attempts left</string>
+    <string name="security_pin_locked_format">Try again in %1$d s</string>
+
+    <!-- ========================================================= -->
+    <!-- Record Screen Redesign & Custom Categories                -->
+    <!-- ========================================================= -->
+    <string name="record_amount_label_expense">Expense Amount</string>
+    <string name="record_amount_label_income">Income Amount</string>
+    <string name="record_amount_label_transfer">Transfer Amount</string>
+    <string name="record_amount_placeholder">0.00</string>
+    <string name="record_amount_error_invalid">Enter an amount greater than 0</string>
+    <string name="record_transfer_same_account_error">Source and destination accounts cannot be the same</string>
+    <string name="record_section_category">Category</string>
+    <string name="record_manage_categories">Manage ›</string>
+    <string name="record_category_custom_add">Custom</string>
+    <string name="record_section_account_pay">Payment Method</string>
+    <string name="record_section_account_receive">Receiving Account</string>
+    <string name="record_section_account_transfer">Accounts</string>
+    <string name="record_transfer_from_label">From</string>
+    <string name="record_transfer_to_label">To</string>
+    <string name="record_account_empty_title">No accounts yet</string>
+    <string name="record_account_empty_sub">Add accounts anytime in Me</string>
+    <string name="record_account_picker_title">Choose Account</string>
+    <string name="record_account_picker_count_format">%1$d accounts</string>
+    <string name="record_account_picker_balance_prefix">Balance</string>
+    <string name="record_account_picker_credit_debt">Due</string>
+    <string name="record_section_note_and_media">Note &amp; Media</string>
+    <string name="record_media_add_label">Photo / Video</string>
+    <string name="record_media_count_format">%1$d / 6 selected</string>
+    <string name="record_media_video_badge">Video</string>
+    <string name="record_submit_done">Save Record</string>
+    <string name="record_submit_saving">Saving…</string>
+    <string name="record_today_time_format">Today %1$s</string>
+
+    <!-- Category Management -->
+    <string name="profile_action_categories">Categories</string>
+    <string name="category_mgmt_title">Categories</string>
+    <string name="category_mgmt_tab_expense">Expense</string>
+    <string name="category_mgmt_tab_income">Income</string>
+    <string name="category_mgmt_preset_badge">Built-in</string>
+    <string name="category_mgmt_custom_badge">Custom</string>
+    <string name="category_mgmt_add_cta">Add Custom Category</string>
+    <string name="category_mgmt_count_format">%1$d categories</string>
+    <string name="category_sheet_title_expense">New Expense Category</string>
+    <string name="category_sheet_title_income">New Income Category</string>
+    <string name="category_sheet_name_label">Category Name</string>
+    <string name="category_sheet_name_placeholder"></string>
+    <string name="category_sheet_icon_label">Icon</string>
+    <string name="category_sheet_color_label">Color</string>
+    <string name="category_sheet_confirm">Add Category</string>
+
+    <!-- Profile Privacy & General Settings -->
+    <string name="profile_settings_title">Settings</string>
+    <string name="profile_settings_section_privacy">Privacy &amp; Security</string>
+    <string name="profile_settings_hide_assets_title">Hide Assets by Default</string>
+    <string name="profile_settings_hide_assets_sub_on">Mask total assets and balances when opening Me</string>
+    <string name="profile_settings_hide_assets_sub_off">Show total assets and balances when opening Me</string>
+    <string name="profile_settings_hide_monthly_expense_title">Hide Monthly Spend on Launch</string>
+    <string name="profile_settings_hide_monthly_expense_sub_on">Mask monthly expense, income, and balance on startup</string>
+    <string name="profile_settings_hide_monthly_expense_sub_off">Show monthly figures directly on startup</string>
+    <string name="profile_settings_section_general">General &amp; Appearance</string>
+    <string name="profile_settings_categories_sub">Manage categories, stickers &amp; store menus</string>
+    <string name="profile_settings_theme_sub">Light/dark mode and HCT color palettes</string>
+
+    <!-- Sub-Category Stickers & Brand Atlas -->
+    <string name="record_sub_bar_title_format">%1$s · Sub-items (Optional)</string>
+    <string name="record_sub_add_frequent">Favorites</string>
+    <string name="record_note_placeholder_sub_format">Defaults to %1$s if empty</string>
+    <string name="category_sheet_title_sub_format">Add under %1$s</string>
+    <string name="category_sheet_title_edit">Edit Category / Sticker</string>
+    <string name="category_sheet_save">Save Changes</string>
+    <string name="category_sheet_mode_sticker">Sticker</string>
+    <string name="category_sheet_mode_emoji">Emoji / Text</string>
+    <string name="category_sheet_mode_photo">Photo</string>
+    <string name="category_sheet_mode_glyph">Line Icon</string>
+    <string name="category_sheet_emoji_label">Enter 1 Emoji or Character</string>
+    <string name="category_sheet_emoji_placeholder"></string>
+    <string name="category_sheet_photo_pick">Pick &amp; Auto-crop from Gallery</string>
+    <string name="category_sheet_photo_change">Change Photo</string>
+    <string name="category_mgmt_sub_count_format">%1$d sub-items</string>
+    <string name="category_mgmt_add_sub_btn">+ Add Sub-item / Brand</string>
+    <string name="category_mgmt_edit_btn">Edit</string>
+
+    <!-- Statistics Drilldown Atlas -->
+    <string name="stats_drilldown_hint">Tap a category for item atlas ›</string>
+    <string name="stats_drilldown_title_format">%1$s · Atlas</string>
+    <string name="stats_drilldown_summary_format">%1$d records · Total ¥ %2$s</string>
+    <string name="stats_drilldown_ranking_title">Top Items &amp; Brands</string>
+    <string name="stats_drilldown_count_format">%1$d×</string>
+    <string name="stats_drilldown_recent_title">Related Records</string>
+    <string name="stats_drilldown_photos_title">Related Photos</string>
+    <string name="stats_drilldown_empty">No sub-item records in this period</string>
+
+    <!-- Clean Empty States -->
+    <string name="home_recent_empty_title">No records yet</string>
+    <string name="home_recent_empty_sub">Tap + below to log your first entry</string>
+    <string name="stats_empty_period">No records in this period</string>
+    <string name="memories_timeline_empty_title">No timeline photos yet</string>
+    <string name="memories_timeline_empty_sub">Attach photos or videos when recording to build your timeline</string>
+
+    <!-- Shopping Itemization -->
+    <string name="shopping_itemize_title">Split Shopping List</string>
+    <string name="shopping_itemize_paid_format">Paid %1$s</string>
+    <string name="shopping_itemize_status_empty">Add purchased items with categories; remainder stays under Shopping</string>
+    <string name="shopping_itemize_status_autosum_format">%1$d items added · Auto-fills %2$s on save</string>
+    <string name="shopping_itemize_status_partial_format">Split %1$s · Remaining %2$s under Shopping</string>
+    <string name="shopping_itemize_status_exact">Fully itemized for 100% accurate category stats</string>
+    <string name="shopping_itemize_status_discount_format">Subtotal exceeds paid by %1$s (discount distributed proportionally)</string>
+    <string name="shopping_itemize_add_header">Add Item &amp; Category</string>
+    <string name="shopping_itemize_item_name_label">Item Name (Optional)</string>
+    <string name="shopping_itemize_item_name_hint"></string>
+    <string name="shopping_itemize_item_price_label">Amount</string>
+    <string name="shopping_itemize_add_btn">+ Add to List</string>
+    <string name="shopping_itemize_save_empty_btn">Clear List &amp; Back</string>
+    <string name="shopping_itemize_save_btn_format">Save List (%1$d)</string>
+    <string name="shopping_itemize_btn_idle">Split Items</string>
+    <string name="shopping_itemize_btn_count_format">List · %1$d</string>
+    <string name="shopping_itemize_page_title">Shopping Receipt</string>
+    <string name="shopping_itemize_skip_btn">Skip</string>
+    <string name="shopping_itemize_done_no_items">Done</string>
+
+    <!-- Home Guide & Brand Philosophy -->
+    <string name="guide_sheet_title">Guide &amp; Philosophy</string>
+    <string name="guide_brand_etymology">Cent (every cent) × lore (life stories)</string>
+    <string name="guide_brand_philosophy">Centlore combines precise personal finance with quiet life memories—turning daily expenses and snapshots into a living chronicle.</string>
+    <string name="guide_section_tips">Key Features &amp; Tips</string>
+    <string name="guide_item_quick_title">Long-press + · One-Tap Presets</string>
+    <string name="guide_item_quick_desc">Tap + for full recording; long-press + for frequent presets. Manage presets anytime in Settings.</string>
+    <string name="guide_item_stickers_title">Fine Logging, Clean Stats</string>
+    <string name="guide_item_stickers_desc">Log quickly with a top-level category or pick a brand/store sticker. Outer stats stay clean while drilldowns reveal item rankings.</string>
+    <string name="guide_item_shopping_title">Itemized Receipts &amp; Auto Discounts</string>
+    <string name="guide_item_shopping_desc">Shopping and store bills include an inline receipt table (Item, Qty, Price) plus an auto-balanced Discount row so totals always reconcile.</string>
+    <string name="guide_item_events_title">Life Events &amp; Timeline Album</string>
+    <string name="guide_item_events_desc">Switch scopes from Home or create dedicated events for trips and projects. Bill photos and standalone memories flow into Album.</string>
+    <string name="guide_item_calendar_title">Heatmap Calendar &amp; Swipe Months</string>
+    <string name="guide_item_calendar_desc">Swipe across months in Ledger and Stats, with tonal density showing daily spending activity.</string>
+    <string name="guide_item_privacy_title">Local Encryption &amp; Privacy Lock</string>
+    <string name="guide_item_privacy_desc">All data stays local inside an AES-256 SQLCipher encrypted database with optional PIN, fingerprint, and encrypted backup export.</string>
+
+    <!-- Fullscreen Media Viewer -->
+    <string name="media_viewer_clean_screen">Clean</string>
+    <string name="media_viewer_gesture_hint">Tap to hide UI · Double-tap or pinch to zoom</string>
+
+    <!-- Cold-Start Splash -->
+    <string name="splash_tagline">Every cent, every story</string>
+
+    <!-- Shopping List Dedicated Page & Quantity -->
+    <string name="shopping_itemize_unit_price_label">Unit Price</string>
+    <string name="shopping_itemize_quantity_label">Qty</string>
+    <string name="shopping_itemize_subtotal_preview_format">Subtotal: %1$s × %2$d = %3$s</string>
+    <string name="shopping_list_screen_title">Shopping List</string>
+    <string name="shopping_list_add_item_short">Add</string>
+    <string name="shopping_list_count_header_format">Items · %1$d</string>
+    <string name="shopping_list_sort_added">Added Order</string>
+    <string name="shopping_list_sort_amount">By Price</string>
+    <string name="shopping_list_empty_title">No items recorded yet</string>
+    <string name="shopping_list_empty_sub">Tap + Add to itemize this purchase</string>
+    <string name="shopping_list_editor_add_title">Add Item</string>
+    <string name="shopping_list_editor_edit_title">Edit Item</string>
+    <string name="tx_detail_shopping_entry_summary_format">%1$d items · Subtotal %2$s</string>
+
+    <!-- Profile Cumulative Totals & About Section -->
+    <string name="profile_total_expense_label">Total Expense</string>
+    <string name="profile_total_income_label">Total Income</string>
+    <string name="profile_settings_section_about">About</string>
+    <string name="profile_settings_about_guide_sub">Design philosophy, tips, and shortcuts</string>
+
+    <!-- Expressive Create Life Event Dialog -->
+    <string name="memories_new_event_dialog_subtitle">Create a dedicated ledger and album for trips, fitness, or projects</string>
+    <string name="memories_new_event_input_label">Event Name</string>
+    <string name="memories_new_event_presets_label">Ideas</string>
+    <string name="memories_new_event_confirm_btn">Create Event</string>
+    <string name="memories_preset_trip">Weekend Trip</string>
+    <string name="memories_preset_renovation">Home Setup</string>
+    <string name="memories_preset_fitness">Fitness</string>
+    <string name="memories_preset_study">Study Plan</string>
+    <string name="memories_preset_pet">Pet Care</string>
+    <string name="memories_preset_upgrade">Gear Upgrade</string>
+
+    <!-- Event Standalone Album -->
+    <string name="event_album_header_count_format">%1$d photos</string>
+    <string name="event_album_add_photo_btn">Add Photos</string>
+
+    <!-- Media Delete & Redirect -->
+    <string name="media_delete_confirm_title">Delete this photo?</string>
+    <string name="media_delete_confirm_desc">This removes it from your local album and cannot be undone.</string>
+    <string name="media_delete_bill_redirect_title">Delete in Transaction</string>
+    <string name="media_delete_bill_redirect_desc">This photo is linked to a transaction. Open the bill details to manage it.</string>
+    <string name="media_delete_bill_redirect_cta">Open Bill</string>
+
+    <!-- Event Detail Creative Ticket Stub -->
+    <string name="event_detail_spectrum_empty_hint">Log your first record to light up this spectrum</string>
+    <string name="event_detail_highlight_badge">Top Spend</string>
+
+    <!-- Event Editor, Custom Event Icons, NFC Deck & Date Pre-Occupation -->
+    <string name="event_dialog_create_title">New Event</string>
+    <string name="event_dialog_edit_title">Edit Event</string>
+    <string name="event_dialog_name_placeholder"></string>
+    <string name="event_dialog_icon_section">Icon</string>
+    <string name="event_dialog_date_section">Event Dates</string>
+    <string name="event_dialog_date_long_term">Long-term</string>
+    <string name="event_dialog_date_range">Date Range</string>
+    <string name="event_dialog_start_date">Start Date</string>
+    <string name="event_dialog_end_date">End Date</string>
+    <string name="event_dialog_create_btn">Create</string>
+    <string name="event_date_picker_title">Select Event Dates</string>
+    <string name="event_date_picker_open_hint">Pick dates ›</string>
+    <string name="event_date_picker_step_start">Pick start date</string>
+    <string name="event_date_picker_step_end">Pick end date</string>
+    <string name="event_date_picker_days_count_format">%1$d days</string>
+    <string name="event_date_picker_unpicked">Not set</string>
+    <string name="event_date_picker_jump_today">Today</string>
+    <string name="event_date_picker_set_long_term">Long-term</string>
+
+    <string name="event_icons_mgmt_title">Event Icons</string>
+    <string name="event_icons_settings_sub_format">12 built-in · %1$d custom</string>
+    <string name="event_icons_custom_section_format">My Custom Icons (%1$d)</string>
+    <string name="event_icons_add_title">Add Custom Event Icon</string>
+    <string name="event_icons_add_btn">Add to Library</string>
+    <string name="event_icons_builtin_section">Built-in Icons</string>
+
+    <string name="memories_nfc_collapsed_hint">Tap a card to bring forward; tap again to open</string>
+    <string name="memories_nfc_tap_to_enter">Tap to open ›</string>
+    <string name="memories_nfc_collapse_all">Collapse</string>
+    <string name="memories_nfc_other_cards_format">Other Events (%1$d)</string>
+
+    <string name="ledger_event_preoccupy_tag">Scheduled</string>
+    <string name="ledger_event_preoccupy_record_btn">+ Record</string>
+    <string name="ledger_calendar_legend_preoccupy">Event</string>
+
+    <!-- 3-Tier Category -> Generic / Merchant -> Merchant Products -->
+    <string name="record_sub_group_generic_format">%1$s · Types</string>
+    <string name="record_sub_group_merchant_format">%1$s · Stores &amp; Brands</string>
+    <string name="record_merchant_products_title_format">Ordered at %1$s (Optional)</string>
+    <string name="record_merchant_products_selected_format">%1$d selected</string>
+    <string name="record_merchant_add_product_chip">New Item</string>
+    <string name="record_merchant_add_product_title_format">Add Item to %1$s</string>
+    <string name="merchant_product_name_label">Item Name</string>
+    <string name="merchant_product_name_placeholder"></string>
+    <string name="merchant_product_price_optional_label">Default Price (Optional, %1$s)</string>
+    <string name="merchant_product_price_short_label">Price (Opt.)</string>
+    <string name="merchant_product_add_confirm">Add to Menu</string>
+    <string name="merchant_products_sheet_title_format">%1$s · Store Menu</string>
+    <string name="merchant_products_empty_hint">No menu items yet. Add favorites above.</string>
+    <string name="category_node_type_generic">Generic Type</string>
+    <string name="category_node_type_merchant">Store / Brand</string>
+    <string name="category_badge_generic">Type</string>
+    <string name="category_badge_merchant">Store</string>
+    <string name="category_merchant_products_entry_format">Store Menu (%1$d) ›</string>
+    <string name="tx_detail_section_merchant_orders">Store Order Items</string>
+    <string name="stats_drilldown_merchant_products_title">Top Store Items</string>
+
+    <!-- Security Lock Settings -->
+    <string name="security_settings_title">Privacy &amp; Security Lock</string>
+    <string name="security_status_enabled">Lock Enabled</string>
+    <string name="security_status_disabled">Lock Disabled</string>
+    <string name="security_status_enabled_count_format">Protecting %1$d pages</string>
+    <string name="security_status_disabled_sub">Protect your ledger privacy</string>
+    <string name="security_methods_section">Unlock Methods</string>
+    <string name="security_pin_toggle_title">PIN Code</string>
+    <string name="security_pin_toggle_sub">4–6 digits</string>
+    <string name="security_pin_configured_format">%1$d-digit PIN set</string>
+    <string name="security_change_pin_title">Change PIN</string>
+    <string name="security_fingerprint_toggle_title">Fingerprint</string>
+    <string name="security_face_toggle_title">Face Unlock</string>
+    <string name="security_biometric_skip_pin_hint">Enable without PIN</string>
+    <string name="security_state_on">Enabled</string>
+    <string name="security_bio_not_enrolled">Not enrolled in system</string>
+    <string name="security_bio_lockscreen_only">Lockscreen only on this device</string>
+    <string name="security_bio_unsupported">Not supported</string>
+    <string name="security_verify_fingerprint_enable">Verify fingerprint to enable</string>
+    <string name="security_verify_face_enable">Verify face to enable</string>
+    <string name="security_fingerprint_enabled_toast">Fingerprint enabled</string>
+    <string name="security_face_enabled_toast">Face unlock enabled</string>
+    <string name="security_timeout_section">Re-verify Interval</string>
+    <string name="security_timeout_row_title">Auto-lock Timeout</string>
+    <string name="security_timeout_dropdown_hint">Re-verify after leaving or timeout</string>
+    <string name="security_timeout_tag_instant">Instant</string>
+    <string name="security_timeout_tag_session">Session</string>
+    <string name="security_timeout_zero_dropdown">0 min (Every entry)</string>
+    <string name="security_timeout_minutes_format">%1$d min</string>
+    <string name="security_timeout_immediate">Every entry</string>
+    <string name="security_timeout_1m">1 min</string>
+    <string name="security_timeout_5m">5 min</string>
+    <string name="security_timeout_15m">15 min</string>
+    <string name="security_timeout_30m">30 min</string>
+    <string name="security_timeout_session">This session</string>
+    <string name="security_protected_pages_section">Protected Pages</string>
+    <string name="security_lock_all_now_btn">Lock All Now</string>
+    <string name="security_locked_now_toast">Locked</string>
+    <string name="security_pin_rule_error">Enter 4 to 6 digits</string>
+    <string name="security_pin_mismatch_error">PINs do not match, please retry</string>
+    <string name="security_pin_stage_verify_old">Enter Current PIN</string>
+    <string name="security_pin_stage_disable">Verify Current PIN</string>
+    <string name="security_pin_stage_enter_new">Set PIN Code</string>
+    <string name="security_pin_stage_enter_new_change">Set New PIN</string>
+    <string name="security_pin_stage_confirm_new">Confirm PIN</string>
+    <string name="security_pin_sub_verify_old">Enter your existing PIN</string>
+    <string name="security_pin_sub_length_format">Enter %1$d digits</string>
+    <string name="security_pin_sub_confirm_new">Re-enter to confirm</string>
+    <string name="security_pin_digits_format">%1$d digits</string>
+    <string name="security_pin_reenter">Reset</string>
+
+    <!-- Encrypted Backup & Restore (.centlore) -->
+    <string name="backup_screen_title">Backup &amp; Export</string>
+    <string name="backup_overview_title">Local Ledger Data</string>
+    <string name="backup_overview_sub">Export as a local .centlore backup archive</string>
+    <string name="backup_stat_accounts">Accounts</string>
+    <string name="backup_stat_events">Events</string>
+    <string name="backup_stat_txs">Bills</string>
+    <string name="backup_stat_media">Media</string>
+    <string name="backup_action_export_title">Backup &amp; Export</string>
+    <string name="backup_action_export_sub">Package ledger, settings, and album</string>
+    <string name="backup_action_import_title">Import Data</string>
+    <string name="backup_action_import_sub">Restore from a .centlore backup file</string>
+    <string name="backup_settings_section">Export Settings</string>
+    <string name="backup_default_dir_title">Default Export Location</string>
+    <string name="backup_default_dir_reset">Reset Default</string>
+    <string name="backup_include_media_title">Include Photos &amp; Videos</string>
+    <string name="backup_include_media_sub_format">%1$d files · %2$s</string>
+    <string name="backup_export_key_title">Encryption Passphrase</string>
+    <string name="backup_export_key_optional_sub">Optional — leave blank to export without encryption</string>
+    <string name="backup_password_optional_label">Passphrase (Optional)</string>
+    <string name="backup_password_optional_placeholder"></string>
+    <string name="backup_password_confirm_label">Confirm Passphrase</string>
+    <string name="backup_password_confirm_placeholder"></string>
+    <string name="backup_password_mismatch">Passphrases do not match</string>
+    <string name="backup_export_target_dir_label">Destination</string>
+    <string name="backup_export_start_btn">Start Export</string>
+    <string name="backup_processing">Processing…</string>
+    <string name="backup_export_running_title">Exporting Backup</string>
+    <string name="backup_export_done_title">Export Complete</string>
+    <string name="backup_export_failed_title">Export Failed</string>
+    <string name="backup_export_failed">Export failed. Please check storage space and try again.</string>
+    <string name="backup_export_done_summary_format">%1$d bills · %2$d media · %3$s</string>
+    <string name="backup_export_saved_path_label">Saved to</string>
+    <string name="backup_open_file_location_btn">Open File Location</string>
+    <string name="backup_open_location_fallback_hint">View in Files app: %1$s</string>
+    <string name="backup_retry_btn">Retry</string>
+    <string name="backup_import_pick_title">Choose Backup File</string>
+    <string name="backup_import_pick_sub">Select a previously exported .centlore file</string>
+    <string name="backup_import_pick_btn">Choose File</string>
+    <string name="backup_import_key_title">Enter Passphrase</string>
+    <string name="backup_import_key_sub">Leave blank if exported without a passphrase</string>
+    <string name="backup_import_selected_file_label">Selected File</string>
+    <string name="backup_import_repick_btn">Repick</string>
+    <string name="backup_import_password_label">Passphrase (Leave blank if none)</string>
+    <string name="backup_import_password_placeholder"></string>
+    <string name="backup_import_start_btn">Start Import</string>
+    <string name="backup_import_running_title">Importing Data</string>
+    <string name="backup_import_done_title">Import Complete</string>
+    <string name="backup_import_failed_title">Import Failed</string>
+    <string name="backup_import_failed">Import failed. Please check the file or passphrase.</string>
+    <string name="backup_import_done_summary_format">Restored %1$d accounts · %2$d events · %3$d bills · %4$d media</string>
+    <string name="backup_enter_app_btn">Enter App</string>
+    <string name="backup_reenter_app_btn">Re-enter App</string>
+    <string name="backup_reenter_key_btn">Re-enter Passphrase</string>
+
+    <!-- Private Camera Capture & Photo Editor -->
+    <string name="record_media_camera_label">Camera</string>
+    <string name="event_album_take_photo_btn">Camera</string>
+    <string name="event_album_staging_title_format">Pending Photos (%1$d)</string>
+    <string name="event_album_staging_confirm_format">Add to Album (%1$d)</string>
+    <string name="photo_editor_title">Edit Photo</string>
+    <string name="photo_editor_btn_label">Edit</string>
+    <string name="photo_editor_reset">Reset</string>
+    <string name="photo_editor_ratio_free">Free</string>
+    <string name="photo_editor_ratio_1_1">1:1</string>
+    <string name="photo_editor_ratio_4_3">4:3</string>
+    <string name="photo_editor_ratio_3_4">3:4</string>
+    <string name="photo_editor_ratio_16_9">16:9</string>
+    <string name="photo_editor_rotate_left">Rotate L</string>
+    <string name="photo_editor_rotate_right">Rotate R</string>
+    <string name="photo_editor_flip_h">Flip H</string>
+    <string name="photo_editor_apply">Apply</string>
+    <string name="photo_editor_saving">Saving…</string>
+
+    <!-- Category Import & Export -->
+    <string name="category_transfer_entry_btn">Import / Export</string>
+    <string name="category_transfer_sheet_title">Category Import &amp; Export</string>
+    <string name="category_stat_level1">Categories</string>
+    <string name="category_stat_sub">Sub-items</string>
+    <string name="category_stat_products">Store Items</string>
+    <string name="category_export_card_title">Export Categories</string>
+    <string name="category_export_card_sub">Export categories, stickers &amp; store menus as .json</string>
+    <string name="category_import_card_title">Import Categories</string>
+    <string name="category_import_mode_merge">Merge</string>
+    <string name="category_import_mode_replace">Replace</string>
+    <string name="category_import_mode_merge_sub">Keep existing categories and merge updates</string>
+    <string name="category_import_mode_replace_sub">Use imported file and archive older ones</string>
+    <string name="category_import_pick_btn">Choose .json File</string>
+    <string name="category_export_success_format">Exported %1$d categories, %2$d sub-items &amp; %3$d store items</string>
+    <string name="category_export_failed">Category export failed</string>
+    <string name="category_import_success_format">Imported: +%1$d added, %2$d updated, %3$d store items</string>
+    <string name="category_import_failed">Category import failed. Check file format.</string>
+
+    <!-- Receipt Split Transaction Detail -->
+    <string name="tx_detail_receipt_shopping_title">Shopping Receipt</string>
+    <string name="tx_detail_receipt_merchant_title">Order Receipt</string>
+    <string name="tx_detail_receipt_generic_title">Items</string>
+    <string name="tx_detail_receipt_count_format">%1$d items</string>
+    <string name="tx_detail_receipt_full_list_btn">Full List ›</string>
+    <string name="tx_detail_receipt_add_item_btn">+ Add Item</string>
+    <string name="tx_detail_receipt_empty_hint">No items added yet. Tap Edit to add items (unassigned amount goes to Discount).</string>
+    <string name="tx_detail_receipt_items_subtotal">Items Subtotal</string>
+    <string name="tx_detail_receipt_discount_label">Discount</string>
+    <string name="tx_detail_receipt_discount_saved_label">Discount Saved</string>
+    <string name="tx_detail_receipt_discount_extra_label">Discount / Diff</string>
+    <string name="tx_detail_receipt_discount_no_items_label">Discount / Unassigned</string>
+    <string name="tx_detail_receipt_discount_with_note_format">Discount (%1$s)</string>
+    <string name="tx_detail_receipt_discount_edit_tag">Note ›</string>
+    <string name="tx_detail_receipt_total_label">Total Paid</string>
+    <string name="tx_detail_receipt_formula_hint">Total = Items + Discount</string>
+    <string name="tx_detail_receipt_add_item_title">Add Item to Receipt</string>
+    <string name="tx_detail_receipt_edit_item_title">Edit Item</string>
+    <string name="tx_detail_receipt_merchant_quick_pick">Store Menu</string>
+    <string name="tx_detail_receipt_item_name_label">Item Name</string>
+    <string name="tx_detail_receipt_item_name_placeholder"></string>
+    <string name="tx_detail_receipt_item_price_label_format">Unit Price (%1$s)</string>
+    <string name="tx_detail_receipt_item_qty_label">Qty</string>
+    <string name="tx_detail_receipt_item_category_label">Item Category</string>
+    <string name="tx_detail_receipt_save_to_menu">Save to Store Menu</string>
+    <string name="tx_detail_receipt_discount_sheet_title">Discount &amp; Adjustment</string>
+    <string name="tx_detail_receipt_discount_calc_format">Total %1$s = Items %2$s + Discount %3$s</string>
+    <string name="tx_detail_receipt_discount_calc_hint">Discount is auto-balanced from Total Paid minus Items Subtotal</string>
+    <string name="tx_detail_receipt_discount_note_label">Discount Note (Optional)</string>
+    <string name="tx_detail_receipt_discount_note_placeholder"></string>
+    <string name="common_new_short">New</string>
+    <string name="common_edit_short">Edit</string>
+    <string name="common_settings_short">Settings</string>
+    <string name="profile_add_account_label">Add Account</string>
+    <string name="tx_detail_receipt_col_item">Item</string>
+    <string name="tx_detail_receipt_col_qty">Qty</string>
+    <string name="tx_detail_receipt_col_price">Price</string>
+    <string name="tx_detail_receipt_add_short">Add</string>
+    <string name="tx_detail_receipt_discount_short">Discount</string>
+    <string name="tx_detail_receipt_expand_items_btn">Add Items</string>
+    <string name="tx_detail_receipt_sort_added">Added</string>
+    <string name="tx_detail_receipt_sort_price">Price</string>
+    <string name="tx_detail_receipt_subtotal_formula_format">Items %1$s  ·  Discount %2$s</string>
+    <string name="common_done_short">Done</string>
+    <string name="tx_detail_delete_bill_btn">Delete Bill</string>
+    <string name="tx_detail_save_confirm_title">Save changes?</string>
+    <string name="tx_detail_save_confirm_message">Save your edits to this receipt? Canceling will discard all changes.</string>
+    <string name="tx_detail_save_confirm_ok">Save</string>
+    <string name="tx_detail_save_confirm_discard">Cancel</string>
+    <string name="profile_settings_security_sub">PIN, fingerprint &amp; face lock</string>
+    <string name="profile_settings_backup_sub">Encrypted backup export &amp; restore</string>
+    <string name="profile_settings_language_title">Language</string>
+    <string name="profile_settings_language_system">Follow System</string>
+    <string name="profile_settings_language_zh">简体中文</string>
+    <string name="profile_settings_language_en">English</string>
+    <string name="profile_settings_language_sheet_title">Choose Language</string>
+    <string name="profile_settings_language_sheet_sub">Takes effect immediately across all screens</string>
+</resources>

@@ -885,4 +885,10 @@
     <string name="tx_detail_save_confirm_discard">取消</string>
     <string name="profile_settings_security_sub">数字密码、指纹与面容锁保护</string>
     <string name="profile_settings_backup_sub">加密导出备份与本地导入恢复</string>
+    <string name="profile_settings_language_title">语言</string>
+    <string name="profile_settings_language_system">跟随系统</string>
+    <string name="profile_settings_language_zh">简体中文</string>
+    <string name="profile_settings_language_en">English</string>
+    <string name="profile_settings_language_sheet_title">选择语言</string>
+    <string name="profile_settings_language_sheet_sub">切换后立即生效，完整应用至所有页面</string>
 </resources>

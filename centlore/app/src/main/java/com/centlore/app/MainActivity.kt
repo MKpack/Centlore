@@ -1,5 +1,6 @@
 package com.centlore.app
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import com.centlore.app.core.designsystem.component.CentloreSplashOverlay
 import com.centlore.app.core.designsystem.theme.CentloreTheme
+import com.centlore.app.core.locale.CentloreLocaleManager
 import com.centlore.app.navigation.CentloreDestinations
 import com.centlore.app.navigation.CentloreNavHost
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,6 +38,10 @@ import kotlin.time.Duration.Companion.seconds
 class MainActivity : FragmentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(CentloreLocaleManager.wrapContext(newBase))
+    }
 
     override fun onStart() {
         super.onStart()

@@ -1,10 +1,13 @@
 package com.centlore.app.feature.profile
 
+import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,12 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +43,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
@@ -55,6 +63,8 @@ import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
 import com.centlore.app.core.designsystem.component.LockShieldIcon
 import com.centlore.app.core.designsystem.component.PaletteBrushIcon
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
+import com.centlore.app.core.locale.AppLanguageMode
+import com.centlore.app.core.locale.CentloreLocaleManager
 import com.centlore.app.feature.home.components.HomeGuideSheet
 import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 
@@ -73,6 +83,9 @@ fun ProfileSettingsRoute(
     val snapshot by viewModel.snapshot.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val customEventIcons by viewModel.customEventIcons.collectAsState()
+    val context = LocalContext.current
+    var currentLanguage by remember { mutableStateOf(CentloreLocaleManager.getCurrentMode(context)) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
     var showQuickTemplateSheet by remember { mutableStateOf(false) }
     var showEventIconsSheet by remember { mutableStateOf(false) }
     var showGuideSheet by remember { mutableStateOf(false) }
@@ -82,9 +95,11 @@ fun ProfileSettingsRoute(
         hideMonthlyExpenseByDefault = hideMonthlyExpenseByDefault,
         quickTemplateCount = snapshot.quickTemplates.size,
         customEventIconCount = customEventIcons.size,
+        currentLanguage = currentLanguage,
         onToggleHideAssetsByDefault = viewModel::setHideAssetsByDefault,
         onToggleHideMonthlyExpenseByDefault = viewModel::setHideMonthlyExpenseByDefault,
         onBack = onBack,
+        onOpenLanguagePicker = { showLanguageSheet = true },
         onOpenSecurityLock = onOpenSecurityLock,
         onOpenBackupRestore = onOpenBackupRestore,
         onOpenQuickTemplates = { showQuickTemplateSheet = true },
@@ -93,6 +108,20 @@ fun ProfileSettingsRoute(
         onOpenThemeSettings = onOpenThemeSettings,
         onOpenAboutGuide = { showGuideSheet = true },
     )
+
+    if (showLanguageSheet) {
+        LanguagePickerBottomSheet(
+            selectedMode = currentLanguage,
+            onSelectMode = { mode ->
+                showLanguageSheet = false
+                currentLanguage = mode
+                (context as? Activity)?.let { act ->
+                    CentloreLocaleManager.applyLanguage(act, mode)
+                }
+            },
+            onDismiss = { showLanguageSheet = false },
+        )
+    }
 
     if (showEventIconsSheet) {
         EventIconManagementSheet(
@@ -128,9 +157,11 @@ fun ProfileSettingsScreen(
     hideMonthlyExpenseByDefault: Boolean = false,
     quickTemplateCount: Int = 0,
     customEventIconCount: Int = 0,
+    currentLanguage: AppLanguageMode = AppLanguageMode.SYSTEM,
     onToggleHideAssetsByDefault: (Boolean) -> Unit,
     onToggleHideMonthlyExpenseByDefault: (Boolean) -> Unit = {},
     onBack: () -> Unit,
+    onOpenLanguagePicker: () -> Unit = {},
     onOpenSecurityLock: () -> Unit = {},
     onOpenBackupRestore: () -> Unit = {},
     onOpenQuickTemplates: () -> Unit = {},
@@ -319,39 +350,52 @@ fun ProfileSettingsScreen(
                 ),
             )
 
+            val currentLanguageLabel = when (currentLanguage) {
+                AppLanguageMode.SYSTEM -> stringResource(R.string.profile_settings_language_system)
+                AppLanguageMode.ZH -> stringResource(R.string.profile_settings_language_zh)
+                AppLanguageMode.EN -> stringResource(R.string.profile_settings_language_en)
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                SettingsLinkRow(
+                    title = stringResource(R.string.profile_settings_language_title),
+                    subtitle = currentLanguageLabel,
+                    shape = contiguousGroupItemShape(0, 6),
+                    leading = { LanguageGlobeOutlineIcon(tint = cs.primary, size = 20.dp) },
+                    onClick = onOpenLanguagePicker,
+                )
                 SettingsLinkRow(
                     title = stringResource(R.string.home_quick_tpl_sheet_title),
                     subtitle = stringResource(R.string.profile_quick_tpl_sub_format, quickTemplateCount),
-                    shape = contiguousGroupItemShape(0, 5),
+                    shape = contiguousGroupItemShape(1, 6),
                     leading = { QuickBoltOutlineIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenQuickTemplates,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.event_icons_mgmt_title),
                     subtitle = stringResource(R.string.event_icons_settings_sub_format, customEventIconCount),
-                    shape = contiguousGroupItemShape(1, 5),
+                    shape = contiguousGroupItemShape(2, 6),
                     leading = { com.centlore.app.core.designsystem.component.CentloreGlyph(com.centlore.app.core.model.GlyphKind.SPARKLE_STAR, cs.primary, 20.dp) },
                     onClick = onOpenEventIcons,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.profile_action_categories),
                     subtitle = stringResource(R.string.profile_settings_categories_sub),
-                    shape = contiguousGroupItemShape(2, 5),
+                    shape = contiguousGroupItemShape(3, 6),
                     leading = { CategoriesGridIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenCategoryManagement,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.profile_action_theme),
                     subtitle = stringResource(R.string.profile_settings_theme_sub),
-                    shape = contiguousGroupItemShape(3, 5),
+                    shape = contiguousGroupItemShape(4, 6),
                     leading = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenThemeSettings,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.profile_action_backup),
                     subtitle = stringResource(R.string.profile_settings_backup_sub),
-                    shape = contiguousGroupItemShape(4, 5),
+                    shape = contiguousGroupItemShape(5, 6),
                     leading = { DownloadExportIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenBackupRestore,
                 )
@@ -485,6 +529,167 @@ private fun QuickBoltOutlineIcon(
             color = tint,
             style = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
+    }
+}
+
+@Composable
+private fun LanguageGlobeOutlineIcon(
+    tint: Color,
+    size: Dp = 20.dp,
+) {
+    Canvas(modifier = Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val stroke = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawCircle(color = tint, radius = 9.2f * u, style = stroke)
+        drawOval(
+            color = tint,
+            topLeft = androidx.compose.ui.geometry.Offset(7.2f * u, 2.8f * u),
+            size = androidx.compose.ui.geometry.Size(9.6f * u, 18.4f * u),
+            style = stroke,
+        )
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(3.2f * u, 12f * u),
+            end = androidx.compose.ui.geometry.Offset(20.8f * u, 12f * u),
+            strokeWidth = 1.8f * u,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguagePickerBottomSheet(
+    selectedMode: AppLanguageMode,
+    onSelectMode: (AppLanguageMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val options = listOf(
+        Triple(
+            AppLanguageMode.SYSTEM,
+            stringResource(R.string.profile_settings_language_system),
+            "System / 系统默认",
+        ),
+        Triple(
+            AppLanguageMode.ZH,
+            stringResource(R.string.profile_settings_language_zh),
+            "Simplified Chinese",
+        ),
+        Triple(
+            AppLanguageMode.EN,
+            stringResource(R.string.profile_settings_language_en),
+            "英语",
+        ),
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = null,
+        containerColor = cs.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.profile_settings_language_sheet_title),
+                    style = TextStyle(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
+                        color = cs.onSurface,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                Text(
+                    text = stringResource(R.string.profile_settings_language_sheet_sub),
+                    style = TextStyle(fontSize = 12.5.sp, color = cs.onSurfaceVariant),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                options.forEachIndexed { idx, (mode, title, sub) ->
+                    val selected = mode == selectedMode
+                    val shape = contiguousGroupItemShape(idx, options.size)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(if (selected) cs.primaryContainer else cs.surfaceContainerLow)
+                            .border(
+                                width = if (selected) 1.5.dp else 0.dp,
+                                color = if (selected) cs.primary else Color.Transparent,
+                                shape = shape,
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.RadioButton,
+                                onClick = { onSelectMode(mode) },
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = title,
+                                style = TextStyle(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) cs.onPrimaryContainer else cs.onSurface,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                            Text(
+                                text = sub,
+                                style = TextStyle(
+                                    fontSize = 11.5.sp,
+                                    color = if (selected) cs.onPrimaryContainer.copy(alpha = 0.72f) else cs.onSurfaceVariant,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) cs.primary else cs.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Canvas(modifier = Modifier.size(12.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    val p = Path().apply {
+                                        moveTo(w * 0.18f, h * 0.52f)
+                                        lineTo(w * 0.42f, h * 0.76f)
+                                        lineTo(w * 0.84f, h * 0.26f)
+                                    }
+                                    drawPath(
+                                        path = p,
+                                        color = cs.onPrimary,
+                                        style = Stroke(
+                                            width = 2.2.dp.toPx(),
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
