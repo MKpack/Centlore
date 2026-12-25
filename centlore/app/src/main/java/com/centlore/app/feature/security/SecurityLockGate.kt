@@ -288,8 +288,8 @@ fun ProtectedLockOverlay(
                     lockOverrideProgress = 1f
                     padlockVisualState = PadlockVisualState.CONFIRMED
                     viewModel.unlockWithBiometric(destination)
-                    // 等锁梁完整旋开至右侧并停顿约 80ms 再进入页面
-                    delay(360)
+                    // 完整跑完 0°→180° 上移右旋开锁动效，并清晰停顿约 200ms 再进入页面
+                    delay(540)
                     onUnlocked()
                 }
             },
@@ -434,7 +434,8 @@ fun ProtectedLockOverlay(
                                             PinVerificationResult.Success -> {
                                                 lockOverrideProgress = 1f
                                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                                delay(360)
+                                                // 让最后一位密码点与锁梁完全旋至右侧 180° 走完并定格停顿再进入
+                                                delay(480)
                                                 onUnlocked()
                                             }
                                             is PinVerificationResult.InvalidPin -> {

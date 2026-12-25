@@ -193,10 +193,10 @@ fun PinSetupRoute(
                     if (mode == PinSetupMode.DISABLE) {
                         when (val res = viewModel.disablePin(completed)) {
                             PinVerificationResult.Success -> {
-                                // 验证成功：锁钩完全旋开至右侧并停顿数十毫秒完成动效
+                                // 验证成功：锁钩完全旋开至右侧并清晰定格缓冲后再返回
                                 lockOverrideProgress = 1f
                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                delay(360)
+                                delay(480)
                                 onCompleted()
                             }
                             is PinVerificationResult.InvalidPin -> {
@@ -218,10 +218,10 @@ fun PinSetupRoute(
                     } else {
                         when (val res = viewModel.verifyOldPinOnly(completed)) {
                             PinVerificationResult.Success -> {
-                                // 修改密码第 1 步：原密码正确 → 完整播放旋开到最右侧动效并轻停后进入设置新密码
+                                // 修改密码第 1 步：原密码正确 → 完整播放旋开到最右侧动效并定格停顿后进入设置新密码
                                 lockOverrideProgress = 1f
                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                delay(380)
+                                delay(500)
                                 verifiedOldPin = completed
                                 currentInput = ""
                                 errorMsg = null
@@ -273,10 +273,10 @@ fun PinSetupRoute(
                     if (mode == PinSetupMode.ENABLE) {
                         val res = viewModel.enablePin(completed)
                         if (res.isSuccess) {
-                            // 确认成功：锁钩完全插紧上锁，完整走完动效并轻停数十毫秒后返回
+                            // 确认成功：锁钩完全插紧上锁，完整走完动效并定格停顿后再返回
                             lockOverrideProgress = 0f
                             padlockVisualState = PadlockVisualState.CONFIRMED
-                            delay(360)
+                            delay(480)
                             onCompleted()
                         } else {
                             isAdvancing = false
@@ -290,7 +290,7 @@ fun PinSetupRoute(
                             PinVerificationResult.Success -> {
                                 lockOverrideProgress = 0f
                                 padlockVisualState = PadlockVisualState.CONFIRMED
-                                delay(360)
+                                delay(480)
                                 onCompleted()
                             }
                             is PinVerificationResult.InvalidPin -> {

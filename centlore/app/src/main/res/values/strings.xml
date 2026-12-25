@@ -204,6 +204,7 @@
     <string name="home_recent_events">最近事件</string>
     <string name="home_recent_events_empty_title">新建专属事件</string>
     <string name="home_recent_events_empty_sub">旅行、装修、健身等可独立归档账目与相册</string>
+    <string name="home_recent_event_no_photos">暂无照片</string>
     <string name="home_ongoing_events_format">%1$d 个进行中</string>
     <string name="home_event_net_spend">事件累计净支出</string>
     <string name="home_event_date_range">起止日期</string>

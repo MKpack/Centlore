@@ -589,8 +589,37 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(10.dp))
 
+                val homeContext = LocalContext.current
+                val recentEventMediaMap = remember(
+                    uiState.allEvents,
+                    standaloneEventPhotos,
+                    allTransactionAttachments,
+                ) {
+                    val attachmentsByTx = allTransactionAttachments
+                        .mapNotNull { att ->
+                            val f = File(homeContext.filesDir, att.relativePath)
+                            if (f.exists()) att to f else null
+                        }
+                        .groupBy { it.first.transactionId }
+
+                    uiState.allEvents
+                        .filter { !it.isDefault }
+                        .associate { ev ->
+                            val standaloneList = standaloneEventPhotos[ev.id]
+                                .orEmpty()
+                                .sortedByDescending { it.createdAtEpochMs }
+                                .map { it.file to it.isVideo }
+                            val billList = ev.eventTransactions
+                                .flatMap { attachmentsByTx[it.id].orEmpty() }
+                                .sortedByDescending { it.first.createdAtEpochMs }
+                                .map { (att, file) -> file to (att.caption == "VIDEO" || isVideoFilePath(file.name)) }
+                            ev.id to (standaloneList + billList)
+                        }
+                }
+
                 HomeRecentEventsGrid(
                     events = uiState.recentEvents,
+                    mediaByEvent = recentEventMediaMap,
                     isAmountMasked = uiState.isAmountMasked,
                     onEventClick = { id -> onEventClick(id, 1) },
                     onCreateEventClick = onOpenNewEventDialog,
