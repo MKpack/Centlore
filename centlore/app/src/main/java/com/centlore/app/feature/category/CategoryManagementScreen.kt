@@ -87,6 +87,7 @@ import com.centlore.app.core.designsystem.component.ConnectedExpressiveFilterGro
 import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.PencilEditIcon
 import com.centlore.app.core.designsystem.component.TrashCanIcon
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
@@ -503,7 +504,7 @@ fun CategoryManagementScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        text = cat.name,
+                                        text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                                         style = TextStyle(
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
@@ -532,11 +533,12 @@ fun CategoryManagementScreen(
                                         )
                                     }
                                 }
+                                val localizedGroup = PresetTextLocalizer.statsGroup(cat.statsGroup)
                                 Text(
                                     text = if (children.isNotEmpty()) {
-                                        "${cat.statsGroup} · ${stringResource(R.string.category_mgmt_sub_count_format, children.size)}"
+                                        "$localizedGroup · ${stringResource(R.string.category_mgmt_sub_count_format, children.size)}"
                                     } else {
-                                        cat.statsGroup
+                                        localizedGroup
                                     },
                                     style = TextStyle(
                                         fontSize = 12.sp,
@@ -623,7 +625,7 @@ fun CategoryManagementScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
                                                 Text(
-                                                    text = sub.name,
+                                                    text = PresetTextLocalizer.categoryName(sub.id, sub.name),
                                                     style = TextStyle(
                                                         fontSize = 14.sp,
                                                         fontWeight = FontWeight.SemiBold,
@@ -788,7 +790,10 @@ private fun MerchantProductManagementSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = stringResource(R.string.merchant_products_sheet_title_format, merchant.name),
+                text = stringResource(
+                    R.string.merchant_products_sheet_title_format,
+                    PresetTextLocalizer.categoryName(merchant.id, merchant.name),
+                ),
                 style = TextStyle(
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Black,
@@ -876,7 +881,7 @@ private fun MerchantProductManagementSheet(
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = prod.name,
+                                    text = PresetTextLocalizer.merchantProductName(prod.id, prod.name),
                                     style = TextStyle(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,

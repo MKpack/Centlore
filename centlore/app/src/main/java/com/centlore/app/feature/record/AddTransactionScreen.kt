@@ -116,6 +116,7 @@ import com.centlore.app.core.designsystem.component.dialog.SelectEventBottomShee
 import com.centlore.app.core.designsystem.theme.CentloreTheme
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.model.Account
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.TransactionKind
@@ -479,7 +480,7 @@ fun AddTransactionScreen(
                                         iconSize = 11.dp,
                                     )
                                     Text(
-                                        text = sub.name,
+                                        text = PresetTextLocalizer.categoryName(sub.id, sub.name),
                                         style = TextStyle(
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
@@ -644,7 +645,7 @@ fun AddTransactionScreen(
                                                 },
                                             )
                                             Text(
-                                                text = cat.name,
+                                                text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 style = TextStyle(
@@ -669,7 +670,11 @@ fun AddTransactionScreen(
                         var cachedSubBundle by remember {
                             mutableStateOf(
                                 if (activeParent != null && uiState.subCategories.isNotEmpty()) {
-                                    Triple(activeParent.name, uiState.genericSubCategories, uiState.merchantSubCategories)
+                                    Triple(
+                                        PresetTextLocalizer.categoryName(activeParent.id, activeParent.name),
+                                        uiState.genericSubCategories,
+                                        uiState.merchantSubCategories,
+                                    )
                                 } else {
                                     null
                                 },
@@ -677,7 +682,7 @@ fun AddTransactionScreen(
                         }
                         if (activeParent != null && uiState.subCategories.isNotEmpty()) {
                             cachedSubBundle = Triple(
-                                activeParent.name,
+                                PresetTextLocalizer.categoryName(activeParent.id, activeParent.name),
                                 uiState.genericSubCategories,
                                 uiState.merchantSubCategories,
                             )
@@ -780,7 +785,10 @@ fun AddTransactionScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.record_merchant_products_title_format, merchant.name),
+                                            text = stringResource(
+                                                R.string.record_merchant_products_title_format,
+                                                PresetTextLocalizer.categoryName(merchant.id, merchant.name),
+                                            ),
                                             style = TextStyle(
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -840,7 +848,7 @@ fun AddTransactionScreen(
                                                     Text(text = prod.stickerValue, fontSize = 14.sp)
                                                 }
                                                 Text(
-                                                    text = prod.name,
+                                                    text = PresetTextLocalizer.merchantProductName(prod.id, prod.name),
                                                     maxLines = 1,
                                                     style = TextStyle(
                                                         fontSize = 12.5.sp,
@@ -1055,7 +1063,9 @@ fun AddTransactionScreen(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val activeSubName = uiState.selectedSubCategory?.name
+                        val activeSubName = uiState.selectedSubCategory?.let {
+                            PresetTextLocalizer.categoryName(it.id, it.name)
+                        }
                         val dynamicNotePlaceholder = if (!activeSubName.isNullOrBlank()) {
                             stringResource(R.string.record_note_placeholder_sub_format, activeSubName)
                         } else {
@@ -1567,7 +1577,7 @@ private fun SubCategoryStickerRow(
                     selected = subSelected,
                 )
                 Text(
-                    text = sub.name,
+                    text = PresetTextLocalizer.categoryName(sub.id, sub.name),
                     maxLines = 1,
                     style = TextStyle(
                         fontSize = 12.5.sp,

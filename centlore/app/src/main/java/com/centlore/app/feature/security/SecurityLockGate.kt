@@ -60,6 +60,7 @@ import com.centlore.app.core.designsystem.component.ExpressivePrimaryPillButton
 import com.centlore.app.core.designsystem.component.LockShieldIcon
 import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.data.biometric.CentloreBiometricAuthenticator
 import com.centlore.domain.model.BiometricCapabilities
 import com.centlore.domain.model.PinVerificationResult
@@ -244,7 +245,8 @@ fun ProtectedLockOverlay(
         }
     }
 
-    val bioTitle = stringResource(R.string.security_unlock_title_format, destination.displayName)
+    val destLabel = PresetTextLocalizer.protectedDestination(destination)
+    val bioTitle = stringResource(R.string.security_unlock_title_format, destLabel)
     val negativeBtnText = if (settings.isPinEnabled) {
         stringResource(R.string.security_bio_fallback_pin)
     } else {
@@ -367,7 +369,7 @@ fun ProtectedLockOverlay(
                     text = if (settings.isPinEnabled) {
                         stringResource(R.string.security_enter_pin)
                     } else {
-                        stringResource(R.string.security_unlock_title_format, destination.displayName)
+                        stringResource(R.string.security_unlock_title_format, destLabel)
                     },
                     style = TextStyle(
                         fontSize = 24.sp,
@@ -382,7 +384,7 @@ fun ProtectedLockOverlay(
 
                 Text(
                     text = if (settings.isPinEnabled) {
-                        stringResource(R.string.security_verify_access_format, destination.displayName)
+                        stringResource(R.string.security_verify_access_format, destLabel)
                     } else {
                         stringResource(R.string.security_bio_only_hint_format, bioLabel)
                     },

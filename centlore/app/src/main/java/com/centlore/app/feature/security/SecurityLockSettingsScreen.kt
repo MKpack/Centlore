@@ -72,6 +72,7 @@ import com.centlore.app.core.designsystem.component.centloreCookie8Shape
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.domain.model.BiometricAvailability
 import com.centlore.domain.model.BiometricCapabilities
 import com.centlore.domain.model.ProtectedDestination
@@ -533,7 +534,7 @@ fun SecurityLockSettingsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = dest.displayName,
+                                    text = PresetTextLocalizer.protectedDestination(dest),
                                     style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface),
                                 )
                                 Switch(

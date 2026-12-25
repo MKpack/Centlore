@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.centlore.app.R
 import com.centlore.app.core.designsystem.component.BuiltInBrandStickers
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.domain.model.CategoryNodeType
 import com.centlore.app.core.designsystem.component.CategoryStickerBadge
 import com.centlore.app.core.designsystem.component.CheckSmallIcon
@@ -353,6 +354,7 @@ fun AddCustomCategorySheet(
                             ) {
                                 rowPresets.forEach { preset ->
                                     val selected = preset.key == selectedStickerKey
+                                    val presetDisplayLabel = PresetTextLocalizer.brandStickerLabel(preset.key, preset.label)
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -369,12 +371,12 @@ fun AddCustomCategorySheet(
                                                 selectedStickerKey = preset.key
                                                 selectedTone = preset.suggestedTone
                                                 if (nameInput.isBlank()) {
-                                                    nameInput = preset.label
+                                                    nameInput = presetDisplayLabel
                                                 }
                                             },
                                         )
                                         Text(
-                                            text = preset.label,
+                                            text = presetDisplayLabel,
                                             maxLines = 1,
                                             style = TextStyle(
                                                 fontSize = 10.5.sp,

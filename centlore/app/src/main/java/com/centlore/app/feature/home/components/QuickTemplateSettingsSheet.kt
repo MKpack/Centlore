@@ -60,6 +60,7 @@ import com.centlore.app.core.designsystem.component.dialog.AccountPickerBottomSh
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
 import com.centlore.app.core.model.Account
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.QuickTemplateItem
@@ -299,7 +300,7 @@ fun QuickTemplateSettingsSheet(
                                 iconSize = 10.dp,
                             )
                             Text(
-                                text = cat.name,
+                                text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                                 style = TextStyle(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -427,7 +428,7 @@ fun QuickTemplateSettingsSheet(
                                     selected = active,
                                 )
                                 Text(
-                                    text = cat.name,
+                                    text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                                     maxLines = 1,
                                     style = TextStyle(
                                         fontSize = 11.5.sp,
@@ -493,7 +494,7 @@ fun QuickTemplateSettingsSheet(
                                 iconSize = 13.dp,
                             )
                             Text(
-                                text = sub.name,
+                                text = PresetTextLocalizer.categoryName(sub.id, sub.name),
                                 maxLines = 1,
                                 style = TextStyle(
                                     fontSize = 12.sp,

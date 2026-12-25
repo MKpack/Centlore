@@ -64,6 +64,7 @@ import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPaddin
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.feature.onboarding.accounts.SupportedCurrencyOptions
@@ -746,7 +747,7 @@ private fun ShoppingItemEditorSheet(
                     ) {
                         CategoryStickerBadge(glyph = g, tone = t, size = 22.dp, iconSize = 11.dp)
                         Text(
-                            text = cat.name,
+                            text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                             style = TextStyle(
                                 fontSize = 12.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -792,7 +793,7 @@ private fun ShoppingItemEditorSheet(
                                 iconSize = 12.dp,
                             )
                             Text(
-                                text = sub.name,
+                                text = PresetTextLocalizer.categoryName(sub.id, sub.name),
                                 style = TextStyle(
                                     fontSize = 11.5.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,

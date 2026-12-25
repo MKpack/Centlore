@@ -89,6 +89,7 @@ import com.centlore.app.core.designsystem.component.isVideoFilePath
 import com.centlore.app.core.designsystem.theme.centlorePressScale
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.app.core.model.Transaction
@@ -1155,7 +1156,7 @@ private fun UnifiedTransactionReceiptCard(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = item.name,
+                                    text = PresetTextLocalizer.merchantProductName(item.productId, item.name),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = TextStyle(
@@ -1167,7 +1168,7 @@ private fun UnifiedTransactionReceiptCard(
                                 )
                                 if (item.categoryName.isNotBlank() && item.categoryName != tx.categoryName) {
                                     Text(
-                                        text = item.categoryName,
+                                        text = PresetTextLocalizer.categoryName(item.categoryId, item.categoryName),
                                         maxLines = 1,
                                         style = TextStyle(
                                             fontSize = 10.5.sp,
@@ -1684,11 +1685,12 @@ private fun ReceiptItemEditorSheet(
                                     )
                                     .padding(horizontal = 12.dp, vertical = 7.dp),
                             ) {
+                                val prodDisplay = PresetTextLocalizer.merchantProductName(prod.id, prod.name)
                                 val priceHint = prod.defaultPriceCents?.takeIf { it > 0L }?.let {
                                     " $sym${formatCentsGrouped(it)}"
                                 }.orEmpty()
                                 Text(
-                                    text = "${prod.name}$priceHint",
+                                    text = "$prodDisplay$priceHint",
                                     style = TextStyle(
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -1821,7 +1823,7 @@ private fun ReceiptItemEditorSheet(
                                     .padding(horizontal = 12.dp, vertical = 7.dp),
                             ) {
                                 Text(
-                                    text = cat.name,
+                                    text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                                     style = TextStyle(
                                         fontSize = 12.5.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,

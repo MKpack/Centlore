@@ -56,6 +56,7 @@ import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
 import com.centlore.app.core.designsystem.util.TABULAR_NUMS
 import com.centlore.app.core.designsystem.util.formatCentsGrouped
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.app.core.model.FlowerSemanticTone
 import com.centlore.app.core.model.GlyphKind
 import com.centlore.domain.model.CategoryRecord
@@ -343,7 +344,7 @@ fun ShoppingItemizeSheet(
                                 iconSize = 11.dp,
                             )
                             Text(
-                                text = cat.name,
+                                text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                                 style = TextStyle(
                                     fontSize = 12.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -391,7 +392,7 @@ fun ShoppingItemizeSheet(
                                     iconSize = 12.dp,
                                 )
                                 Text(
-                                    text = sub.name,
+                                    text = PresetTextLocalizer.categoryName(sub.id, sub.name),
                                     style = TextStyle(
                                         fontSize = 11.5.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -778,7 +779,7 @@ fun ShoppingItemizePage(
                             ) {
                                 CategoryStickerBadge(glyph = g, tone = t, size = 22.dp, iconSize = 11.dp)
                                 Text(
-                                    text = cat.name,
+                                    text = PresetTextLocalizer.categoryName(cat.id, cat.name),
                                     style = TextStyle(
                                         fontSize = 12.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -823,7 +824,7 @@ fun ShoppingItemizePage(
                                         iconSize = 12.dp,
                                     )
                                     Text(
-                                        text = sub.name,
+                                        text = PresetTextLocalizer.categoryName(sub.id, sub.name),
                                         style = TextStyle(
                                             fontSize = 11.5.sp,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,

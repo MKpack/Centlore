@@ -3,6 +3,7 @@ package com.centlore.app.core.model
 import com.centlore.app.core.designsystem.theme.AppearanceMode
 import com.centlore.app.core.designsystem.theme.CentlorePalettePreset
 import com.centlore.app.core.designsystem.theme.CentloreThemeSettings
+import com.centlore.app.core.locale.PresetTextLocalizer
 import com.centlore.domain.model.AccountRecord
 import com.centlore.domain.model.CategoryRecord
 import com.centlore.domain.model.CustomEventIconRecord
@@ -237,13 +238,19 @@ internal fun mapToLedgerSnapshot(
             DomainTransactionKind.TRANSFER -> TransactionKind.TRANSFER
             DomainTransactionKind.EXPENSE -> TransactionKind.EXPENSE
         }
+        val localizedCatName = PresetTextLocalizer.categoryName(tx.categoryId, tx.categoryName)
+        val localizedParentCatName = PresetTextLocalizer.categoryName(catRec?.parentId, parentCatName)
+        val localizedTitle = PresetTextLocalizer.categoryName(tx.categoryId, tx.title)
+        val localizedStatsGroup = PresetTextLocalizer.statsGroup(
+            catRec?.statsGroup?.takeIf { it.isNotBlank() } ?: tx.statsGroup,
+        )
         Transaction(
             id = tx.id,
-            title = tx.title,
+            title = localizedTitle,
             kind = resolvedKind,
-            categoryName = tx.categoryName,
-            parentCategoryName = parentCatName,
-            statsGroup = catRec?.statsGroup?.takeIf { it.isNotBlank() } ?: tx.statsGroup,
+            categoryName = localizedCatName,
+            parentCategoryName = localizedParentCatName,
+            statsGroup = localizedStatsGroup,
             glyph = runCatching { GlyphKind.valueOf(tx.glyphKey) }.getOrDefault(GlyphKind.COFFEE),
             tone = runCatching { FlowerSemanticTone.valueOf(tx.toneKey) }.getOrDefault(FlowerSemanticTone.PRIMARY_CONTAINER),
             accountName = tx.accountName,
@@ -252,7 +259,7 @@ internal fun mapToLedgerSnapshot(
             amountCents = tx.amountCents,
             timestampEpochMs = tx.timestampEpochMs,
             timeOrDateLabel = tx.timeOrDateLabel,
-            dateGroupLabel = tx.dateGroupLabel,
+            dateGroupLabel = PresetTextLocalizer.dateGroupLabel(tx.dateGroupLabel),
             isToday = resolvedIsToday,
             inCurrentMonth = resolvedInCurrentMonth,
             note = tx.note,
@@ -294,14 +301,14 @@ internal fun mapToLedgerSnapshot(
         val endD = ev.endDateIso?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val hasRange = startD != null && endD != null
         val rangeShort = when {
-            ev.isDefault -> "本月常驻"
+            ev.isDefault -> PresetTextLocalizer.eventRangeLabel("本月常驻")
             hasRange -> "${startD!!.monthValue}.${startD.dayOfMonth} — ${endD!!.monthValue}.${endD.dayOfMonth}"
-            else -> "长期"
+            else -> PresetTextLocalizer.eventRangeLabel("长期")
         }
         val typeLbl = when {
-            ev.isDefault -> "默认常驻"
+            ev.isDefault -> PresetTextLocalizer.eventRangeLabel("默认常驻")
             hasRange -> rangeShort
-            else -> "长期事件"
+            else -> PresetTextLocalizer.eventRangeLabel("长期事件")
         }
         val grad = if (ev.isDefault) 0xFFCBEBE6L to 0xFFE1F3EFL else 0xFF3E6F6CL to 0xFF83A096L
         val duration = when {
