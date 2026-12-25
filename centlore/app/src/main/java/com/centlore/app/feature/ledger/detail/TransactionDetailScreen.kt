@@ -1,5 +1,6 @@
 package com.centlore.app.feature.ledger.detail
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,12 +30,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -76,6 +79,7 @@ import com.centlore.app.core.designsystem.component.LabeledExpressiveInputField
 import com.centlore.app.core.designsystem.component.LocalMediaThumbnail
 import com.centlore.app.core.designsystem.component.MediaViewerItem
 import com.centlore.app.core.designsystem.component.PencilEditIcon
+import com.centlore.app.core.designsystem.component.PlusGlyphIcon
 import com.centlore.app.core.designsystem.component.TrashCanIcon
 import com.centlore.app.core.designsystem.component.centloreClearFocusOnTap
 import com.centlore.app.core.designsystem.component.centloreImeAwareBottomPadding
@@ -172,9 +176,54 @@ fun TransactionDetailScreen(
     val currencySymbol = SupportedCurrencyOptions.firstOrNull { it.code == uiState.currencyCode }?.symbol ?: "¥"
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var isEditing by remember { mutableStateOf(false) }
+    var draftItems by remember(uiState.items, isEditing) {
+        mutableStateOf(uiState.items)
+    }
+    var pendingSaveMenuProducts by remember(isEditing) {
+        mutableStateOf<List<Triple<String, String, Long?>>>(emptyList())
+    }
+    var showSaveConfirmDialog by remember { mutableStateOf(false) }
+    var exitAfterSavePrompt by remember { mutableStateOf(false) }
     var showAddItemSheet by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<TransactionItemRecord?>(null) }
     var showDiscountNoteSheet by remember { mutableStateOf(false) }
+
+    val activeItems = if (isEditing) draftItems else uiState.items
+    val hasDraftChanges = isEditing && (draftItems != uiState.items || pendingSaveMenuProducts.isNotEmpty())
+
+    fun requestFinishEditing(leaveScreenAfter: Boolean = false) {
+        if (!isEditing) {
+            if (leaveScreenAfter) onBack()
+            return
+        }
+        if (hasDraftChanges) {
+            exitAfterSavePrompt = leaveScreenAfter
+            showSaveConfirmDialog = true
+        } else {
+            isEditing = false
+            if (leaveScreenAfter) onBack()
+        }
+    }
+
+    BackHandler(enabled = isEditing) {
+        requestFinishEditing(leaveScreenAfter = false)
+    }
+
+    val matchedCatTop = remember(uiState.categories, tx?.categoryId) {
+        uiState.categories.firstOrNull { it.id == tx?.categoryId }
+    }
+    val isShoppingBillTop = tx != null && tx.kind == TransactionKind.EXPENSE && (
+        tx.categoryId == "cat_shopping" ||
+            matchedCatTop?.parentId == "cat_shopping" ||
+            tx.parentCategoryName == "购物" ||
+            tx.categoryName in setOf("购物", "超市日用", "网购快递", "京东", "淘宝", "拼多多")
+        )
+    val isMerchantBillTop = tx != null && tx.kind == TransactionKind.EXPENSE && (
+        matchedCatTop?.isMerchant == true || uiState.merchantProducts.isNotEmpty()
+        )
+    val hasNormalItemsTop = activeItems.any { it.categoryId != DISCOUNT_ITEM_KEY }
+    val useUnifiedReceiptLayout = isShoppingBillTop || isMerchantBillTop || hasNormalItemsTop
+    val screenHorizontalPadding = if (useUnifiedReceiptLayout) 12.dp else 20.dp
 
     CentloreCanvas {
         Column(
@@ -182,21 +231,31 @@ fun TransactionDetailScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = screenHorizontalPadding),
         ) {
-            // 顶栏（仅保留单一「编辑 / 完成」按钮，点开编辑后才按需展开增删改查）
-            Row(
+            // 顶栏（绝对居中标题 + 固定 76dp 宽「编辑 / 完成」占位，切换零抖动）
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(
+                        start = if (useUnifiedReceiptLayout) 4.dp else 0.dp,
+                        end = if (useUnifiedReceiptLayout) 4.dp else 0.dp,
+                        top = 6.dp,
+                        bottom = if (useUnifiedReceiptLayout) 10.dp else 16.dp,
+                    ),
             ) {
-                CircleIconButton(onClick = onBack, contentDescription = stringResource(R.string.common_back)) {
+                CircleIconButton(
+                    onClick = {
+                        if (isEditing) requestFinishEditing(leaveScreenAfter = true) else onBack()
+                    },
+                    contentDescription = stringResource(R.string.common_back),
+                    modifier = Modifier.align(Alignment.CenterStart),
+                ) {
                     ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                 }
                 Text(
                     text = stringResource(R.string.tx_detail_title),
+                    modifier = Modifier.align(Alignment.Center),
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -208,15 +267,23 @@ fun TransactionDetailScreen(
                     ExpressiveActionChip(
                         label = stringResource(if (isEditing) R.string.common_done_short else R.string.common_edit_short),
                         style = if (isEditing) ExpressiveActionChipStyle.TOP_BAR_PRIMARY else ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                        fixedWidth = 76.dp,
                         leadingIcon = if (!isEditing) {
                             { tint -> PencilEditIcon(tint = tint, size = 14.dp) }
                         } else {
                             null
                         },
-                        onClick = { isEditing = !isEditing },
+                        onClick = {
+                            if (isEditing) {
+                                requestFinishEditing(leaveScreenAfter = false)
+                            } else {
+                                draftItems = uiState.items
+                                pendingSaveMenuProducts = emptyList()
+                                isEditing = true
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterEnd),
                     )
-                } else {
-                    Spacer(Modifier.size(40.dp))
                 }
             }
 
@@ -233,24 +300,14 @@ fun TransactionDetailScreen(
                     )
                 }
             } else {
-                val matchedCat = remember(uiState.categories, tx.categoryId) {
-                    uiState.categories.firstOrNull { it.id == tx.categoryId }
-                }
-                val isShoppingBill = tx.kind == TransactionKind.EXPENSE && (
-                    tx.categoryId == "cat_shopping" ||
-                        matchedCat?.parentId == "cat_shopping" ||
-                        tx.parentCategoryName == "购物" ||
-                        tx.categoryName in setOf("购物", "超市日用", "网购快递", "京东", "淘宝", "拼多多")
-                    )
-                val isMerchantBill = tx.kind == TransactionKind.EXPENSE && (
-                    matchedCat?.isMerchant == true || uiState.merchantProducts.isNotEmpty()
-                    )
+                val isShoppingBill = isShoppingBillTop
+                val isMerchantBill = isMerchantBillTop
 
-                val normalItems = remember(uiState.items) {
-                    uiState.items.filter { it.categoryId != DISCOUNT_ITEM_KEY }
+                val normalItems = remember(activeItems) {
+                    activeItems.filter { it.categoryId != DISCOUNT_ITEM_KEY }
                 }
-                val discountMetaItem = remember(uiState.items) {
-                    uiState.items.firstOrNull { it.categoryId == DISCOUNT_ITEM_KEY }
+                val discountMetaItem = remember(activeItems) {
+                    activeItems.firstOrNull { it.categoryId == DISCOUNT_ITEM_KEY }
                 }
                 var sortMode by remember { mutableStateOf(ReceiptItemsSortMode.ADDED_ORDER) }
                 val sortedNormalItems = remember(normalItems, sortMode) {
@@ -260,8 +317,6 @@ fun TransactionDetailScreen(
                     }
                 }
 
-                // 严格限定：仅购物类、实体门店/品牌类（如 KFC/麦当劳/瑞幸）或已含商品明细的账单采用一体化分体小票布局；其余账单还原经典布局
-                val useUnifiedReceiptLayout = isShoppingBill || isMerchantBill || normalItems.isNotEmpty()
                 val templateSpec = remember(useUnifiedReceiptLayout) {
                     ReceiptCardTemplateSpec(
                         expandItemsListByDefault = useUnifiedReceiptLayout,
@@ -319,15 +374,15 @@ fun TransactionDetailScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = 6.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(top = if (useUnifiedReceiptLayout) 2.dp else 6.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     if (useUnifiedReceiptLayout) {
                         // =========================================================
-                        // 模式 B（仅购物 & 实体店账单）：一体化大组件
-                        // - 顶部：M3E 连接分体双栏条（增高并加大上边距）
-                        // - 中间：左右留边距的小票清单（商品 | 数量 | 价格，末行「优惠」）
-                        // - 底部：同容器内嵌入「关联影像」
+                        // 模式 B（仅购物 & 实体店账单）：大尺寸一体化大组件
+                        // - 顶部：大尺寸分体双栏（右侧每项信息独占一行）
+                        // - 中间：宽幅小票（编辑态将「+ 添加商品」置于最后一条商品下方）
+                        // - 底部：同容器内大缩略图「关联影像」
                         // =========================================================
                         UnifiedTransactionReceiptCard(
                             tx = tx,
@@ -355,8 +410,7 @@ fun TransactionDetailScreen(
                             onAddItemClick = { showAddItemSheet = true },
                             onEditItemClick = { if (isEditing) editingItem = it },
                             onDeleteItemClick = { itemToDelete ->
-                                val next = uiState.items.filterNot { it.id == itemToDelete.id }
-                                onSaveItems(next)
+                                draftItems = draftItems.filterNot { it.id == itemToDelete.id }
                             },
                             onEditDiscountClick = { if (isEditing) showDiscountNoteSheet = true },
                             onPhotoClick = { idx -> viewerIndex = idx },
@@ -629,17 +683,19 @@ fun TransactionDetailScreen(
                         },
                         onConfirm = { newItem, alsoSaveToMenu ->
                             val updatedList = if (editingItem != null) {
-                                uiState.items.map { if (it.id == editingItem!!.id) newItem else it }
+                                draftItems.map { if (it.id == editingItem!!.id) newItem else it }
                             } else {
-                                uiState.items + newItem
+                                draftItems + newItem
                             }
-                            onSaveItems(updatedList)
+                            draftItems = updatedList
                             if (alsoSaveToMenu && isMerchantBill && tx.categoryId.isNotBlank()) {
                                 val exists = uiState.merchantProducts.any {
                                     it.name.equals(newItem.name, ignoreCase = true)
+                                } || pendingSaveMenuProducts.any {
+                                    it.second.equals(newItem.name, ignoreCase = true)
                                 }
                                 if (!exists) {
-                                    onAddMerchantProductToMenu(
+                                    pendingSaveMenuProducts = pendingSaveMenuProducts + Triple(
                                         tx.categoryId,
                                         newItem.name,
                                         newItem.unitPriceCents.takeIf { it > 0L },
@@ -652,7 +708,7 @@ fun TransactionDetailScreen(
                     )
                 }
 
-                // 优惠说明编辑抽屉（实时展示：总金额 = 已填商品小计 + 优惠/差额）
+                // 优惠说明编辑抽屉（编辑态仅写入草稿，点「完成」确认后才落库）
                 if (showDiscountNoteSheet) {
                     val itemsSum = normalItems.sumOf { it.subtotalCents }
                     val diffCents = tx.amountCents - itemsSum
@@ -665,7 +721,7 @@ fun TransactionDetailScreen(
                         onDismiss = { showDiscountNoteSheet = false },
                         onSaveNote = { noteText ->
                             val cleaned = noteText.trim()
-                            val withoutOld = uiState.items.filterNot { it.categoryId == DISCOUNT_ITEM_KEY }
+                            val withoutOld = draftItems.filterNot { it.categoryId == DISCOUNT_ITEM_KEY }
                             val next = if (cleaned.isEmpty()) {
                                 withoutOld
                             } else {
@@ -684,8 +740,64 @@ fun TransactionDetailScreen(
                                     toneKey = "PRIMARY_CONTAINER",
                                 )
                             }
-                            onSaveItems(next)
+                            draftItems = next
                             showDiscountNoteSheet = false
+                        },
+                    )
+                }
+
+                // 编辑完成确认弹窗：确定才真正写入数据库，取消则还原为编辑前的内容
+                if (showSaveConfirmDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showSaveConfirmDialog = false },
+                        containerColor = cs.surface,
+                        shape = RoundedCornerShape(26.dp),
+                        title = {
+                            Text(
+                                text = stringResource(R.string.tx_detail_save_confirm_title),
+                                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Black, color = cs.onSurface),
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.tx_detail_save_confirm_message),
+                                style = TextStyle(fontSize = 13.5.sp, color = cs.onSurfaceVariant, lineHeight = 20.sp),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showSaveConfirmDialog = false
+                                    onSaveItems(draftItems)
+                                    pendingSaveMenuProducts.forEach { (catId, prodName, price) ->
+                                        onAddMerchantProductToMenu(catId, prodName, price)
+                                    }
+                                    pendingSaveMenuProducts = emptyList()
+                                    isEditing = false
+                                    if (exitAfterSavePrompt) onBack()
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tx_detail_save_confirm_ok),
+                                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = cs.primary),
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    showSaveConfirmDialog = false
+                                    draftItems = uiState.items
+                                    pendingSaveMenuProducts = emptyList()
+                                    isEditing = false
+                                    if (exitAfterSavePrompt) onBack()
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tx_detail_save_confirm_discard),
+                                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurfaceVariant),
+                                )
+                            }
                         },
                     )
                 }
@@ -741,20 +853,20 @@ private fun UnifiedTransactionReceiptCard(
             .border(1.dp, cs.outlineVariant.copy(alpha = 0.42f), RoundedCornerShape(26.dp)),
     ) {
         // =============================================================
-        // 1) 头部：连接分体双栏条（更大上边距 + 更充裕高度，避免信息局促）
+        // 1) 头部：大尺寸连接分体双栏条（右侧每项基础信息独占一行，更舒展清晰）
         // =============================================================
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 14.dp)
+                .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)
                 .height(IntrinsicSize.Min)
-                .heightIn(min = 116.dp),
+                .heightIn(min = 148.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // 左块（外圆角大，右侧贴缝近直角）
             Column(
                 modifier = Modifier
-                    .weight(0.34f)
+                    .weight(0.35f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 3.dp, bottomEnd = 3.dp))
                     .background(cs.primaryContainer)
@@ -767,149 +879,135 @@ private fun UnifiedTransactionReceiptCard(
                     tone = tx.tone,
                     stickerKind = tx.stickerKind,
                     stickerValue = tx.stickerValue,
-                    size = 34.dp,
-                    iconSize = 15.dp,
+                    size = 42.dp,
+                    iconSize = 18.dp,
                 )
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = amountText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     style = TextStyle(
-                        fontSize = 16.5.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.4).sp,
+                        letterSpacing = (-0.5).sp,
                         color = if (tx.kind == TransactionKind.INCOME) cs.primary else cs.onPrimaryContainer,
                         fontFeatureSettings = TABULAR_NUMS,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(5.dp))
                 Text(
                     text = tx.categoryName.ifBlank { tx.title },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     style = TextStyle(
-                        fontSize = 10.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = cs.onPrimaryContainer.copy(alpha = 0.78f),
+                        color = cs.onPrimaryContainer.copy(alpha = 0.82f),
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(cs.surface.copy(alpha = 0.78f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(tx.kind.labelRes),
+                        style = TextStyle(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.primary,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
             }
 
-            // 右块（左侧贴缝近直角，外圆角大）
+            // 右块（每项账单信息严格独占一行，左右对齐、字号更大更易读）
             Column(
                 modifier = Modifier
-                    .weight(0.66f)
+                    .weight(0.65f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 20.dp, bottomEnd = 20.dp))
                     .background(cs.primaryContainer)
-                    .padding(horizontal = 13.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (templateSpec.showAccountTag) {
-                        SplitHeaderInfoPair(
-                            label = stringResource(R.string.tx_detail_field_account),
-                            value = tx.accountName,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.surface.copy(alpha = 0.75f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(tx.kind.labelRes),
-                            style = TextStyle(
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.primary,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                        )
-                    }
+                if (templateSpec.showAccountTag) {
+                    SplitHeaderInfoPair(
+                        label = stringResource(R.string.tx_detail_field_account),
+                        value = tx.accountName,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (templateSpec.showCategoryTag) {
-                        SplitHeaderInfoPair(
-                            label = stringResource(R.string.tx_detail_field_category),
-                            value = categoryDisplay,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (templateSpec.showEventTag) {
-                        SplitHeaderInfoPair(
-                            label = stringResource(R.string.tx_detail_field_event),
-                            value = "$eventName ›",
-                            isAccent = true,
-                            onClick = onOpenEvent,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                if (templateSpec.showCategoryTag) {
+                    SplitHeaderInfoPair(
+                        label = stringResource(R.string.tx_detail_field_category),
+                        value = categoryDisplay,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-
+                if (templateSpec.showEventTag) {
+                    SplitHeaderInfoPair(
+                        label = stringResource(R.string.tx_detail_field_event),
+                        value = "$eventName ›",
+                        isAccent = true,
+                        onClick = onOpenEvent,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 SplitHeaderInfoPair(
                     label = stringResource(R.string.tx_detail_field_time),
                     value = detailTimeText,
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                if (templateSpec.showNoteTag && tx.note.isNotBlank()) {
+                if (templateSpec.showNoteTag) {
                     SplitHeaderInfoPair(
                         label = stringResource(R.string.tx_detail_field_note),
-                        value = tx.note,
+                        value = tx.note.ifBlank { stringResource(R.string.tx_detail_no_note) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         }
 
-        // 小票虚线分隔（头部 -> 中间内收小票）
+        // 小票虚线分隔（头部 -> 中间宽幅小票）
         ReceiptDashedDivider(color = dashColor)
 
         // =============================================================
-        // 2) 中间：左右留边距的内收商品小票卡（表头「商品 | 数量 | 价格」，末行「优惠」）
-        //    非编辑态保持极致清爽；进入编辑态后才展开「+ 添加」与行内删除/修改
+        // 2) 中间：宽幅小票清单卡（减小左右与顶部留白，放大内容可视面积）
+        //    编辑态将「+ 添加商品」置于最后一条商品下方，顶部零多余按钮
         // =============================================================
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 10.dp, vertical = 10.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(cs.surface)
-                .border(1.dp, cs.outlineVariant.copy(alpha = 0.32f), RoundedCornerShape(18.dp)),
+                .border(1.dp, cs.outlineVariant.copy(alpha = 0.34f), RoundedCornerShape(18.dp)),
         ) {
-            // 小票标题条
+            // 小票标题条（仅标题 + 件数 + 可选排序）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Text(
                         text = listTitle,
                         style = TextStyle(
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = cs.onSurface,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -919,12 +1017,12 @@ private fun UnifiedTransactionReceiptCard(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(cs.surfaceContainerLow)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                            .padding(horizontal = 8.dp, vertical = 2.5.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.tx_detail_receipt_count_format, normalItems.size),
                             style = TextStyle(
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.onSurfaceVariant,
                                 fontFeatureSettings = TABULAR_NUMS,
@@ -934,31 +1032,18 @@ private fun UnifiedTransactionReceiptCard(
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (normalItems.size > 1) {
-                        ExpressiveActionChip(
-                            label = stringResource(
-                                if (sortMode == ReceiptItemsSortMode.ADDED_ORDER) {
-                                    R.string.tx_detail_receipt_sort_added
-                                } else {
-                                    R.string.tx_detail_receipt_sort_price
-                                },
-                            ),
-                            style = ExpressiveActionChipStyle.SECONDARY_NAV,
-                            onClick = onToggleSortMode,
-                        )
-                    }
-                    if (isEditing) {
-                        ExpressiveActionChip(
-                            label = stringResource(R.string.tx_detail_receipt_add_short),
-                            style = ExpressiveActionChipStyle.PRIMARY_CREATE,
-                            leadingPlus = true,
-                            onClick = onAddItemClick,
-                        )
-                    }
+                if (normalItems.size > 1) {
+                    ExpressiveActionChip(
+                        label = stringResource(
+                            if (sortMode == ReceiptItemsSortMode.ADDED_ORDER) {
+                                R.string.tx_detail_receipt_sort_added
+                            } else {
+                                R.string.tx_detail_receipt_sort_price
+                            },
+                        ),
+                        style = ExpressiveActionChipStyle.SECONDARY_NAV,
+                        onClick = onToggleSortMode,
+                    )
                 }
             }
 
@@ -967,14 +1052,14 @@ private fun UnifiedTransactionReceiptCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(cs.surfaceContainerLow.copy(alpha = 0.72f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.tx_detail_receipt_col_item),
                     modifier = Modifier.weight(1f),
                     style = TextStyle(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurfaceVariant,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -982,10 +1067,10 @@ private fun UnifiedTransactionReceiptCard(
                 )
                 Text(
                     text = stringResource(R.string.tx_detail_receipt_col_qty),
-                    modifier = Modifier.width(42.dp),
+                    modifier = Modifier.width(46.dp),
                     textAlign = TextAlign.Center,
                     style = TextStyle(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurfaceVariant,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -993,45 +1078,33 @@ private fun UnifiedTransactionReceiptCard(
                 )
                 Text(
                     text = stringResource(R.string.tx_detail_receipt_col_price),
-                    modifier = Modifier.width(74.dp),
+                    modifier = Modifier.width(80.dp),
                     textAlign = TextAlign.End,
                     style = TextStyle(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurfaceVariant,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
                 if (isEditing) {
-                    Spacer(Modifier.width(26.dp))
+                    Spacer(Modifier.width(28.dp))
                 }
             }
 
             // 商品列表项
-            if (normalItems.isEmpty()) {
+            if (normalItems.isEmpty() && !isEditing) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (isEditing) {
-                                Modifier.clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = onAddItemClick,
-                                )
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.tx_detail_receipt_empty_hint),
                         style = TextStyle(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             color = cs.onSurfaceVariant,
-                            lineHeight = 16.sp,
+                            lineHeight = 17.sp,
                         ),
                     )
                 }
@@ -1041,7 +1114,7 @@ private fun UnifiedTransactionReceiptCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp)
+                                .padding(horizontal = 14.dp)
                                 .height(0.6.dp)
                                 .background(cs.outlineVariant.copy(alpha = 0.4f)),
                         )
@@ -1064,29 +1137,29 @@ private fun UnifiedTransactionReceiptCard(
                                     Modifier
                                 },
                             )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             CategoryStickerBadge(
                                 glyph = itemGlyph,
                                 tone = itemTone,
                                 stickerKind = item.stickerKind,
                                 stickerValue = item.stickerValue,
-                                size = 24.dp,
-                                iconSize = 11.dp,
+                                size = 28.dp,
+                                iconSize = 13.dp,
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = item.name,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = TextStyle(
-                                        fontSize = 12.5.sp,
+                                        fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = cs.onSurface,
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -1097,7 +1170,7 @@ private fun UnifiedTransactionReceiptCard(
                                         text = item.categoryName,
                                         maxLines = 1,
                                         style = TextStyle(
-                                            fontSize = 9.5.sp,
+                                            fontSize = 10.5.sp,
                                             color = cs.onSurfaceVariant,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
@@ -1107,10 +1180,10 @@ private fun UnifiedTransactionReceiptCard(
                         }
                         Text(
                             text = "×${item.quantity}",
-                            modifier = Modifier.width(42.dp),
+                            modifier = Modifier.width(46.dp),
                             textAlign = TextAlign.Center,
                             style = TextStyle(
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.primary,
                                 fontFeatureSettings = TABULAR_NUMS,
@@ -1119,11 +1192,11 @@ private fun UnifiedTransactionReceiptCard(
                         )
                         Text(
                             text = "$sym${formatCentsGrouped(item.subtotalCents)}",
-                            modifier = Modifier.width(74.dp),
+                            modifier = Modifier.width(80.dp),
                             textAlign = TextAlign.End,
                             maxLines = 1,
                             style = TextStyle(
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.onSurface,
                                 fontFeatureSettings = TABULAR_NUMS,
@@ -1134,9 +1207,9 @@ private fun UnifiedTransactionReceiptCard(
                             Spacer(Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .size(20.dp)
+                                    .size(22.dp)
                                     .clip(CircleShape)
-                                    .background(cs.errorContainer.copy(alpha = 0.65f))
+                                    .background(cs.errorContainer.copy(alpha = 0.72f))
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
@@ -1145,10 +1218,43 @@ private fun UnifiedTransactionReceiptCard(
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                TrashCanIcon(tint = cs.error, size = 10.dp)
+                                TrashCanIcon(tint = cs.error, size = 11.dp)
                             }
                         }
                     }
+                }
+            }
+
+            // 编辑态：把「+ 添加商品」放在商品栏最后一条商品的正下方，紧接优惠行之上
+            AnimatedVisibility(visible = isEditing) {
+                val addRowInteraction = remember { MutableInteractionSource() }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .centlorePressScale(addRowInteraction, pressedScale = 0.985f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cs.primary)
+                        .clickable(
+                            interactionSource = addRowInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onAddItemClick,
+                        )
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlusGlyphIcon(tint = cs.onPrimary, size = 14.dp, strokeWidthDp = 2.5.dp)
+                    Text(
+                        text = stringResource(R.string.tx_detail_receipt_add_item_btn).removePrefix("+ ").removePrefix("+"),
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onPrimary,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
                 }
             }
 
@@ -1165,9 +1271,9 @@ private fun UnifiedTransactionReceiptCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(cs.primaryContainer.copy(alpha = 0.34f))
+                    .background(cs.primaryContainer.copy(alpha = 0.36f))
                     .then(
                         if (isEditing) {
                             Modifier.clickable(
@@ -1180,7 +1286,7 @@ private fun UnifiedTransactionReceiptCard(
                             Modifier
                         },
                     )
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -1193,7 +1299,7 @@ private fun UnifiedTransactionReceiptCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = cs.onPrimaryContainer,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -1203,7 +1309,7 @@ private fun UnifiedTransactionReceiptCard(
                         Text(
                             text = stringResource(R.string.tx_detail_receipt_discount_edit_tag),
                             style = TextStyle(
-                                fontSize = 10.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = cs.primary,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -1213,21 +1319,21 @@ private fun UnifiedTransactionReceiptCard(
                 }
                 Text(
                     text = "—",
-                    modifier = Modifier.width(42.dp),
+                    modifier = Modifier.width(46.dp),
                     textAlign = TextAlign.Center,
                     style = TextStyle(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         color = cs.onSurfaceVariant,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
                 Text(
                     text = "$discountSign$sym${formatCentsGrouped(abs(discountOrDiffCents))}",
-                    modifier = Modifier.width(74.dp),
+                    modifier = Modifier.width(80.dp),
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     style = TextStyle(
-                        fontSize = 12.5.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = cs.primary,
                         fontFeatureSettings = TABULAR_NUMS,
@@ -1235,7 +1341,7 @@ private fun UnifiedTransactionReceiptCard(
                     ),
                 )
                 if (isEditing) {
-                    Spacer(Modifier.width(22.dp))
+                    Spacer(Modifier.width(24.dp))
                 }
             }
 
@@ -1243,7 +1349,7 @@ private fun UnifiedTransactionReceiptCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1254,7 +1360,7 @@ private fun UnifiedTransactionReceiptCard(
                         "$discountSign$sym${formatCentsGrouped(abs(discountOrDiffCents))}",
                     ),
                     style = TextStyle(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         color = cs.onSurfaceVariant,
                         fontFeatureSettings = TABULAR_NUMS,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -1263,7 +1369,7 @@ private fun UnifiedTransactionReceiptCard(
                 Text(
                     text = "${stringResource(R.string.tx_detail_receipt_total_label)} $sym${formatCentsGrouped(tx.amountCents)}",
                     style = TextStyle(
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Black,
                         color = cs.onSurface,
                         fontFeatureSettings = TABULAR_NUMS,
@@ -1277,13 +1383,13 @@ private fun UnifiedTransactionReceiptCard(
         ReceiptDashedDivider(color = dashColor)
 
         // =============================================================
-        // 3) 底部：关联影像区（与头部、小票同处于一个大组件内）
+        // 3) 底部：大尺寸关联影像区（紧贴小边距，放大缩略图占比）
         // =============================================================
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1292,7 +1398,7 @@ private fun UnifiedTransactionReceiptCard(
                 Text(
                     text = stringResource(R.string.tx_detail_section_photos),
                     style = TextStyle(
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = cs.onSurfaceVariant,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -1303,12 +1409,12 @@ private fun UnifiedTransactionReceiptCard(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(cs.surface)
-                            .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = "${attachments.size}",
                             style = TextStyle(
-                                fontSize = 10.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cs.onSurfaceVariant,
                                 fontFeatureSettings = TABULAR_NUMS,
@@ -1323,17 +1429,17 @@ private fun UnifiedTransactionReceiptCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(cs.surface.copy(alpha = 0.72f))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cs.surface.copy(alpha = 0.78f))
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    GalleryPhotoIcon(tint = cs.onSurfaceVariant.copy(alpha = 0.65f), size = 15.dp)
+                    GalleryPhotoIcon(tint = cs.onSurfaceVariant.copy(alpha = 0.65f), size = 17.dp)
                     Text(
                         text = stringResource(R.string.tx_detail_no_photos),
                         style = TextStyle(
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             color = cs.onSurfaceVariant,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
@@ -1344,7 +1450,7 @@ private fun UnifiedTransactionReceiptCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     attachments.forEachIndexed { idx, att ->
                         val localFile = remember(att.relativePath) {
@@ -1354,8 +1460,8 @@ private fun UnifiedTransactionReceiptCard(
                             isVideoFilePath(att.relativePath)
                         Box(
                             modifier = Modifier
-                                .size(80.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -1441,22 +1547,25 @@ private fun SplitHeaderInfoPair(
             },
         ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = label,
             style = TextStyle(
-                fontSize = 10.sp,
-                color = cs.onPrimaryContainer.copy(alpha = 0.62f),
+                fontSize = 11.5.sp,
+                color = cs.onPrimaryContainer.copy(alpha = 0.66f),
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
+        Spacer(Modifier.width(10.dp))
         Text(
             text = value,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
             style = TextStyle(
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 fontWeight = if (isAccent) FontWeight.Bold else FontWeight.SemiBold,
                 color = if (isAccent) cs.primary else cs.onPrimaryContainer,
                 fontFeatureSettings = TABULAR_NUMS,

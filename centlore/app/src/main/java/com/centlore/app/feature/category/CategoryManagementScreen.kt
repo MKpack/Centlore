@@ -344,19 +344,22 @@ fun CategoryManagementScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
         ) {
-            // 顶栏（左侧返回 + 标题 + 右侧 M3E 导入/导出胶囊按钮）
-            Row(
+            // 顶栏（左侧返回 + 绝对居中标题 + 固定宽度「编辑 / 完成」按钮，切换零抖动）
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp, bottom = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                CircleIconButton(onClick = onBack, contentDescription = stringResource(R.string.common_back)) {
+                CircleIconButton(
+                    onClick = onBack,
+                    contentDescription = stringResource(R.string.common_back),
+                    modifier = Modifier.align(Alignment.CenterStart),
+                ) {
                     ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                 }
                 Text(
                     text = stringResource(R.string.category_mgmt_title),
+                    modifier = Modifier.align(Alignment.Center),
                     style = TextStyle(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -367,12 +370,14 @@ fun CategoryManagementScreen(
                 ExpressiveActionChip(
                     label = stringResource(if (isEditing) R.string.common_done_short else R.string.common_edit_short),
                     style = if (isEditing) ExpressiveActionChipStyle.TOP_BAR_PRIMARY else ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                    fixedWidth = 76.dp,
                     leadingIcon = if (!isEditing) {
                         { tint -> PencilEditIcon(tint = tint, size = 14.dp) }
                     } else {
                         null
                     },
                     onClick = { isEditing = !isEditing },
+                    modifier = Modifier.align(Alignment.CenterEnd),
                 )
             }
 

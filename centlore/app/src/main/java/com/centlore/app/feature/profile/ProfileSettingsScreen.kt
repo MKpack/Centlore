@@ -50,16 +50,20 @@ import com.centlore.app.core.designsystem.component.CategoriesGridIcon
 import com.centlore.app.core.designsystem.component.CentloreCanvas
 import com.centlore.app.core.designsystem.component.ChevronLeftIcon
 import com.centlore.app.core.designsystem.component.CircleIconButton
+import com.centlore.app.core.designsystem.component.DownloadExportIcon
 import com.centlore.app.core.designsystem.component.EyeVisibilityIcon
+import com.centlore.app.core.designsystem.component.LockShieldIcon
 import com.centlore.app.core.designsystem.component.PaletteBrushIcon
 import com.centlore.app.core.designsystem.component.contiguousGroupItemShape
 import com.centlore.app.feature.home.components.HomeGuideSheet
 import com.centlore.app.feature.home.components.QuickTemplateSettingsSheet
 
-// 账户与偏好设置页：控制打开账户页默认隐藏/显示资产、分类与贴纸管理、主题与外观
+// 账户与偏好设置页：收纳默认隐私开关、隐私与安全锁、分类管理、主题与外观、备份与导出及使用指南
 @Composable
 fun ProfileSettingsRoute(
     onBack: () -> Unit,
+    onOpenSecurityLock: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
     onOpenCategoryManagement: () -> Unit,
     onOpenThemeSettings: () -> Unit,
     viewModel: ProfileSettingsViewModel = hiltViewModel(),
@@ -81,6 +85,8 @@ fun ProfileSettingsRoute(
         onToggleHideAssetsByDefault = viewModel::setHideAssetsByDefault,
         onToggleHideMonthlyExpenseByDefault = viewModel::setHideMonthlyExpenseByDefault,
         onBack = onBack,
+        onOpenSecurityLock = onOpenSecurityLock,
+        onOpenBackupRestore = onOpenBackupRestore,
         onOpenQuickTemplates = { showQuickTemplateSheet = true },
         onOpenEventIcons = { showEventIconsSheet = true },
         onOpenCategoryManagement = onOpenCategoryManagement,
@@ -125,6 +131,8 @@ fun ProfileSettingsScreen(
     onToggleHideAssetsByDefault: (Boolean) -> Unit,
     onToggleHideMonthlyExpenseByDefault: (Boolean) -> Unit = {},
     onBack: () -> Unit,
+    onOpenSecurityLock: () -> Unit = {},
+    onOpenBackupRestore: () -> Unit = {},
     onOpenQuickTemplates: () -> Unit = {},
     onOpenEventIcons: () -> Unit = {},
     onOpenCategoryManagement: () -> Unit,
@@ -180,7 +188,7 @@ fun ProfileSettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(contiguousGroupItemShape(0, 2))
+                        .clip(contiguousGroupItemShape(0, 3))
                         .background(cs.surfaceContainerLow)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -236,7 +244,7 @@ fun ProfileSettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(contiguousGroupItemShape(1, 2))
+                        .clip(contiguousGroupItemShape(1, 3))
                         .background(cs.surfaceContainerLow)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -288,6 +296,14 @@ fun ProfileSettingsScreen(
                         ),
                     )
                 }
+
+                SettingsLinkRow(
+                    title = stringResource(R.string.profile_action_security),
+                    subtitle = stringResource(R.string.profile_settings_security_sub),
+                    shape = contiguousGroupItemShape(2, 3),
+                    leading = { LockShieldIcon(tint = cs.primary, size = 20.dp) },
+                    onClick = onOpenSecurityLock,
+                )
             }
 
             Spacer(Modifier.height(20.dp))
@@ -307,30 +323,37 @@ fun ProfileSettingsScreen(
                 SettingsLinkRow(
                     title = stringResource(R.string.home_quick_tpl_sheet_title),
                     subtitle = stringResource(R.string.profile_quick_tpl_sub_format, quickTemplateCount),
-                    shape = contiguousGroupItemShape(0, 4),
+                    shape = contiguousGroupItemShape(0, 5),
                     leading = { QuickBoltOutlineIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenQuickTemplates,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.event_icons_mgmt_title),
                     subtitle = stringResource(R.string.event_icons_settings_sub_format, customEventIconCount),
-                    shape = contiguousGroupItemShape(1, 4),
+                    shape = contiguousGroupItemShape(1, 5),
                     leading = { com.centlore.app.core.designsystem.component.CentloreGlyph(com.centlore.app.core.model.GlyphKind.SPARKLE_STAR, cs.primary, 20.dp) },
                     onClick = onOpenEventIcons,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.profile_action_categories),
                     subtitle = stringResource(R.string.profile_settings_categories_sub),
-                    shape = contiguousGroupItemShape(2, 4),
+                    shape = contiguousGroupItemShape(2, 5),
                     leading = { CategoriesGridIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenCategoryManagement,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.profile_action_theme),
                     subtitle = stringResource(R.string.profile_settings_theme_sub),
-                    shape = contiguousGroupItemShape(3, 4),
+                    shape = contiguousGroupItemShape(3, 5),
                     leading = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
                     onClick = onOpenThemeSettings,
+                )
+                SettingsLinkRow(
+                    title = stringResource(R.string.profile_action_backup),
+                    subtitle = stringResource(R.string.profile_settings_backup_sub),
+                    shape = contiguousGroupItemShape(4, 5),
+                    leading = { DownloadExportIcon(tint = cs.primary, size = 20.dp) },
+                    onClick = onOpenBackupRestore,
                 )
             }
 

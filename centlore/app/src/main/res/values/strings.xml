@@ -879,4 +879,10 @@
     <string name="tx_detail_receipt_subtotal_formula_format">小计 %1$s  ·  优惠 %2$s</string>
     <string name="common_done_short">完成</string>
     <string name="tx_detail_delete_bill_btn">删除此账单</string>
+    <string name="tx_detail_save_confirm_title">是否保存修改？</string>
+    <string name="tx_detail_save_confirm_message">确定后将保存本次编辑的内容；取消将还原为编辑前的状态。</string>
+    <string name="tx_detail_save_confirm_ok">确定保存</string>
+    <string name="tx_detail_save_confirm_discard">取消</string>
+    <string name="profile_settings_security_sub">数字密码、指纹与面容锁保护</string>
+    <string name="profile_settings_backup_sub">加密导出备份与本地导入恢复</string>
 </resources>

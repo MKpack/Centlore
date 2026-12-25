@@ -288,18 +288,21 @@ fun EventDetailScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp),
             ) {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp, bottom = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    CircleIconButton(onClick = onBack, contentDescription = stringResource(R.string.common_back)) {
+                    CircleIconButton(
+                        onClick = onBack,
+                        contentDescription = stringResource(R.string.common_back),
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    ) {
                         ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                     }
                     Text(
                         text = stringResource(R.string.event_detail_title),
+                        modifier = Modifier.align(Alignment.Center),
                         style = TextStyle(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
@@ -310,12 +313,14 @@ fun EventDetailScreen(
                     ExpressiveActionChip(
                         label = stringResource(if (isEditing) R.string.common_done_short else R.string.common_edit_short),
                         style = if (isEditing) ExpressiveActionChipStyle.TOP_BAR_PRIMARY else ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                        fixedWidth = 76.dp,
                         leadingIcon = if (!isEditing) {
                             { tint -> PencilEditIcon(tint = tint, size = 14.dp) }
                         } else {
                             null
                         },
                         onClick = { isEditing = !isEditing },
+                        modifier = Modifier.align(Alignment.CenterEnd),
                     )
                 }
 
@@ -434,7 +439,7 @@ fun EventDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                // 1) 消费色带光谱：多色按占比拼成一条生活色带，点击切至统计分栏
+                                // 消费色带光谱：多色按占比拼成一条生活色带，点击切至统计分栏
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -495,76 +500,6 @@ fun EventDetailScreen(
                                                 )
                                             }
                                         }
-                                    }
-                                }
-
-                                // 2) 本篇高光印章：展示单笔最大支出及其彩色品牌/分类贴纸，轻点直达该笔账单
-                                uiState.highlightStamp?.let { stamp ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(stubBg)
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = { onTransactionClick(stamp.txId) },
-                                            )
-                                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                                    ) {
-                                        CategoryStickerBadge(
-                                            glyph = stamp.glyph,
-                                            tone = stamp.tone,
-                                            stickerKind = stamp.stickerKind,
-                                            stickerValue = stamp.stickerValue,
-                                            size = 30.dp,
-                                            iconSize = 14.dp,
-                                        )
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(CircleShape)
-                                                    .background(cs.primary.copy(alpha = 0.16f))
-                                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.event_detail_highlight_badge),
-                                                    style = TextStyle(
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = cs.primary,
-                                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                    ),
-                                                )
-                                            }
-                                            Text(
-                                                text = stamp.label,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                style = TextStyle(
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = cs.onPrimaryContainer,
-                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                                ),
-                                            )
-                                        }
-                                        Text(
-                                            text = "¥ ${formatCentsGrouped(stamp.amountCents)} ›",
-                                            style = TextStyle(
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = cs.primary,
-                                                fontFeatureSettings = TABULAR_NUMS,
-                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                            ),
-                                        )
                                     }
                                 }
                             }

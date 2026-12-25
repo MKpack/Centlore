@@ -465,6 +465,8 @@ fun CentloreNavHost(
                         composable(route = CentloreDestinations.PROFILE_SETTINGS) {
                             ProfileSettingsRoute(
                                 onBack = { navController.popBackStack() },
+                                onOpenSecurityLock = { navController.navigate(CentloreDestinations.SECURITY_LOCK_SETTINGS) },
+                                onOpenBackupRestore = { navController.navigate(CentloreDestinations.BACKUP_RESTORE) },
                                 onOpenCategoryManagement = { navController.navigate(CentloreDestinations.CATEGORY_MANAGEMENT) },
                                 onOpenThemeSettings = { navController.navigate(CentloreDestinations.THEME_SETTINGS) },
                             )

@@ -190,19 +190,22 @@ fun ProfileScreen(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(top = 6.dp, bottom = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                CircleIconButton(onClick = onBack, contentDescription = stringResource(R.string.common_back)) {
+                CircleIconButton(
+                    onClick = onBack,
+                    contentDescription = stringResource(R.string.common_back),
+                    modifier = Modifier.align(Alignment.CenterStart),
+                ) {
                     ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
                 }
                 Text(
                     text = stringResource(R.string.profile_title),
+                    modifier = Modifier.align(Alignment.Center),
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -211,12 +214,14 @@ fun ProfileScreen(
                     ),
                 )
                 Row(
+                    modifier = Modifier.align(Alignment.CenterEnd),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ExpressiveActionChip(
                         label = stringResource(if (isEditing) R.string.common_done_short else R.string.common_edit_short),
                         style = if (isEditing) ExpressiveActionChipStyle.TOP_BAR_PRIMARY else ExpressiveActionChipStyle.TOP_BAR_TONAL,
+                        fixedWidth = 76.dp,
                         leadingIcon = if (!isEditing) {
                             { tint -> PencilEditIcon(tint = tint, size = 14.dp) }
                         } else {
@@ -531,7 +536,7 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 236.dp)
+                        .heightIn(max = 360.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .nestedScroll(isolateAccountsScroll)
                         .verticalScroll(accountsScrollState),
@@ -557,46 +562,6 @@ fun ProfileScreen(
                             onClick = { if (isEditing) guardTap { onAccountClick(account) } },
                         )
                     }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // 底部 2x2 快捷功能卡片（分类管理 / 主题与外观 / 隐私与安全锁 / 备份与导出）
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ProfileSettingTile(
-                        label = stringResource(R.string.profile_action_categories),
-                        icon = { CategoriesGridIcon(tint = cs.primary, size = 20.dp) },
-                        onClick = onOpenCategoryManagement,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ProfileSettingTile(
-                        label = stringResource(R.string.profile_action_theme),
-                        icon = { PaletteBrushIcon(tint = cs.primary, size = 20.dp) },
-                        onClick = onOpenThemeSettings,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ProfileSettingTile(
-                        label = stringResource(R.string.profile_action_security),
-                        icon = { LockShieldIcon(tint = cs.primary, size = 20.dp) },
-                        onClick = onOpenSecurityLock,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ProfileSettingTile(
-                        label = stringResource(R.string.profile_action_backup),
-                        icon = { DownloadExportIcon(tint = cs.primary, size = 20.dp) },
-                        onClick = onOpenBackupRestore,
-                        modifier = Modifier.weight(1f),
-                    )
                 }
             }
         }

@@ -73,6 +73,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -702,6 +703,7 @@ fun ExpressiveActionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     style: ExpressiveActionChipStyle = ExpressiveActionChipStyle.SECONDARY_NAV,
+    fixedWidth: Dp? = null,
     leadingPlus: Boolean = false,
     trailingChevron: Boolean = false,
     leadingIcon: (@Composable (tint: Color) -> Unit)? = null,
@@ -759,6 +761,7 @@ fun ExpressiveActionChip(
     Row(
         modifier = modifier
             .height(heightDp)
+            .then(if (fixedWidth != null) Modifier.width(fixedWidth) else Modifier)
             .centlorePressScale(interaction)
             .then(
                 if (shadowElevation > 0.dp) {
@@ -788,11 +791,11 @@ fun ExpressiveActionChip(
                 onClick = onClick,
             )
             .padding(
-                start = if (leadingPlus || leadingIcon != null) 11.dp else 12.dp,
-                end = if (trailingChevron) 9.dp else 12.dp,
+                start = if (fixedWidth != null) 0.dp else if (leadingPlus || leadingIcon != null) 11.dp else 12.dp,
+                end = if (fixedWidth != null) 0.dp else if (trailingChevron) 9.dp else 12.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
         if (leadingPlus) {
             PlusGlyphIcon(tint = contentColor, size = 13.dp, strokeWidthDp = 2.4.dp)
