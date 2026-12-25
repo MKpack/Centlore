@@ -999,3 +999,55 @@ private fun VerticalMoreDotsIcon(tint: Color) {
         drawCircle(tint, r, Offset(12f * u, 19f * u))
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "EventDetail Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "EventDetail Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun EventDetailScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        EventDetailScreen(
+            uiState = EventDetailUiState(
+                eventId = "ev_p1",
+                title = "周末南京行",
+                dateLocationSubtitle = "12.20 — 12.22",
+                hasDateRange = true,
+                spendCents = 128_000L,
+                spectrumSegments = listOf(
+                    EventSpectrumSegment("餐饮", 48, 0.48f, 0),
+                    EventSpectrumSegment("交通", 32, 0.32f, 1),
+                    EventSpectrumSegment("购物", 20, 0.20f, 2),
+                ),
+                transactions = listOf(
+                    com.centlore.app.core.model.Transaction(
+                        id = "tx_ed1",
+                        title = "肯德基",
+                        kind = TransactionKind.EXPENSE,
+                        categoryName = "肯德基",
+                        parentCategoryName = "餐饮",
+                        statsGroup = "餐饮",
+                        glyph = com.centlore.app.core.model.GlyphKind.DINING_BOWL,
+                        tone = FlowerSemanticTone.DINING,
+                        accountName = "微信支付",
+                        amountCents = 4_800L,
+                        timeOrDateLabel = "12:20",
+                        dateGroupLabel = "12月20日",
+                    ),
+                ),
+            ),
+            onBack = {},
+            onRecordIntoEvent = {},
+        )
+    }
+}

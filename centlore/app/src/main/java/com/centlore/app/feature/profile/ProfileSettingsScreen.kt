@@ -487,3 +487,33 @@ private fun QuickBoltOutlineIcon(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Settings Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Settings Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ProfileSettingsScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        ProfileSettingsScreen(
+            hideAssetsByDefault = true,
+            hideMonthlyExpenseByDefault = false,
+            quickTemplateCount = 3,
+            customEventIconCount = 2,
+            onToggleHideAssetsByDefault = {},
+            onBack = {},
+            onOpenCategoryManagement = {},
+            onOpenThemeSettings = {},
+        )
+    }
+}

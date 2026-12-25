@@ -860,3 +860,44 @@ private fun MiniCheckIcon(tint: Color, size: Dp = 11.dp) {
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "SecuritySettings Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "SecuritySettings Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun SecurityLockSettingsScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        SecurityLockSettingsScreen(
+            settings = SecurityLockSettings(
+                isPinEnabled = true,
+                isFingerprintEnabled = true,
+                pinLength = 6,
+                autoLockTimeoutSeconds = 60,
+            ),
+            capabilities = BiometricCapabilities(
+                fingerprint = BiometricAvailability.AVAILABLE,
+                face = BiometricAvailability.LOCKSCREEN_ONLY,
+            ),
+            onBack = {},
+            onEnablePinClick = {},
+            onChangePinClick = {},
+            onDisablePinClick = {},
+            onToggleFingerprint = {},
+            onToggleFace = {},
+            onToggleDestination = { _, _ -> },
+            onSelectTimeoutSeconds = {},
+            onLockAllNow = {},
+        )
+    }
+}

@@ -886,3 +886,58 @@ private fun ShoppingItemEditorSheet(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "ShoppingList Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "ShoppingList Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ShoppingListScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        ShoppingListScreen(
+            uiState = TransactionDetailUiState(
+                transaction = com.centlore.app.core.model.Transaction(
+                    id = "tx_sl1",
+                    title = "超市购物",
+                    kind = com.centlore.app.core.model.TransactionKind.EXPENSE,
+                    categoryId = "cat_shopping",
+                    categoryName = "购物",
+                    statsGroup = "购物",
+                    glyph = GlyphKind.SHOPPING_BAG,
+                    tone = FlowerSemanticTone.SHOPPING_AMBER,
+                    accountName = "微信支付",
+                    amountCents = 6_800L,
+                    timeOrDateLabel = "19:20",
+                    dateGroupLabel = "今天",
+                ),
+                items = listOf(
+                    TransactionItemRecord(
+                        id = "si_1",
+                        transactionId = "tx_sl1",
+                        name = "鲜牛奶",
+                        quantity = 2,
+                        unitPriceCents = 1_450L,
+                        subtotalCents = 2_900L,
+                        categoryId = "cat_drink",
+                        categoryName = "饮品",
+                        statsGroup = "饮品",
+                        glyphKey = "COFFEE_CUP",
+                        toneKey = "DINING_PEACH",
+                    ),
+                ),
+            ),
+            onBack = {},
+            onUpdateItems = {},
+        )
+    }
+}

@@ -675,3 +675,71 @@ fun StatisticsScreen(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Statistics Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Statistics Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun StatisticsScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        StatisticsScreen(
+            uiState = StatisticsUiState(
+                totalCents = 248_600L,
+                deltaPercentText = "-12%",
+                trendBars = listOf(
+                    MonthlyBarPoint(2026, 7, "7月", 0.45f, false),
+                    MonthlyBarPoint(2026, 8, "8月", 0.62f, false),
+                    MonthlyBarPoint(2026, 9, "9月", 0.54f, false),
+                    MonthlyBarPoint(2026, 10, "10月", 0.78f, false),
+                    MonthlyBarPoint(2026, 11, "11月", 0.85f, false),
+                    MonthlyBarPoint(2026, 12, "12月", 0.70f, true, isCurrentPeriod = true),
+                ),
+                slices = listOf(
+                    CategoryRankSliceUi(
+                        name = "餐饮",
+                        amountCents = 112_000L,
+                        percent = 45,
+                        barFraction = 0.45f,
+                        glyph = com.centlore.app.core.model.GlyphKind.DINING_BOWL,
+                        tone = com.centlore.app.core.model.FlowerSemanticTone.DINING,
+                        colorSlot = 0,
+                    ),
+                    CategoryRankSliceUi(
+                        name = "购物",
+                        amountCents = 86_600L,
+                        percent = 35,
+                        barFraction = 0.35f,
+                        glyph = com.centlore.app.core.model.GlyphKind.SHOPPING_BAG,
+                        tone = com.centlore.app.core.model.FlowerSemanticTone.SHOPPING_AMBER,
+                        colorSlot = 1,
+                    ),
+                    CategoryRankSliceUi(
+                        name = "交通",
+                        amountCents = 50_000L,
+                        percent = 20,
+                        barFraction = 0.20f,
+                        glyph = com.centlore.app.core.model.GlyphKind.TRANSIT,
+                        tone = com.centlore.app.core.model.FlowerSemanticTone.TRANSIT,
+                        colorSlot = 2,
+                    ),
+                ),
+            ),
+            onSelectPeriod = {},
+            onSelectDimension = {},
+            onSelectTab = {},
+            onAddTransactionClick = {},
+            onAvatarClick = {},
+        )
+    }
+}

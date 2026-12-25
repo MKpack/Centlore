@@ -1983,3 +1983,111 @@ private fun ReceiptDiscountNoteSheet(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Receipt Detail Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Receipt Detail Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun TransactionDetailReceiptPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        TransactionDetailScreen(
+            uiState = TransactionDetailUiState(
+                transaction = Transaction(
+                    id = "tx_prev_shop",
+                    title = "肯德基",
+                    kind = TransactionKind.EXPENSE,
+                    categoryId = "cat_shopping",
+                    categoryName = "肯德基",
+                    parentCategoryName = "餐饮",
+                    statsGroup = "餐饮",
+                    glyph = GlyphKind.DINING_BOWL,
+                    tone = FlowerSemanticTone.DINING,
+                    accountName = "微信支付",
+                    amountCents = 3_800L,
+                    note = "疯狂星期四",
+                    timeOrDateLabel = "12:30",
+                    dateGroupLabel = "今天",
+                ),
+                eventName = "日常开销",
+                items = listOf(
+                    TransactionItemRecord(
+                        id = "it_1",
+                        transactionId = "tx_prev_shop",
+                        name = "香辣鸡腿堡",
+                        quantity = 1,
+                        unitPriceCents = 2_200L,
+                        subtotalCents = 2_200L,
+                        categoryId = "cat_dining",
+                        categoryName = "餐饮",
+                        statsGroup = "餐饮",
+                        glyphKey = "DINING_BOWL",
+                        toneKey = "DINING_PEACH",
+                    ),
+                    TransactionItemRecord(
+                        id = "it_2",
+                        transactionId = "tx_prev_shop",
+                        name = "黄金脆皮鸡",
+                        quantity = 2,
+                        unitPriceCents = 1_100L,
+                        subtotalCents = 2_200L,
+                        categoryId = "cat_dining",
+                        categoryName = "餐饮",
+                        statsGroup = "餐饮",
+                        glyphKey = "DINING_BOWL",
+                        toneKey = "DINING_PEACH",
+                    ),
+                ),
+            ),
+            onBack = {},
+            onOpenEvent = {},
+            onRequestDelete = {},
+        )
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Classic Detail Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@Composable
+private fun TransactionDetailClassicPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        TransactionDetailScreen(
+            uiState = TransactionDetailUiState(
+                transaction = Transaction(
+                    id = "tx_prev_bus",
+                    title = "地铁通勤",
+                    kind = TransactionKind.EXPENSE,
+                    categoryId = "cat_transit_metro",
+                    categoryName = "地铁",
+                    parentCategoryName = "交通",
+                    statsGroup = "交通",
+                    glyph = GlyphKind.TRANSIT,
+                    tone = FlowerSemanticTone.TRANSIT,
+                    accountName = "支付宝",
+                    amountCents = 400L,
+                    timeOrDateLabel = "08:40",
+                    dateGroupLabel = "今天",
+                ),
+                eventName = "日常开销",
+            ),
+            onBack = {},
+            onOpenEvent = {},
+            onRequestDelete = {},
+        )
+    }
+}

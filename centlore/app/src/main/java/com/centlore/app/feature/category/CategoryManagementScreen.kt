@@ -1148,3 +1148,67 @@ private fun CategoryStatChip(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "CategoryMgmt Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "CategoryMgmt Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun CategoryManagementScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        CategoryManagementScreen(
+            selectedTab = 0,
+            level1Categories = listOf(
+                CategoryRecord(
+                    id = "cat_dining",
+                    name = "餐饮",
+                    kind = DomainTransactionKind.EXPENSE,
+                    glyphKey = "DINING_BOWL",
+                    toneKey = "DINING_PEACH",
+                    statsGroup = "餐饮",
+                    isPreset = true,
+                ),
+                CategoryRecord(
+                    id = "cat_drink",
+                    name = "饮品",
+                    kind = DomainTransactionKind.EXPENSE,
+                    glyphKey = "COFFEE_CUP",
+                    toneKey = "DINING_PEACH",
+                    statsGroup = "饮品",
+                    isPreset = true,
+                ),
+            ),
+            subCategoriesByParent = mapOf(
+                "cat_dining" to listOf(
+                    CategoryRecord(
+                        id = "cat_kfc",
+                        name = "肯德基",
+                        kind = DomainTransactionKind.EXPENSE,
+                        glyphKey = "DINING_BOWL",
+                        toneKey = "DINING_PEACH",
+                        statsGroup = "餐饮",
+                        parentId = "cat_dining",
+                        nodeType = CategoryNodeType.MERCHANT,
+                        isPreset = true,
+                    ),
+                ),
+            ),
+            onBack = {},
+            onSelectTab = {},
+            onAddLevel1Click = {},
+            onAddSubClick = {},
+            onEditCategory = {},
+            onDeleteCategory = {},
+        )
+    }
+}

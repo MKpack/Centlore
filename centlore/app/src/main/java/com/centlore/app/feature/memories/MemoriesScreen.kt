@@ -1241,3 +1241,62 @@ private fun TimelineAlbumProgressView(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Memories Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Memories Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun MemoriesScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        MemoriesScreen(
+            uiState = MemoriesUiState(
+                mode = MemoriesMode.BY_EVENT,
+                defaultEventName = "日常开销",
+                events = listOf(
+                    LifeEvent(
+                        id = "ev_default",
+                        name = "日常开销",
+                        isDefault = true,
+                        dateLocationSubtitle = "本月常驻",
+                        glyph = GlyphKind.DAILY_JOURNAL,
+                        tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                        budgetCents = 500_000L,
+                        durationDays = 30,
+                        displayTxCount = 12,
+                        spendCents = 248_600L,
+                    ),
+                    LifeEvent(
+                        id = "ev_p1",
+                        name = "周末南京行",
+                        isDefault = false,
+                        dateLocationSubtitle = "12.20 — 12.22",
+                        glyph = GlyphKind.SPARKLE_STAR,
+                        tone = FlowerSemanticTone.TRANSIT,
+                        budgetCents = 200_000L,
+                        durationDays = 3,
+                        displayTxCount = 6,
+                        spendCents = 128_000L,
+                        dateRangeShort = "12.20 — 12.22",
+                    ),
+                ),
+            ),
+            onSelectMode = {},
+            onOpenCreateEvent = {},
+            onSelectTab = {},
+            onAddTransactionClick = {},
+            onEventClick = {},
+            onAvatarClick = {},
+        )
+    }
+}

@@ -156,3 +156,46 @@ fun OnboardingFlowRoute(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "OnboardingFlow Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "OnboardingFlow Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun OnboardingFlowPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        CentloreCanvas {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+            ) {
+                OnboardingStepTopBar(currentStep = 0, onBack = {})
+                ProfileSetupStepContent(
+                    uiState = com.centlore.app.feature.onboarding.profile.ProfileSetupUiState(nickname = "潘"),
+                    nicknameValue = "潘",
+                    onNicknameChanged = {},
+                    onAvatarSelected = {},
+                    onSubmit = {},
+                    modifier = Modifier.weight(1f),
+                )
+                ExpressivePrimaryPillButton(
+                    text = stringResource(R.string.common_continue),
+                    enabled = true,
+                    onClick = {},
+                    modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
+                )
+            }
+        }
+    }
+}

@@ -276,3 +276,57 @@ fun EventListScreen(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "EventList Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "EventList Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun EventListScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        EventListScreen(
+            uiState = EventListUiState(
+                items = listOf(
+                    EventListRowUi(
+                        id = "ev_default",
+                        name = "日常开销",
+                        isDefault = true,
+                        subtitle = "默认常驻事件",
+                        glyph = com.centlore.app.core.model.GlyphKind.DAILY_JOURNAL,
+                        tone = com.centlore.app.core.model.FlowerSemanticTone.PRIMARY_CONTAINER,
+                        spendCents = 248_600L,
+                        txCount = 15,
+                    ),
+                    EventListRowUi(
+                        id = "ev_p1",
+                        name = "周末南京行",
+                        isDefault = false,
+                        subtitle = "12.20 — 12.22",
+                        glyph = com.centlore.app.core.model.GlyphKind.SPARKLE_STAR,
+                        tone = com.centlore.app.core.model.FlowerSemanticTone.TRANSIT,
+                        spendCents = 128_000L,
+                        txCount = 6,
+                    ),
+                ),
+            ),
+            onSelectTab = {},
+            onAddTransactionClick = {},
+            onEventClick = {},
+            onAvatarClick = {},
+            onOpenCreateDialog = {},
+            onDismissCreateDialog = {},
+            onDraftChanged = {},
+            onConfirmCreate = {},
+        )
+    }
+}

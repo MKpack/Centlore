@@ -582,3 +582,21 @@ private fun cropAndSaveAvatar(
     if (output !== bitmap) output.recycle()
     Uri.fromFile(outFile).toString()
 }.getOrNull()
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "AvatarCrop Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+)
+@Composable
+private fun AvatarCropScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        AvatarCropScreen(
+            sourceUri = Uri.EMPTY,
+            onCancel = {},
+            onRepickImage = {},
+            onCropped = {},
+        )
+    }
+}

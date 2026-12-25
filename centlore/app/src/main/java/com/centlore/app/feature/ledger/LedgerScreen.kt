@@ -513,3 +513,73 @@ private fun SummaryStripCell(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Ledger Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Ledger Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun LedgerScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        LedgerScreen(
+            uiState = LedgerUiState(
+                monthlyExpenseCents = 186_400L,
+                monthlyIncomeCents = 500_000L,
+                monthlyTxCount = 12,
+                dayGroups = listOf(
+                    LedgerDayGroupUi(
+                        dateLabel = "今天",
+                        dailySignedNetCents = -5_450L,
+                        items = listOf(
+                            Transaction(
+                                id = "tx_l1",
+                                title = "肯德基",
+                                kind = com.centlore.app.core.model.TransactionKind.EXPENSE,
+                                categoryName = "肯德基",
+                                parentCategoryName = "餐饮",
+                                statsGroup = "餐饮",
+                                glyph = com.centlore.app.core.model.GlyphKind.DINING_BOWL,
+                                tone = com.centlore.app.core.model.FlowerSemanticTone.DINING,
+                                accountName = "微信支付",
+                                amountCents = 3_800L,
+                                timeOrDateLabel = "12:30",
+                                dateGroupLabel = "今天",
+                            ),
+                            Transaction(
+                                id = "tx_l2",
+                                title = "瑞幸咖啡",
+                                kind = com.centlore.app.core.model.TransactionKind.EXPENSE,
+                                categoryName = "瑞幸",
+                                parentCategoryName = "饮品",
+                                statsGroup = "饮品",
+                                glyph = com.centlore.app.core.model.GlyphKind.COFFEE,
+                                tone = com.centlore.app.core.model.FlowerSemanticTone.DINING,
+                                accountName = "支付宝",
+                                amountCents = 1_650L,
+                                timeOrDateLabel = "09:15",
+                                dateGroupLabel = "今天",
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            onOpenDatePicker = {},
+            onSelectFilter = {},
+            onSearchQueryChanged = {},
+            onTransactionClick = {},
+            onSelectTab = {},
+            onAddTransactionClick = {},
+            onAvatarClick = {},
+        )
+    }
+}

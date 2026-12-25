@@ -714,3 +714,74 @@ private fun PinBackspaceIcon(
         drawLine(tint, Offset(16.8f * u, 9.5f * u), Offset(12.2f * u, 14.5f * u), strokeWidth = 2.0f * u, cap = StrokeCap.Round)
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "PinSetup Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "PinSetup Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun PinSetupScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        val cs = MaterialTheme.colorScheme
+        CentloreCanvas {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    CircleIconButton(onClick = {}, contentDescription = "") {
+                        ChevronLeftIcon(tint = cs.onSurface, size = 20.dp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(cs.primaryContainer)
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "1 / 2",
+                            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer),
+                        )
+                    }
+                    Spacer(Modifier.size(40.dp))
+                }
+                Spacer(Modifier.height(28.dp))
+                ExpressiveAnimatedPadlockBadge(
+                    unlockProgress = 0.65f,
+                    visualState = PadlockVisualState.NORMAL,
+                    size = 104.dp,
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = stringResource(R.string.security_pin_stage_enter_new),
+                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Black, color = cs.onSurface),
+                )
+                Spacer(Modifier.height(22.dp))
+                PinDotIndicatorRow(totalLength = 6, filledCount = 2)
+                Spacer(Modifier.weight(1f))
+                ExpressivePinKeypad(onDigitClick = {}, onBackspaceClick = {})
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}

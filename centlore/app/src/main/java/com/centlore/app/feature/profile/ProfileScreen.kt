@@ -712,3 +712,53 @@ private fun AccountContiguousRow(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Profile Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Profile Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ProfileScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        ProfileScreen(
+            snapshot = LedgerSnapshot(
+                userProfile = com.centlore.app.core.model.UserProfile(nickname = "潘"),
+                accounts = listOf(
+                    Account(
+                        id = "acc_1",
+                        onboardingName = "招商银行",
+                        subtitle = "储蓄卡 · 尾号 4821",
+                        glyph = com.centlore.app.core.model.GlyphKind.BANK_CMB,
+                        tone = com.centlore.app.core.model.FlowerSemanticTone.DINING,
+                        onboardingRawInput = "20000",
+                    ),
+                    Account(
+                        id = "acc_2",
+                        onboardingName = "微信支付",
+                        subtitle = "零钱",
+                        glyph = com.centlore.app.core.model.GlyphKind.WECHAT_BUBBLE,
+                        tone = com.centlore.app.core.model.FlowerSemanticTone.SALAD_WECHAT,
+                        onboardingRawInput = "1880",
+                    ),
+                ),
+                transactions = emptyList(),
+                events = emptyList(),
+            ),
+            defaultHideAssets = false,
+            onBack = {},
+            onEditProfile = {},
+            onOpenThemeSettings = {},
+            onAddNewAccountClick = {},
+        )
+    }
+}

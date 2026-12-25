@@ -1309,3 +1309,37 @@ private fun formatByteSize(bytes: Long): String = when {
     bytes >= 1024L -> "%.1f KB".format(bytes / 1024.0)
     else -> "$bytes B"
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "BackupHub Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "BackupHub Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun BackupHubScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        BackupHubScreen(
+            stats = BackupLocalStats(
+                accountCount = 4,
+                eventCount = 3,
+                transactionCount = 128,
+                mediaFileCount = 24,
+            ),
+            exportDir = ExportDirectoryUi(),
+            onBack = {},
+            onOpenExportFlow = {},
+            onOpenImportFlow = {},
+            onPickExportDir = {},
+            onResetExportDir = {},
+        )
+    }
+}

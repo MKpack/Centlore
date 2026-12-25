@@ -1222,3 +1222,85 @@ private fun HomeRecentAlbumSection(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Home Light",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO,
+)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Home Dark",
+    widthDp = 390,
+    heightDp = 844,
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun HomeScreenPreview() {
+    com.centlore.app.core.designsystem.theme.CentloreTheme {
+        HomeScreen(
+            uiState = HomeUiState(
+                defaultEventName = "日常开销",
+                monthlyExpenseCents = 342_850L,
+                monthlyIncomeCents = 500_000L,
+                monthlyBalanceCents = 157_150L,
+                monthDayElapsed = 18,
+                monthDayTotal = 30,
+                recentTransactions = listOf(
+                    com.centlore.app.core.model.Transaction(
+                        id = "tx_p1",
+                        title = "瑞幸咖啡",
+                        kind = TransactionKind.EXPENSE,
+                        categoryName = "瑞幸",
+                        parentCategoryName = "饮品",
+                        statsGroup = "饮品",
+                        glyph = GlyphKind.COFFEE,
+                        tone = FlowerSemanticTone.DINING,
+                        accountName = "微信支付",
+                        amountCents = 1_650L,
+                        timeOrDateLabel = "09:18",
+                        dateGroupLabel = "今天",
+                    ),
+                    com.centlore.app.core.model.Transaction(
+                        id = "tx_p2",
+                        title = "地铁通勤",
+                        kind = TransactionKind.EXPENSE,
+                        categoryName = "地铁",
+                        parentCategoryName = "交通",
+                        statsGroup = "交通",
+                        glyph = GlyphKind.TRANSIT,
+                        tone = FlowerSemanticTone.TRANSIT,
+                        accountName = "支付宝",
+                        amountCents = 400L,
+                        timeOrDateLabel = "08:42",
+                        dateGroupLabel = "今天",
+                    ),
+                ),
+                recentEvents = listOf(
+                    HomeEventCardModel(
+                        id = "ev_p1",
+                        name = "周末南京行",
+                        glyph = GlyphKind.SPARKLE_STAR,
+                        tone = FlowerSemanticTone.PRIMARY_CONTAINER,
+                        spendCents = 128_000L,
+                        dateRangeShort = "12.20 — 12.22",
+                        hasDateRange = true,
+                    ),
+                ),
+            ),
+            showQuickMenu = false,
+            onToggleMask = {},
+            onOpenScopeSheet = {},
+            onExitEventScope = {},
+            onSelectTab = {},
+            onAddTransactionClick = {},
+            onOpenQuickMenu = {},
+            onDismissQuickMenu = {},
+            onSelectQuickTemplate = {},
+            onEventClick = { _, _ -> },
+            onAvatarClick = {},
+        )
+    }
+}
