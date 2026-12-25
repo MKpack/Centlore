@@ -169,7 +169,7 @@ private fun RecentEventSplitMediaCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(108.dp)
+            .height(116.dp)
             .centlorePressScale(interaction, pressedScale = 0.985f)
             .clip(cardShape)
             .background(
@@ -191,75 +191,64 @@ private fun RecentEventSplitMediaCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 左侧紧凑信息栏（固定窄宽 108dp，约占整体 1/3，把主要展示空间让给右侧照片）
+        // 左侧超窄纵轴信息栏（固定 82dp，每行仅展示 1 个信息位，把 ~76% 宽度让给右侧照片）
         Column(
             modifier = Modifier
-                .width(108.dp)
+                .width(82.dp)
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.Start,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                CategoryStickerBadge(
-                    glyph = event.glyph,
-                    tone = event.tone,
-                    stickerKind = event.iconKind,
-                    stickerValue = event.iconValue,
-                    size = 34.dp,
-                    iconSize = 15.dp,
-                    onClick = onClick,
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(cs.surface.copy(alpha = 0.85f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = event.dateRangeShort,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.onSurfaceVariant,
-                            fontFeatureSettings = TABULAR_NUMS,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-            }
+            CategoryStickerBadge(
+                glyph = event.glyph,
+                tone = event.tone,
+                stickerKind = event.iconKind,
+                stickerValue = event.iconValue,
+                size = 34.dp,
+                iconSize = 15.dp,
+                onClick = onClick,
+            )
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = event.name,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = cs.onSurface,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-                Text(
-                    text = if (isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(event.spendCents)}",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Black,
-                        color = cs.primary,
-                        fontFeatureSettings = TABULAR_NUMS,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-            }
+            Text(
+                text = event.name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = cs.onSurface,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+
+            Text(
+                text = event.dateRangeShort,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = cs.onSurfaceVariant,
+                    fontFeatureSettings = TABULAR_NUMS,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+
+            Text(
+                text = if (isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(event.spendCents)}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = cs.primary,
+                    fontFeatureSettings = TABULAR_NUMS,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
         }
 
-        // 右侧主照片展示区（占据 ~2/3 宽度，按照片张数等比例铺满）
+        // 右侧主照片展示区（占据 ~76% 宽度，按照片张数等比例铺满）
         Box(
             modifier = Modifier
                 .weight(1f)
