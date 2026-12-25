@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -191,13 +192,13 @@ private fun RecentEventSplitMediaCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 左侧超窄纵轴信息栏（固定 82dp，每行仅展示 1 个信息位，把 ~76% 宽度让给右侧照片）
+        // 左侧超窄纵轴信息栏（固定 82dp，每行仅展示 1 个信息位并严格水平居中，把 ~76% 宽度让给右侧照片）
         Column(
             modifier = Modifier
                 .width(82.dp)
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CategoryStickerBadge(
                 glyph = event.glyph,
@@ -213,6 +214,8 @@ private fun RecentEventSplitMediaCard(
                 text = event.name,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
                 style = TextStyle(
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -225,6 +228,8 @@ private fun RecentEventSplitMediaCard(
                 text = event.dateRangeShort,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
                 style = TextStyle(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
@@ -238,6 +243,8 @@ private fun RecentEventSplitMediaCard(
                 text = if (isAmountMasked) "¥ ****" else "¥ ${formatCentsGrouped(event.spendCents)}",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
                 style = TextStyle(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Black,
