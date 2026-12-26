@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,7 @@ internal class DataStoreUserPreferencesRepository(
 ) : UserPreferencesRepository {
 
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _prefsLoaded = MutableStateFlow(false)
 
     private val userProfileState: StateFlow<UserProfileData> =
         context.centloreUserDataStore.data.map { prefs ->
@@ -38,7 +40,9 @@ internal class DataStoreUserPreferencesRepository(
                 hideMonthlyExpenseByDefault = prefs[KEY_HIDE_MONTHLY_EXPENSE_BY_DEFAULT] ?: false,
                 backupExportDirUri = prefs[KEY_BACKUP_EXPORT_DIR_URI]?.takeIf { it.isNotBlank() },
                 backupExportDirLabel = prefs[KEY_BACKUP_EXPORT_DIR_LABEL] ?: "",
-            )
+            ).also {
+                _prefsLoaded.value = true
+            }
         }.stateIn(
             scope = repoScope,
             started = SharingStarted.Eagerly,
@@ -59,6 +63,8 @@ internal class DataStoreUserPreferencesRepository(
             started = SharingStarted.Eagerly,
             initialValue = ThemeConfigData(),
         )
+
+    override fun observePreferencesLoaded(): Flow<Boolean> = _prefsLoaded
 
     override fun observeUserProfile(): Flow<UserProfileData> = userProfileState
 

@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 interface LedgerDataRepository {
+    fun observeDatabaseLoaded(): Flow<Boolean> = flowOf(true)
+
     // 表 1：账户余额
     fun observeAccounts(): Flow<List<AccountRecord>>
     suspend fun upsertAccount(account: AccountRecord)

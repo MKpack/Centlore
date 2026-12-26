@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -43,14 +44,20 @@ internal class RoomLedgerDataRepository(
     private val templateDao = database.quickTemplateDao()
     private val eventIconDao = database.customEventIconDao()
 
+    private val _accountsLoaded = MutableStateFlow(false)
+    private val _eventsLoaded = MutableStateFlow(false)
+    private val _transactionsLoaded = MutableStateFlow(false)
+
     // :data 层内部维护 9 张核心表的热 StateFlow 缓存，对外暴露标准 :domain Flow 接口，同时消除页面切换首帧闪空态
     private val accountsState: StateFlow<List<AccountRecord>> =
-        accountDao.observeAll().map { list -> list.map { it.toDomain() } }
-            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+        accountDao.observeAll().map { list ->
+            list.map { it.toDomain() }.also { _accountsLoaded.value = true }
+        }.stateIn(repoScope, SharingStarted.Eagerly, emptyList())
 
     private val eventsState: StateFlow<List<LifeEventRecord>> =
-        eventDao.observeAll().map { list -> list.map { it.toDomain() } }
-            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+        eventDao.observeAll().map { list ->
+            list.map { it.toDomain() }.also { _eventsLoaded.value = true }
+        }.stateIn(repoScope, SharingStarted.Eagerly, emptyList())
 
     private val activeCategoriesState: StateFlow<List<CategoryRecord>> =
         categoryDao.observeActive().map { list -> list.map { it.toDomain() } }
@@ -61,8 +68,9 @@ internal class RoomLedgerDataRepository(
             .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
 
     private val transactionsState: StateFlow<List<TransactionRecord>> =
-        txDao.observeAll().map { list -> list.map { it.toDomain() } }
-            .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+        txDao.observeAll().map { list ->
+            list.map { it.toDomain() }.also { _transactionsLoaded.value = true }
+        }.stateIn(repoScope, SharingStarted.Eagerly, emptyList())
 
     private val allItemsState: StateFlow<List<TransactionItemRecord>> =
         itemDao.observeAll().map { list -> list.map { it.toDomain() } }
@@ -87,6 +95,9 @@ internal class RoomLedgerDataRepository(
     private val customEventIconsState: StateFlow<List<CustomEventIconRecord>> =
         eventIconDao.observeAll().map { list -> list.map { it.toDomain() } }
             .stateIn(repoScope, SharingStarted.Eagerly, emptyList())
+
+    override fun observeDatabaseLoaded(): Flow<Boolean> =
+        combine(_accountsLoaded, _eventsLoaded, _transactionsLoaded) { a, e, t -> a && e && t }
 
     override fun observeAccounts(): Flow<List<AccountRecord>> = accountsState
 

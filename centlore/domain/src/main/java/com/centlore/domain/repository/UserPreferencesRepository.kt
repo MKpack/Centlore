@@ -3,8 +3,10 @@ package com.centlore.domain.repository
 import com.centlore.domain.model.ThemeConfigData
 import com.centlore.domain.model.UserProfileData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface UserPreferencesRepository {
+    fun observePreferencesLoaded(): Flow<Boolean> = flowOf(true)
     fun observeThemeConfig(): Flow<ThemeConfigData>
     fun observeUserProfile(): Flow<UserProfileData>
     suspend fun updateThemeConfig(transform: (ThemeConfigData) -> ThemeConfigData)

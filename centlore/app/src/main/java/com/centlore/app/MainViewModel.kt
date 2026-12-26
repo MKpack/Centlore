@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -35,8 +34,9 @@ class MainViewModel @Inject constructor(
 ) : ViewModel() {
 
     init {
-        // 仅在尚未完成首登引导时执行一次预置分类与门店单品初始化，已登录后绝不覆盖用户删改
+        // 严格等待 DataStore 真实落盘数据读取完成后再判断首登状态，杜绝 initialValue 竞态误判
         viewModelScope.launch {
+            userPreferencesRepository.observePreferencesLoaded().first { it }
             val alreadyLoggedIn = userPreferencesRepository
                 .observeUserProfile()
                 .first()
@@ -47,21 +47,23 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private val roomHydratedFlow = combine(
-        ledgerDataRepository.observeAccounts(),
-        ledgerDataRepository.observeEvents(),
-        ledgerDataRepository.observeTransactions(),
-    ) { _, _, _ -> true }.take(1)
-
     val uiState: StateFlow<MainUiState> = combine(
         userPreferencesRepository.observeThemeConfig(),
         userPreferencesRepository.observeUserProfile(),
-        roomHydratedFlow,
-    ) { cfg, profile, roomReady ->
+        userPreferencesRepository.observePreferencesLoaded(),
+        ledgerDataRepository.observeDatabaseLoaded(),
+        ledgerDataRepository.observeAccounts(),
+    ) { cfg, profile, prefsLoaded, dbLoaded, accounts ->
+        val ready = prefsLoaded && dbLoaded
+        val effectiveOnboarded = if (ready) {
+            profile.onboardingCompleted || accounts.isNotEmpty()
+        } else {
+            null
+        }
         MainUiState(
             themeSettings = cfg.toUiThemeSettings(),
-            startupReady = roomReady,
-            onboardingCompleted = profile.onboardingCompleted,
+            startupReady = ready,
+            onboardingCompleted = effectiveOnboarded,
         )
     }.stateIn(
         scope = viewModelScope,
